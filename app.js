@@ -252,11 +252,35 @@ R.pagar = async (p, id) => {
   if (C) ouvir(C.db.doc('liberados/' + C.uid), snap => { if (snap.exists && snap.data().itens?.[id]) { toast('Pagamento confirmado! Seu livro foi liberado.'); render(); } });
   const contato = o.contato || await getContato();
   return `<section class="pedido"><h1>Pedido ${o.id.slice(-6).toUpperCase()}</h1><div class="aguarda"><span class="pulso"></span><div><b>Aguardando pagamento</b><span class="small muted">Esta tela atualiza sozinha. Assim que o pagamento for confirmado, o livro aparece aqui.</span></div></div>
-  <ol class="steps"><li><span>Toque em <b>Pagar no Mercado Pago</b> e pague (Pix ou cartão).</span></li><li><span>O pagamento é confirmado automaticamente.</span></li><li><span>O livro é liberado aqui e em <b>Minha conta</b>.</span></li></ol>
+  <ol class="steps"><li><span>Toque em <b>Pagar com Pix</b> e copie o código (ou leia o QR Code).</span></li><li><span>Cole no app do <b>seu banco</b>: Nubank, Caixa, Itaú, Inter, qualquer um.</span></li><li><span>O livro é liberado aqui sozinho, em segundos, e fica em <b>Minha conta</b>.</span></li></ol>
   ${bs.map(b => `<div class="pg-item">${coverHtml(b)}<div><b>${esc(b.title)}</b><div class="price">${brl(b.priceCents)}</div></div></div>`).join('')}
-  <button class="btn buy" style="width:100%;margin:10px 0" onclick="pagarMP('${esc(o.id)}', this)">Pagar ${brl(bs.reduce((s, b) => s + b.priceCents, 0))} no Mercado Pago</button>
+  <button class="btn buy" style="width:100%;margin:10px 0 6px" onclick="gerarPix('${esc(o.id)}', this)">Pagar ${brl(bs.reduce((s, b) => s + b.priceCents, 0))} com Pix · qualquer banco</button>
+  <div id="pixbox" hidden></div>
+  <button class="btn ghost" style="width:100%;margin:0 0 4px" onclick="pagarMP('${esc(o.id)}', this)">Pagar com cartão de crédito</button>
+  <p class="small muted" style="text-align:center;margin:0 0 10px">Cartão pelo Mercado Pago. Não precisa ter conta no Mercado Pago.</p>
   <div id="mpLinks" hidden>${bs.map(b => b.mpLink ? `<a class="btn sm" href="${esc(b.mpLink)}" target="_blank" rel="noopener">Pagar ${esc(b.title)}</a>` : '').join(' ')}</div>
   <div class="card ent-resumo"><span class="small muted">Aviso de liberação por:</span><b>${esc(canalTxt(contato))}</b><a class="small" href="#/conta">alterar</a></div></section>`;
+};
+window.gerarPix = async (id, btn) => {
+  const box = document.getElementById('pixbox'); const k = 'pix:' + id;
+  let px = null; try { px = JSON.parse(sessionStorage.getItem(k) || 'null'); } catch { }
+  if (!px || new Date(px.expira) < new Date(Date.now() + 60000)) {
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Gerando o Pix…';
+    try { const { data, error } = await window.__sb.functions.invoke('mp-pix', { body: { pedido: id } });
+      if (error || !data?.codigo) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui gerar o Pix agora.'); }
+      px = data; try { sessionStorage.setItem(k, JSON.stringify(px)); } catch { }
+    } catch (x) { btn.disabled = false; btn.textContent = t; toast(x.message + ' Tente pelo cartão ou de novo em instantes.'); return; }
+    btn.disabled = false; btn.textContent = t;
+  }
+  const hora = new Date(px.expira).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  box.hidden = false; box.className = 'card pixbox';
+  box.innerHTML = `${px.qr ? `<img class="pix-qr" alt="QR Code do Pix" src="data:image/png;base64,${px.qr}">` : ''}
+    <b>Pix copia e cola</b><textarea readonly rows="3" class="pix-cod">${esc(px.codigo)}</textarea>
+    <button class="btn buy" type="button" id="pixcopiar">Copiar código Pix</button>
+    <p class="small muted">Abra o app do seu banco → Pix → <b>Pix copia e cola</b> → cole o código. Vale até ${hora}.</p>
+    <div class="aguarda"><span class="pulso"></span><div><b>Aguardando o pagamento</b><span class="small muted">Quando o Pix cair, esta tela libera o livro sozinha.</span></div></div>`;
+  document.getElementById('pixcopiar').onclick = async () => { try { await navigator.clipboard.writeText(px.codigo); toast('Código Pix copiado! Agora cole no app do seu banco.'); } catch { const ta = box.querySelector('textarea'); ta.select(); document.execCommand('copy'); toast('Código copiado.'); } };
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 window.pagarMP = async (id, btn) => {
   btn.disabled = true; const t = btn.textContent; btn.textContent = 'Abrindo o Mercado Pago…';
