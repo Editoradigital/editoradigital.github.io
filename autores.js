@@ -204,6 +204,7 @@
   });
 
   // ---------- painel do dono: fila de autores e repasses ----------
+  window.__autTem = async () => { const u = await eu(); if (!u) return false; const { count } = await sb().from('envios').select('id', { count: 'exact', head: true }).eq('autor_uid', u.id); return (count || 0) > 0; };
   window.__autFila = async () => { const { count } = await sb().from('envios').select('id', { count: 'exact', head: true }).eq('status', 'fila'); return count || 0; };
   const ORDEM = { fila: 0, ajuste: 1, pagamento: 2, aprovado: 3, recusado: 4 };
   async function painelAutores() {
