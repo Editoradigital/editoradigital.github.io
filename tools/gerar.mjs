@@ -17,7 +17,7 @@ const CATS = { negocios: 'Negócios', financas: 'Finanças', produtividade: 'Pro
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const brl = c => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
-const capa = b => b.cover_path ? `${SB}/storage/v1/object/public/capas/${encodeURIComponent(b.cover_path)}` : `${SITE}/apple-touch-icon.png`;
+const capa = b => b.cover_path ? `${SB}/storage/v1/object/public/capas/${encodeURIComponent(b.cover_path)}` : `${SITE}/og-editora.jpg`;
 const curta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
 const okId = id => /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);
 
@@ -85,7 +85,7 @@ ${ferrDe(b.id) ? `<p><a class="bt" href="/ferramentas/${ferrDe(b.id)[0]}/">Calcu
 
 // catálogo estático (ajuda o Google a achar todos os livros)
 const porCat = Object.entries(CATS).map(([k, n]) => [n, livros.filter(b => b.cat === k)]).filter(([, l]) => l.length);
-const cat = cabeca({ titulo: 'Todos os e-books | Editora Digital', desc: 'Catálogo completo de e-books em PDF da Editora Digital: negócios, finanças, agronegócio, carreira, saúde, idiomas e livros infantis.', url: `${SITE}/livros/`, img: `${SITE}/apple-touch-icon.png` }) +
+const cat = cabeca({ titulo: 'Todos os e-books | Editora Digital', desc: 'Catálogo completo de e-books em PDF da Editora Digital: negócios, finanças, agronegócio, carreira, saúde, idiomas e livros infantis.', url: `${SITE}/livros/`, img: `${SITE}/og-editora.jpg` }) +
   `<main><h1>Todos os e-books</h1>${porCat.map(([n, l]) => `<h2>${esc(n)}</h2><div class="grade">${l.map(cartao).join('')}</div>`).join('')}<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape;
 mkdirSync(join(RAIZ, 'livros'), { recursive: true });
 writeFileSync(join(RAIZ, 'livros', 'index.html'), cat);
@@ -93,14 +93,14 @@ writeFileSync(join(RAIZ, 'livros', 'index.html'), cat);
 // páginas das calculadoras (atraem gente do Google para os livros)
 for (const [k, f] of Object.entries(FERR)) {
   const lv = livros.find(b => b.id === f.livro); const url = `${SITE}/ferramentas/${k}/`;
-  const html = cabeca({ titulo: `${f.titulo} grátis | Editora Digital`, desc: f.sobre, url, img: lv ? capa(lv) : `${SITE}/apple-touch-icon.png` }) +
+  const html = cabeca({ titulo: `${f.titulo} grátis | Editora Digital`, desc: f.sobre, url, img: lv ? capa(lv) : `${SITE}/og-editora.jpg` }) +
     `<main><h1>${esc(f.titulo)}</h1><p class="sub">${esc(f.sobre)}</p><div class="desc" id="ferrbox" style="white-space:normal"></div>
 ${lv ? `<h2>Aprenda a melhorar esse número</h2><div class="grade">${cartao(lv)}</div>` : ''}
 <p style="margin-top:22px"><a class="bt" href="/ferramentas/">Todas as calculadoras</a> <a class="bt comprar" href="/">Abrir a loja</a></p></main>
 <script src="/ferramentas.js"></script><script>(function(){var F=window.Ferramentas;var s=document.createElement('style');s.textContent=F.CSS;document.head.appendChild(s);F.montar(document.getElementById('ferrbox'),${JSON.stringify(k)},${lv ? "function(x){return '/livro/'+x+'/'}" : 'null'});})();</script>` + rodape;
   mkdirSync(join(RAIZ, 'ferramentas', k), { recursive: true }); writeFileSync(join(RAIZ, 'ferramentas', k, 'index.html'), html);
 }
-writeFileSync(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calculadoras grátis para o produtor e para o seu bolso | Editora Digital', desc: 'Calculadoras grátis: custo da arroba, custo do litro de leite, preço da hortaliça, custo da saca de soja e milho e juros compostos.', url: `${SITE}/ferramentas/`, img: `${SITE}/apple-touch-icon.png` }) +
+writeFileSync(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calculadoras grátis para o produtor e para o seu bolso | Editora Digital', desc: 'Calculadoras grátis: custo da arroba, custo do litro de leite, preço da hortaliça, custo da saca de soja e milho e juros compostos.', url: `${SITE}/ferramentas/`, img: `${SITE}/og-editora.jpg` }) +
   `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div></main>` + rodape);
 
 const hoje = new Date().toISOString().slice(0, 10);
