@@ -422,7 +422,7 @@ function formLivro(b) {
       <button type="button" class="lnk" id="gerar">ou gerar capa automática</button></div>
     <div class="ed-campos">
       <label>Título</label><input name="titulo" value="${v('title')}" required minlength="3" maxlength="140" placeholder="Nome do livro">
-      <div class="ed-2"><div><label>Preço</label><select name="price" required>${FAIXAS.map(([c, , d]) => `<option value="${(c / 100).toFixed(2).replace('.', ',')}" ${(b ? b.priceCents : 1990) === c ? 'selected' : ''}>${brl(c)} · ${d}</option>`).join('')}</select></div>
+      <div class="ed-2"><div><label>Preço (R$)</label><input name="price" required inputmode="decimal" placeholder="Ex.: 24,90" value="${((b ? b.priceCents : 1990) / 100).toFixed(2).replace('.', ',')}"><span class="small muted">Qualquer valor. O cliente paga exatamente este preço.</span></div>
       <div><label>Categoria</label><select name="cat">${CATS.map(c => `<option value="${c[0]}" ${b?.cat === c[0] ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div></div>
     </div>
   </div>
@@ -467,7 +467,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (t.name === 'pdf' && t.files[0]) { $('#tpdf').textContent = '✓ ' + t.files[0].name + ' (' + (t.files[0].size / 1048576).toFixed(1) + ' MB)'; $('#tpdf').classList.add('okt'); }
   if (t.name === 'capa' && t.files[0]) { try { const bl = await lerImagem(t.files[0]); f._capa = bl; f.cm.value = 'up'; $('#prev').src = URL.createObjectURL(bl); } catch (x) { const e2 = $('#ferr'); e2.hidden = false; e2.textContent = x.message; toast(x.message); } }
-  if (t.name === 'price') { const fx = FAIXAS.find(x => (x[0] / 100).toFixed(2).replace('.', ',') === t.value); if (fx) f.mp.value = fx[1]; }
+  if (t.name === 'price') { const fx = FAIXAS.find(x => x[0] === toCents(t.value)); f.mp.value = fx ? fx[1] : ''; }
   if (["titulo","author","cat"].includes(t.name)) previewGerada(f);
 });
 document.addEventListener('input', e => { const f = e.target.closest('#flivro'); if (f && ["titulo","author"].includes(e.target.name)) { clearTimeout(f._tm); f._tm = setTimeout(() => previewGerada(f), 300); } });

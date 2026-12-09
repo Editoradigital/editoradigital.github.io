@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const sb = () => window.__sb;
-  const PRECOS = [990, 1490, 1990, 2490, 2990, 3490, 3990, 4990];
+  const PRECO_MIN = 990, PRECO_MAX = 4990;
   const PARTE = 0.7, MIN_PAG = 20, TAXA = 500;
   const ST = { pagamento: ['Falta pagar a taxa', 'aviso'], fila: ['Em análise', 'info'], ajuste: ['Precisa de ajuste', 'aviso'], aprovado: ['Na loja', 'ok'], recusado: ['Recusado', 'erro'] };
   const ALERTA = /\b(porn\w*|sexo expl[ií]cito|nazis\w*|pedofil\w*|zoofil\w*|terroris\w*|fabricar (bomba|arma)|comprar droga)\b/gi;
@@ -51,8 +51,10 @@
   async function vitrine() {
     try {
       const bs = (await books()).filter(b => b.status === 'published' && !b.demo); if (!bs.length) return '';
-      const topo = bs.filter(b => /filho-pobre|filho_pobre/.test(b.id) || /filho pobre/i.test(b.title)).slice(0, 1).concat(bs.filter(b => b.id === 'pipo-pinguim'));
-      vitLivros = [...topo, ...bs.filter(b => !topo.includes(b))].slice(0, 12);
+      // um de cada área, com preços variados (escolha do dono); depois completa com os demais
+      const VIT = ['o-filho-pobre', 'pipo-pinguim', 'soja-milho-safrinha', 'instagram-que-vende', 'inteligencia-artificial', 'helena', 'ingles-dia-a-dia', 'curriculo-entrevista', 'demo1', 'emagrecer-com-saude', 'aprovado-com-metodo', 'vendas-whatsapp'];
+      const escolhidos = VIT.map(id => bs.find(b => b.id === id)).filter(Boolean);
+      vitLivros = [...escolhidos, ...bs.filter(b => !escolhidos.includes(b))].slice(0, 12);
       const modo = ls.get('vit:modo', 'grade');
       return `<section class="prat aut-vitrine"><div class="prat-top"><div><h2>Veja o que já vende aqui</h2><span>Seu livro aparece junto com estes</span></div><a href="#/catalogo">Ver todos ›</a></div>
         <div class="vit-bt"><button type="button" data-vit="grade" class="${modo === 'grade' ? 'on' : ''}">▦ Grade</button><button type="button" data-vit="fileira" class="${modo === 'fileira' ? 'on' : ''}">⇆ Fileira</button></div>
@@ -83,7 +85,7 @@
       <label>Subtítulo <span class="small muted">(opcional)</span></label><input name="subtitulo" maxlength="120" value="${v('subtitulo')}">
       <label>Nome do autor na loja</label><input name="autor_nome" required minlength="2" maxlength="60" value="${v('autor_nome')}" placeholder="Seu nome ou nome artístico">
       <div class="ed-2"><div><label>Categoria</label><select name="cat">${CATS.map(c => `<option value="${c[0]}" ${e?.cat === c[0] ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></div>
-      <div><label>Preço</label><select name="preco">${PRECOS.map(c => `<option value="${c}" ${preco === c ? 'selected' : ''}>${brl(c)}</option>`).join('')}</select></div></div>
+      <div><label>Preço (R$)</label><input name="preco" required inputmode="decimal" value="${(preco / 100).toFixed(2).replace('.', ',')}" placeholder="Ex.: 19,90"></div></div>
       <p class="small aut-ganho" id="autGanho">Você recebe ${brl(parte(preco))} por venda.</p>
       <label>Descrição <span class="small muted" id="autCont"></span></label><textarea name="descricao" rows="5" minlength="80" maxlength="4000" required placeholder="Do que o livro trata, para quem é e o que a pessoa vai aprender.">${v('descricao')}</textarea>
       <div class="ed-linha"><span class="ed-ic">${IC.pdf}</span><div class="ed-txt"><b>Arquivo PDF</b><span id="autPdf" class="small muted">${e ? `PDF enviado (${e.paginas || '?'} páginas). Troque se corrigiu o livro.` : `Mínimo ${MIN_PAG} páginas, até 30 MB`}</span></div><label class="btn sm ghost">${e ? 'Trocar' : 'Escolher'}<input type="file" name="pdf" accept="application/pdf,.pdf" hidden></label></div>
@@ -108,12 +110,13 @@
   let tPrev = 0;
   document.addEventListener('input', ev => {
     const f = ev.target.closest('#fautor'); if (!f) return;
+    if (ev.target.name === 'preco') { const c = toCents(ev.target.value); document.getElementById('autGanho').textContent = c >= PRECO_MIN && c <= PRECO_MAX ? `Você recebe ${brl(parte(c))} por venda.` : `Escolha um preço entre ${brl(PRECO_MIN)} e ${brl(PRECO_MAX)}.`; }
     if (ev.target.name === 'descricao') { const n = ev.target.value.trim().length; document.getElementById('autCont').textContent = n < 80 ? `(faltam ${80 - n} letras)` : `(${n} letras)`; }
     if (['titulo', 'autor_nome'].includes(ev.target.name) && f.cm.value === 'gen') { clearTimeout(tPrev); tPrev = setTimeout(() => capaPrevia(f), 400); }
   });
   document.addEventListener('change', async ev => {
     const f = ev.target.closest('#fautor'); if (!f) return;
-    if (ev.target.name === 'preco') document.getElementById('autGanho').textContent = `Você recebe ${brl(parte(+ev.target.value))} por venda.`;
+
     if (ev.target.name === 'cat' && f.cm.value === 'gen') capaPrevia(f);
     if (ev.target.name === 'pdf' && ev.target.files[0]) document.getElementById('autPdf').textContent = ev.target.files[0].name;
     if (ev.target.name === 'capa' && ev.target.files[0]) {
@@ -134,6 +137,7 @@
     if (!pdf && !f.dataset.edita) return falha('Escolha o arquivo PDF do livro.');
     if (f.descricao.value.trim().length < 80) return falha('A descrição precisa ter pelo menos 80 letras.');
     if (!f.aceite.checked) return falha('Aceite os termos para autores.');
+    const precoC = toCents(f.preco.value); if (!(precoC >= PRECO_MIN && precoC <= PRECO_MAX)) return falha(`Escolha um preço entre ${brl(PRECO_MIN)} e ${brl(PRECO_MAX)}.`);
     try {
       const u = await eu(); if (!u) { ls.set('voltar', '#/publicar'); location.hash = '#/entrar'; return; }
       let alertas = [];
@@ -144,7 +148,7 @@
         btn.textContent = 'Enviando a capa…'; const capa = f._capa || await gerarCapa(f.titulo.value, f.autor_nome.value, f.cat.value);
         const { error } = await sb().storage.from('envios').upload(`${u.id}/${id}.png`, capa, { upsert: true, contentType: 'image/png' }); if (error) throw new Error('Falha ao enviar a capa: ' + error.message); }
       btn.textContent = 'Conferindo tudo…';
-      const r = await fn({ acao: 'enviar', id, titulo: f.titulo.value, subtitulo: f.subtitulo.value, autor_nome: f.autor_nome.value, cat: f.cat.value, preco_cents: +f.preco.value, descricao: f.descricao.value, pix_chave: f.pix_chave.value, aceite: true, alertas });
+      const r = await fn({ acao: 'enviar', id, titulo: f.titulo.value, subtitulo: f.subtitulo.value, autor_nome: f.autor_nome.value, cat: f.cat.value, preco_cents: precoC, descricao: f.descricao.value, pix_chave: f.pix_chave.value, aceite: true, alertas });
       toast(r.status === 'fila' ? 'Reenviado! A editora vai analisar.' : 'Tudo certo! Agora pague a taxa de R$ 5.');
       location.hash = '#/meus-livros?pagar=' + (r.status === 'pagamento' ? id : '');
     } catch (x) { falha(x.message); }
@@ -252,7 +256,7 @@
   <h2>Quem pode publicar</h2><p>Maiores de 18 anos, com conta na Editora Digital. O livro deve ser seu ou você deve ter o direito de vendê-lo. Livros feitos com ajuda de inteligência artificial são aceitos, desde que revisados e com conteúdo útil.</p>
   <h2>Requisitos</h2><ul><li>PDF com no mínimo ${MIN_PAG} páginas e texto de verdade (não escaneado), até 30 MB.</li><li>Título, descrição de pelo menos 80 letras e capa.</li><li>Nada de cópia de outros livros, conteúdo sexual, ódio, violência, golpes ou qualquer coisa ilegal.</li></ul>
   <h2>Taxa de publicação</h2><p>R$ 5,00 por livro, pagos no Pix, para enviar à análise. Se pedirmos ajuste, você corrige e reenvia sem pagar de novo. Se o livro for recusado por desrespeitar estes termos, a taxa não é devolvida.</p>
-  <h2>Preço e divisão</h2><p>Você escolhe o preço entre ${brl(PRECOS[0])} e ${brl(PRECOS[PRECOS.length - 1])}. De cada venda, <b>70% são seus</b> e 30% ficam com a Editora Digital, que cobre loja, pagamentos, hospedagem e divulgação.</p>
+  <h2>Preço e divisão</h2><p>Você escolhe o preço, entre ${brl(PRECO_MIN)} e ${brl(PRECO_MAX)}. De cada venda, <b>70% são seus</b> e 30% ficam com a Editora Digital, que cobre loja, pagamentos, hospedagem e divulgação.</p>
   <h2>Repasses</h2><p>Pagamos a sua parte por Pix na chave que você informar, até o dia 10 do mês seguinte à venda. Se um comprador pedir reembolso dentro do prazo legal de 7 dias, aquela venda é descontada. Você é responsável por declarar seus ganhos.</p>
   <h2>Responsabilidade</h2><p>Você responde pelo conteúdo do livro e pelos direitos autorais. A Editora Digital pode tirar da loja livros que desrespeitem estes termos ou recebam denúncias justificadas.</p>
   <h2>Direitos</h2><p>O livro continua sendo seu. Você autoriza a Editora Digital a vender, mostrar a capa, a descrição e trechos para divulgação, e a ler o texto em voz para os compradores.</p></section>`;
