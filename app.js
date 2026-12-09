@@ -195,6 +195,7 @@ R[''] = async () => {
   const vit = b => `<a class="vbook" href="#/livro/${b.id}">${coverHtml(b)}<strong>${esc(b.title)}</strong>${precoHtml(b)}</a>`;
   const meio = adultos.length; const pr = ([nome, sub, cs, bs]) => prateleira([cs[0], nome], bs, '', sub, cs.length > 1 ? '#/catalogo' : undefined);
   return `${destaques.length > 2 ? `<section class="vitrine mini"><div class="aurora"><i></i><i></i><i></i></div><div class="v-top"><span class="live"><i></i> Destaques</span><a href="#/catalogo" class="v-all">Ver todos ›</a></div><div class="marquee"><div class="trilho">${destaques.map(vit).join('')}${destaques.map(vit).join('')}</div></div></section>` : ''}
+  ${window.novidadesHtml ? novidadesHtml() : ''}
   ${adultos.slice(0, meio).map(pr).join('')}
   ${adultos.slice(meio).map(pr).join('')}
   ${kids.length ? `<div class="zona-kids"><div class="zk-tit">Espaço Infantil<span>Histórias ilustradas para ler com as crianças</span></div><div class="marquee kmq"><div class="trilho">${kids.map(cartao).join('')}${kids.map(cartao).join('')}</div></div><p style="margin:2px 0 8px"><a class="v-all2" href="#/catalogo?cat=infantil">Ver todas as histórias ›</a></p></div>` : ''}

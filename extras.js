@@ -93,12 +93,33 @@
   }
   new MutationObserver(() => { ligarLivro(); decorarBiblioteca(); }).observe(document.getElementById('app'), { childList: true });
 
+  // vitrine "Só aqui" na página inicial
+  const IC = {
+    voz: '<path d="M3 10.5v3a1 1 0 0 0 1 1h3l9 4.5V5L7 9.5H4a1 1 0 0 0-1 1z"/><path d="M19 9.5a3.6 3.6 0 0 1 0 5"/><path d="M21.2 7.3a6.8 6.8 0 0 1 0 9.4"/>',
+    calc: '<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 6.5h8"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/>',
+    cert: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21.5l5-2.5 5 2.5-1.5-8"/><path d="m10 9 1.4 1.4L14 7.8"/>',
+    vivo: '<path d="M20 11a8 8 0 0 0-14.7-4.3L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.7 4.3L21 15"/><path d="M21 20v-5h-5"/>'
+  };
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  window.novidadesHtml = () => `<section class="so-aqui"><div class="sa-tit">Só aqui na Editora Digital<span>Recursos que você não encontra em loja comum</span></div><div class="sa-trilho">
+    <a class="sa-card" href="#/ler/o-filho-pobre"><i class="sa-ic">${svg(IC.voz)}</i><b>Ouça antes de comprar</b><span>Amostra grátis do 1º capítulo, com leitura em voz alta.</span><em>Ouvir uma amostra ›</em></a>
+    <a class="sa-card" href="#/ferramenta"><i class="sa-ic">${svg(IC.calc)}</i><b>Calculadoras grátis</b><span>Custo da arroba, do leite, da saca, da horta e juros compostos.</span><em>Fazer uma conta ›</em></a>
+    <a class="sa-card" href="#/catalogo"><i class="sa-ic">${svg(IC.cert)}</i><b>Certificado de leitura</b><span>Terminou o livro? Gere seu certificado com seu nome.</span><em>Escolher um livro ›</em></a>
+    <a class="sa-card" href="#/conta"><i class="sa-ic">${svg(IC.vivo)}</i><b>Livro sempre atualizado</b><span>Comprou uma vez, recebe as novas versões de graça.</span><em>Minha biblioteca ›</em></a>
+  </div></section>`;
+
   const css = document.createElement('style');
   css.textContent = `.ferr-pag,.ferr-lista{max-width:720px;margin:0 auto}.ferr-cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .ferr-card{display:grid;gap:6px;text-decoration:none;color:inherit}.ferr-atalho{display:grid;gap:4px;text-decoration:none;color:inherit;border:2px solid #1fa855!important;margin-top:14px}
 .prog-barra{height:6px;border-radius:9px;background:rgba(127,127,127,.25);overflow:hidden;margin:6px 0 10px}.prog-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7c3aed,#06b6d4);transition:width .3s}
 .prog-cont{margin:0 0 10px}.prog-mini{height:5px;border-radius:9px;background:rgba(127,127,127,.25);overflow:hidden;margin:6px 0 2px}.prog-mini i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4)}
 .selo-novo{display:inline-block;font-size:.7rem;font-weight:800;background:#f5c400;color:#111;border-radius:999px;padding:2px 8px;vertical-align:middle}
+.so-aqui{margin:18px 0 8px}.sa-tit{font-weight:800;font-size:1.25rem;margin:0 2px 10px;display:grid}.sa-tit span{font-weight:500;font-size:.85rem;opacity:.7}
+.sa-trilho{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,78%);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}.sa-trilho::-webkit-scrollbar{display:none}
+@media(min-width:900px){.sa-trilho{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}}
+.sa-card{scroll-snap-align:start;display:grid;gap:6px;align-content:start;padding:16px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(140deg,#1b1546,#2a1260 55%,#0f3b55);border:1px solid rgba(140,120,255,.35);box-shadow:0 10px 24px rgba(20,10,60,.25)}
+.sa-card b{font-size:1.05rem}.sa-card span{font-size:.86rem;opacity:.82}.sa-card em{font-style:normal;font-weight:700;color:#6ff3ff;font-size:.88rem;margin-top:4px}
+.sa-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(111,243,255,.12);color:#6ff3ff}.sa-ic svg{width:26px;height:26px}
 .cert{margin:16px 0;text-align:center;border:2px solid #f5c400}.cert-form{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}.cert-form input{flex:1 1 200px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit}`;
   document.head.appendChild(css);
 })();
