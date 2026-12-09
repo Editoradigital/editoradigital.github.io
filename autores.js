@@ -45,10 +45,25 @@
     <li><span><b>A editora revisa</b> e coloca na loja, com página no Google e leitura em voz.</span></li>
     <li><span><b>Você recebe 70% de cada venda</b> no seu Pix. A loja fica com 30%.</span></li></ol>`;
 
+  // vitrine da página de publicar: grade (padrão) ou fileira, com o Filho Pobre e o Pipo na frente
+  let vitLivros = [];
+  const vitHtml = modo => modo === 'fileira' ? `<div class="trilho2">${vitLivros.map(cartao).join('')}</div>` : gradeHtml(vitLivros);
   async function vitrine() {
-    try { const bs = (await books()).filter(b => b.status === 'published' && !b.demo).slice(0, 12); if (!bs.length) return '';
-      return `<section class="prat aut-vitrine"><div class="prat-top"><div><h2>Veja o que já vende aqui</h2><span>Seu livro aparece junto com estes</span></div><a href="#/catalogo">Ver todos ›</a></div><div class="trilho2">${bs.map(cartao).join('')}</div></section>`; } catch { return ''; }
+    try {
+      const bs = (await books()).filter(b => b.status === 'published' && !b.demo); if (!bs.length) return '';
+      const topo = bs.filter(b => /filho-pobre|filho_pobre/.test(b.id) || /filho pobre/i.test(b.title)).slice(0, 1).concat(bs.filter(b => b.id === 'pipo-pinguim'));
+      vitLivros = [...topo, ...bs.filter(b => !topo.includes(b))].slice(0, 12);
+      const modo = ls.get('vit:modo', 'grade');
+      return `<section class="prat aut-vitrine"><div class="prat-top"><div><h2>Veja o que já vende aqui</h2><span>Seu livro aparece junto com estes</span></div><a href="#/catalogo">Ver todos ›</a></div>
+        <div class="vit-bt"><button type="button" data-vit="grade" class="${modo === 'grade' ? 'on' : ''}">▦ Grade</button><button type="button" data-vit="fileira" class="${modo === 'fileira' ? 'on' : ''}">⇆ Fileira</button></div>
+        <div id="vitLista">${vitHtml(modo)}</div></section>`;
+    } catch { return ''; }
   }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-vit]'); if (!b) return; const modo = b.dataset.vit; ls.set('vit:modo', modo);
+    b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    const l = document.getElementById('vitLista'); if (l) l.innerHTML = vitHtml(modo);
+  });
   R.publicar = async (p, id) => {
     const user = await eu();
     if (!user || !sessao()) return `<section class="aut card"><h1>Publique seu livro</h1><p class="muted">Escreveu um livro, ou criou um com inteligência artificial? Coloque à venda na Editora Digital.</p>${comoFunciona}
