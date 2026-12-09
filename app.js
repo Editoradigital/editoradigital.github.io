@@ -174,7 +174,7 @@ function moldura() {
   const s = sessao();
   $('#conta').innerHTML = s ? `<small>Olá, ${s.role === 'dono' ? 'dono' : 'cliente'}</small><b>Minha conta</b>` : '<small>Olá, faça login</small><b>Conta</b>';
   $('#conta').href = s ? (s.role === 'dono' ? '#/admin' : '#/conta') : '#/entrar';
-  $('#adm').innerHTML = isDono() ? `<div class="admbar"><div class="wrap"><b>Modo dono</b><a href="#/">${IC.casa} Início</a><a href="#/admin">Painel</a><a href="#/admin/novo">+ Adicionar livro</a><a href="#/admin/pedidos">Pedidos</a><a href="#/sair">Sair</a></div></div>` : '';
+  $('#adm').innerHTML = isDono() ? `<div class="admbar"><div class="wrap"><b>Modo dono</b><a href="#/">${IC.casa} Início</a><a href="#/admin">Painel</a><a href="#/admin/novo">+ Adicionar livro</a><a href="#/admin/pedidos">Pedidos</a><a href="#/admin/autores">Autores</a><a href="#/sair">Sair</a></div></div>` : '';
   $('#qtd').textContent = cart().length;
 }
 $('#busca').onsubmit = e => { e.preventDefault(); location.hash = `#/catalogo?q=${encodeURIComponent($('#bq').value)}&cat=${$('#bcat').value}`; };
@@ -199,7 +199,7 @@ R[''] = async () => {
   ${adultos.slice(0, meio).map(pr).join('')}
   ${adultos.slice(meio).map(pr).join('')}
   ${kids.length ? `<div class="zona-kids"><div class="zk-tit">Espaço Infantil<span>Histórias ilustradas para ler com as crianças</span></div><div class="marquee kmq"><div class="trilho">${kids.map(cartao).join('')}${kids.map(cartao).join('')}</div></div><p style="margin:2px 0 8px"><a class="v-all2" href="#/catalogo?cat=infantil">Ver todas as histórias ›</a></p></div>` : ''}
-  <section class="confia2"><div class="c2-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg> Compra segura</div><div class="c2-itens"><div>${ICK.lock}<span><b>Pagamento seguro</b>via Mercado Pago</span></div><div>${ICK.raio}<span><b>Liberação rápida</b>após a confirmação</span></div><div>${ICK.cel}<span><b>Leia em qualquer tela</b>celular, tablet, PC</span></div><div>${ICK.ok}<span><b>Conteúdo original</b>feito pela editora</span></div></div></section>`;
+  <section class="confia2"><div class="c2-tit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg> Compra segura</div><div class="c2-itens"><div>${ICK.lock}<span><b>Pagamento seguro</b>via Mercado Pago</span></div><div>${ICK.raio}<span><b>Liberação rápida</b>após a confirmação</span></div><div>${ICK.cel}<span><b>Leia em qualquer tela</b>celular, tablet, PC</span></div><div>${ICK.ok}<span><b>Conteúdo revisado</b>aprovado pela editora</span></div></div></section>`;
 };
 const gradeHtml = bs => `<div class="grid5">${bs.map(b => `<a class="book" href="#/livro/${b.id}">${coverHtml(b)}<div><strong>${esc(b.title)}</strong><div class="linha-preco">${precoHtml(b)}${selo(b)}</div>${b.demo ? '<span class="tag demo">DEMO</span>' : ''}</div></a>`).join('')}</div>`;
 const listaHtml = bs => `<div class="list">${bs.map(b => `<div class="row"><a href="#/livro/${b.id}">${coverHtml(b)}</a><div><h3><a href="#/livro/${b.id}">${esc(b.title)}</a></h3><div class="small muted">${esc(b.author)} · ${catName(b.cat)} · eBook PDF</div>${selo(b)}${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO</span>' : ''}<p class="small">${esc((b.desc || '').slice(0, 140))}${(b.desc || '').length > 140 ? '…' : ''}</p></div><div class="cta"><div class="price">${brl(b.priceCents)}</div>${b.demo ? '<span class="small muted">Não vendável</span>' : `<button class="btn buy" data-add="${b.id}">Adicionar ao carrinho</button>`}</div></div>`).join('')}</div>`;
@@ -326,7 +326,7 @@ R.termos = async () => `<section class="card legal"><h1>Termos de compra e troca
 <h2>Atendimento</h2><p>Dúvidas, problemas ou reclamações: ${contatoTxt()}.</p></section>`;
 R.privacidade = async () => `<section class="card legal"><h1>Política de privacidade</h1>
 <p>Respeitamos a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
-<h2>Quais dados coletamos</h2><ul><li>E-mail e senha (a senha é guardada de forma criptografada).</li><li>CPF, para identificar o comprador.</li><li>Pedidos, livros comprados e avaliações.</li></ul>
+<h2>Quais dados coletamos</h2><ul><li>E-mail e senha (a senha é guardada de forma criptografada).</li><li>CPF, para identificar o comprador.</li><li>Para autores: nome que aparece na loja e chave Pix, para pagar a parte das vendas.</li><li>Pedidos, livros comprados e avaliações.</li></ul>
 <h2>Para que usamos</h2><p>Para criar sua conta, liberar os livros comprados, prestar atendimento e cumprir obrigações legais. Não vendemos nem compartilhamos seus dados para publicidade.</p>
 <h2>Com quem compartilhamos</h2><p>Mercado Pago (processamento do pagamento) e nossos provedores de hospedagem e banco de dados (Netlify e Supabase), apenas para o funcionamento da loja.</p>
 <h2>Crianças</h2><p>O site não coleta dados de crianças. As contas são de adultos responsáveis.</p>
@@ -344,7 +344,7 @@ R.conta = async () => {
   const os = (await S.myOrders()).sort((a, b) => b.created - a.created);
   const pagos = [...new Set(os.filter(o => o.status === 'pago').flatMap(o => o.items))]; const bs = (await Promise.all(pagos.map(book))).filter(Boolean);
   const contato = await getContato();
-  return `<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
+  return `<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a><a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
   ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
@@ -400,6 +400,7 @@ R.admin = async (p, sub, id) => {
   const bs = await books(); const os = await S.allOrders().catch(e => { toast(e.message); return []; });
   const pend = os.filter(o => o.status === 'pendente').length, receita = os.filter(o => o.status === 'pago').reduce((s, o) => s + o.totalCents, 0);
   const semLink = bs.filter(b => !b.demo && !b.mpLink).length;
+  const filaAut = await (window.__autFila ? window.__autFila().catch(() => 0) : 0);
   const item = b => `<div class="adm-item">${coverHtml(b)}<div class="adm-info"><b>${esc(b.title)}</b>
       <div class="adm-tags"><span class="st ${b.status === 'published' ? 'on' : 'off'}">${b.demo ? 'Exemplo' : b.status === 'published' ? 'Na loja' : 'Rascunho'}</span><span>${brl(b.priceCents)}</span><span>${b.pages || '?'} pág.</span>${b.demo ? '' : `<span class="ok">Pagamento MP automático${b.mpLink ? ' + link' : ''}</span>`}</div>
       <div class="adm-bt">${temPdf(b) ? `<a class="btn sm buy" href="#/ler/${b.id}">Ler</a>` : ''}<a class="btn sm" href="#/admin/editar/${b.id}">Editar</a><button class="btn sm ghost mega-bt2" data-falar-livro="${b.id}" aria-label="Ouvir a descrição">${Voz.MEGA}</button>${b.demo ? '' : `<button class="btn sm ghost" data-pub="${b.id}">${b.status === 'published' ? 'Tirar da loja' : 'Publicar'}</button>`}<button class="btn sm ghost perigo" data-del="${b.id}">Excluir</button></div></div></div>`;
@@ -407,7 +408,7 @@ R.admin = async (p, sub, id) => {
   return `<section class="adm"><h1>Painel do dono</h1><div class="conta-bar"><span class="small muted">Você entrou como dono</span><a class="btn sm ghost" href="#/conta">Minha biblioteca</a><a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <div class="adm-kpis"><div><small>Livros</small><b>${bs.length}</b></div><div><small>Pedidos aguardando</small><b>${pend}</b></div><div><small>Vendido</small><b>${brl(receita)}</b></div></div>
   
-  <div class="adm-acoes"><a class="btn buy" href="#/admin/novo">+ Adicionar livro</a><a class="btn ghost" href="#/admin/pedidos">Pedidos (${pend})</a></div>
+  <div class="adm-acoes"><a class="btn buy" href="#/admin/novo">+ Adicionar livro</a><a class="btn ghost" href="#/admin/pedidos">Pedidos (${pend})</a><a class="btn ${filaAut ? 'buy' : 'ghost'}" href="#/admin/autores">Autores${filaAut ? ` (${filaAut} na fila)` : ''}</a></div>
   ${grupos.map(([c, x]) => `<h3 class="grp">${c[1]} <span>${x.length}</span></h3><div class="adm-lista">${x.map(item).join('')}</div>`).join('') || '<p class="muted">Nenhum livro ainda.</p>'}</section>`;
 };
 function formLivro(b) {
@@ -601,6 +602,7 @@ async function render() {
   try { const html = await fn(new URLSearchParams(qs || ''), parts[1], parts[2]); if (html) $('#app').innerHTML = html; } catch (x) { $('#app').innerHTML = `<div class="alert err">Erro: ${esc(x.message)}. Se estiver em aba anônima, o navegador pode bloquear o armazenamento.</div>`; }
   if (semIDB && !$('#avisomem')) $('#app').insertAdjacentHTML('afterbegin', '<div class="alert err" id="avisomem">Seu navegador bloqueou o armazenamento: o que você cadastrar funciona agora, mas some ao fechar a página.</div>');
   const f = $('#flivro'); if (f && f.cm.value === 'gen') previewGerada(f);
+  const fa = $('#fautor'); if (fa && window.__autPrev) window.__autPrev(fa);
   if (parts[0] && parts[0] !== 'sair') $('#app').insertAdjacentHTML('afterbegin', '<button class="voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>');
   iniciarCarrosseis(); const lt = $('#leitor'); if (lt) abrirLeitor(lt);
   const y = voltando ? (posicao[h] || 0) : 0; voltando = false;
