@@ -483,7 +483,9 @@ document.addEventListener('submit', async e => {
     try { await window.__sbNovaSenha(a); toast('Senha alterada! Entre com a senha nova.'); location.hash = '#/entrar'; } catch (x) { er.hidden = false; er.textContent = x.message; } return; }
   if (f.id === 'login') {
     e.preventDefault(); const err = $('#lerr'); err.hidden = true; const ident = (f.lemail.value || '').trim(), senha = f.senha.value;
-    const ehCpf = !ident.includes('@') && onlyDigits(ident).length === 11; const cpf = onlyDigits(ident);
+    const modoCpf = !!f.querySelector('.modo-login [data-modo=cpf].on'); const ehCpf = C ? modoCpf : (!ident.includes('@') && onlyDigits(ident).length === 11); const cpf = onlyDigits(ident);
+    if (C && modoCpf && cpf.length !== 11) { err.hidden = false; err.textContent = 'Digite o CPF com 11 números.'; return; }
+    if (C && !modoCpf && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ident)) { err.hidden = false; err.textContent = 'Digite um e-mail válido. Para entrar com CPF, toque na aba "Entrar com CPF".'; return; }
     if (!C && !cpfValido(cpf)) { err.hidden = false; err.textContent = 'CPF inválido. Confira os números.'; return; }
     if (senha.length < 6) { err.hidden = false; err.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
     let contato = null; if (!ehCpf && f.querySelector('input[name=canal]')) { try { contato = lerEntrega(f); } catch (x) { err.hidden = false; err.textContent = x.message; return; } }
