@@ -67,7 +67,10 @@
     if (r.error) {
       const s = await sb.auth.signUp({ email, password: senha });
       if (s.error) { if (/registered|exists/i.test(s.error.message)) throw new Error('Senha incorreta.'); if (/rate limit/i.test(s.error.message)) throw new Error('Muitos cadastros agora. Tente de novo em alguns minutos.'); if (/password/i.test(s.error.message)) throw new Error('Senha fraca: use pelo menos 6 caracteres, com letras e números.'); if (/email/i.test(s.error.message)) throw new Error('E-mail inválido. Confira e tente de novo.'); throw new Error(s.error.message); }
-      if (!s.data.session) { r = await sb.auth.signInWithPassword({ email, password: senha }); if (r.error) throw new Error('Conta criada. Toque em Continuar de novo para entrar.'); }
+      if (!s.data.session) {
+        // e-mail que já tem conta: o Supabase não diz "já existe", devolve um usuário sem identidades
+        if (s.data.user && Array.isArray(s.data.user.identities) && s.data.user.identities.length === 0) throw new Error('Senha incorreta. Confira a senha ou toque em Esqueci minha senha.');
+        r = await sb.auth.signInWithPassword({ email, password: senha }); if (r.error) throw new Error('Conta criada! Confirme pelo link enviado ao seu e-mail e depois entre de novo.'); }
     }
     C.uid = await uid(); C.owner = await isAdmin(); C.email = email;
   };
