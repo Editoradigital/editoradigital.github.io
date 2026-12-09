@@ -347,6 +347,7 @@ async function abrirLeitor(el) {
     if (previa) { pronto = Voz.montar(await Voz.extrair(doc), true); ate = pronto.fim; }
     const info = $('#lerinfo'); if (info) info.textContent = previa ? `Amostra: ${ate} páginas` : `${doc.numPages} páginas · role para ler`;
     el.innerHTML = '';
+    if (!previa && window.Progresso) book(el.dataset.livro).then(bk => bk && Progresso.iniciar(el, bk, ate)).catch(() => { });
     const bar = $('.ler-bar'); if (bar && $('#vozbtn')) Voz.player({ bar, el, doc, livro: el.dataset.livro, previa, precoTxt: el.dataset.preco, pronto, desc: el.dataset.desc || '' });
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     for (let i = 1; i <= ate; i++) {
