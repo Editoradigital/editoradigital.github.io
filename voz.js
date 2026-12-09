@@ -41,6 +41,44 @@
   function trocarVoz(nome) { ls.set('voz:nome', nome); vozP = null; escolherVoz(); }
   if (ok) { escolherVoz(); try { S.addEventListener('voiceschanged', () => { vozP = null; escolherVoz(); }); } catch { } }
 
+  // ---------- voz natural da loja (Google), com áudio salvo por parágrafo ----------
+  // Liga sozinha quando a chave do Google estiver no Supabase; até lá usa a voz do celular.
+  const FN = 'https://srupdryynsnkqfgzcnqm.supabase.co/functions/v1/voz-google';
+  const PK = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
+  const aud = new Audio(); aud.preload = 'auto';
+  const MUDO = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCowAAAAAAAAMpso+sIAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+  let nuvem = (() => { try { const v = sessionStorage.getItem('voz:nuvem'); return v == null ? null : v === '1'; } catch { return null; } })();
+  const nuvemQuer = () => ls.get('voz:usarNuvem', true);
+  if (nuvem == null) fetch(FN, { method: 'POST', headers: { apikey: PK, 'Content-Type': 'application/json' }, body: '{"ping":true}' })
+    .then(r => r.json()).then(j => { nuvem = !!j.ligado; try { sessionStorage.setItem('voz:nuvem', nuvem ? '1' : '0'); } catch { } }).catch(() => { nuvem = false; });
+  const usarNuvem = () => nuvem === true && nuvemQuer();
+  function destravar() { try { aud.src = MUDO; const p = aud.play(); p && p.catch(() => { }); } catch { } } // precisa ser dentro do toque
+  const urls = new Map();
+  async function urlDe(livro, texto, tipo) {
+    const k = tipo + '|' + texto; if (urls.has(k)) return urls.get(k);
+    const pr = (async () => {
+      let tk = ''; try { tk = (await window.__sb.auth.getSession()).data.session?.access_token || ''; } catch { }
+      const r = await fetch(FN, { method: 'POST', headers: { apikey: PK, 'Content-Type': 'application/json', ...(tk ? { Authorization: 'Bearer ' + tk } : {}) }, body: JSON.stringify({ livro, texto, tipo }) });
+      const j = await r.json().catch(() => ({})); if (!j.url) throw new Error(j.motivo || 'sem audio'); return j.url; })();
+    urls.set(k, pr); pr.catch(() => urls.delete(k)); return pr;
+  }
+  // blocos de até ~1200 letras (limite do Google por pedido)
+  function blocos(t) { const out = []; let cur = ''; for (const f of trechos(t)) { if ((cur + ' ' + f).length > 1200 && cur) { out.push(cur); cur = f; } else cur = (cur + ' ' + f).trim(); } if (cur) out.push(cur); return out; }
+  // toca uma lista de blocos pela voz da loja; se falhar, chama reserva() (voz do celular)
+  function tocarNuvem(livro, tipo, lista, rate, aoFim, reserva) {
+    const minha = ++ficha; let i = 0;
+    const prox = async () => {
+      if (minha !== ficha) return; if (i >= lista.length) return aoFim && aoFim();
+      let u; try { u = await urlDe(livro, lista[i], tipo); } catch { if (minha === ficha) reserva(i); return; }
+      if (minha !== ficha) return;
+      if (lista[i + 1]) urlDe(livro, lista[i + 1], tipo).catch(() => { });
+      aud.onended = () => { if (minha !== ficha) return; i++; prox(); };
+      aud.onerror = () => { if (minha === ficha) reserva(i); };
+      aud.src = u; aud.playbackRate = rate || 1; try { await aud.play(); } catch { if (minha === ficha) reserva(i); }
+    };
+    prox(); return minha;
+  }
+
   // ---------- fala com fila de trechos curtos (o Android corta falas longas) ----------
   function trechos(t) {
     const fr = String(t).replace(/\s+/g, ' ').trim().split(/(?<=[.!?…:;])\s+/); const out = []; let cur = '';
@@ -51,7 +89,7 @@
     if (cur) out.push(cur); return out.filter(x => /[\p{L}\p{N}]/u.test(x));
   }
   let ficha = 0; // muda a cada parada: falas antigas não continuam
-  function parar() { ficha++; if (ok) S.cancel(); if (atual && atual.aoParar) atual.aoParar(); atual = null; }
+  function parar() { ficha++; try { aud.pause(); aud.onended = aud.onerror = null; } catch { } if (ok) S.cancel(); if (atual && atual.aoParar) atual.aoParar(); atual = null; }
   let atual = null;
   // Fala JÁ, dentro do toque (o celular bloqueia fala que começa depois de esperar).
   // Se o aparelho "engasgar" e não começar em 1,2 s, tenta de novo sozinho.
@@ -76,12 +114,16 @@
 
 
   // ---------- botão simples: ouvir um texto (descrição) ----------
-  function falar(texto, btn) {
-    if (!ok) return aviso('Seu aparelho não tem voz disponível neste navegador.');
+  function falar(texto, btn, livro) {
     if (atual && atual.btn === btn) return parar();
     parar(); if (!String(texto || '').trim()) return aviso('Sem texto para ouvir.');
+    if (!ok && !(livro && usarNuvem())) return aviso('Seu aparelho não tem voz disponível neste navegador.');
     const sessao = { btn, aoParar: () => btn && btn.classList.remove('falando') }; atual = sessao; btn && btn.classList.add('falando');
-    falarTrechos(trechos(texto), ls.get('voz:vel', 1), () => { if (atual === sessao) { atual = null; btn && btn.classList.remove('falando'); } });
+    const fim = () => { if (atual === sessao) { atual = null; btn && btn.classList.remove('falando'); } };
+    const vel = ls.get('voz:vel', 1);
+    if (livro && usarNuvem()) { destravar(); const lista = blocos(texto);
+      return tocarNuvem(livro, 'desc', lista, vel, fim, i => ok ? falarTrechos(trechos(lista.slice(i).join(' ')), vel, fim) : fim()); }
+    falarTrechos(trechos(texto), vel, fim);
   }
   const aviso = m => { try { toast(m); } catch { console.log(m); } };
 
@@ -157,11 +199,14 @@
     ctl.innerHTML = `<button class="vbt" data-v="prev" aria-label="Voltar parágrafo">${IC.prev}</button><button class="vbt grande" data-v="tg" aria-label="Tocar ou pausar">${IC.play}</button><button class="vbt" data-v="next" aria-label="Avançar parágrafo">${IC.next}</button><button class="vbt vel" data-v="vel" aria-label="Velocidade">${vel}x</button><button class="vbt vel ${seguir ? 'on' : ''}" data-v="seg" aria-label="Página acompanha a leitura">Seguir</button><select class="vsel" aria-label="Escolher a voz"></select><span class="voz-info small muted"></span>`;
     bar.after(ctl);
     const sel = ctl.querySelector('.vsel');
-    Promise.all([vozes(), escolherVoz()]).then(([vs, v]) => { const c = ptVozes(vs);
-      if (!c.length) { sel.hidden = true; return; }
-      sel.innerHTML = c.map((x, i) => `<option value="${i}">${(tipo(x) ? (tipo(x) === 'masculina' ? 'Masculina' : 'Feminina') + ' · ' : '') + x.name.replace(/[<>&"]/g, '').slice(0, 40)}</option>`).join('');
-      sel.value = String(Math.max(0, c.indexOf(v))); sel._c = c; });
-    sel.addEventListener('change', () => { const v = sel._c && sel._c[+sel.value]; if (!v) return; trocarVoz(v.name); if (tocando) { parar(); tocar(); } });
+    const encher = () => Promise.all([vozes(), escolherVoz()]).then(([vs, v]) => { const c = ptVozes(vs);
+      const temN = nuvem === true;
+      if (!c.length && !temN) { sel.hidden = true; return; }
+      sel.hidden = false;
+      sel.innerHTML = (temN ? '<option value="n">Voz da loja · natural</option>' : '') + c.map((x, i) => `<option value="${i}">${(tipo(x) ? (tipo(x) === 'masculina' ? 'Masculina' : 'Feminina') + ' · ' : '') + x.name.replace(/[<>&"]/g, '').slice(0, 40)}</option>`).join('');
+      sel.value = usarNuvem() ? 'n' : String(Math.max(0, c.indexOf(v))); sel._c = c; });
+    encher(); if (nuvem == null) setTimeout(encher, 2500);
+    sel.addEventListener('change', () => { if (sel.value === 'n') ls.set('voz:usarNuvem', true); else { const v = sel._c && sel._c[+sel.value]; if (!v) return; ls.set('voz:usarNuvem', false); trocarVoz(v.name); } if (tocando) { parar(); tocar(); } });
     const info = ctl.querySelector('.voz-info'); const tg = ctl.querySelector('[data-v=tg]');
     const pintar = () => { tg.innerHTML = tocando ? IC.pause : IC.play; btn.classList.toggle('falando', tocando);
       if (dados) info.textContent = `Parágrafo ${Math.min(idx + 1, dados.paras.length)} de ${dados.paras.length} · pág. ${dados.paras[Math.min(idx, dados.paras.length - 1)]?.pg || '-'}`; };
@@ -179,16 +224,22 @@
       if (!dados.paras.length) { aviso('Não achei texto para ler neste PDF.'); return pausar(); }
       tocando = true; pintar(); const sessao = { aoParar: () => { tocando = false; pintar(); } }; atual = sessao;
       const p = dados.paras[idx]; irPagina(p.pg);
-      falarTrechos(trechos(p.t), vel, () => { if (atual !== sessao) return; idx++; ls.set(chave, idx); if (idx >= dados.paras.length) { atual = null; return fimLivro(); } tocar(); });
+      const seguinte = () => { if (atual !== sessao) return; idx++; ls.set(chave, idx); if (idx >= dados.paras.length) { atual = null; return fimLivro(); } tocar(); };
+      if (usarNuvem() && !previa) {
+        const lista = blocos(p.t); const nx = dados.paras[idx + 1]; if (nx) urlDe(livro, blocos(nx.t)[0], 'livro').catch(() => { });
+        return tocarNuvem(livro, 'livro', lista, vel, seguinte, i => ok ? falarTrechos(trechos(lista.slice(i).join(' ')), vel, seguinte) : pausar());
+      }
+      falarTrechos(trechos(p.t), vel, seguinte);
     }
     function pausar() { if (atual) parar(); tocando = false; pintar(); }
     async function alternar() {
-      if (!ok) return aviso('Seu aparelho não tem voz disponível neste navegador.');
+      if (!ok && !usarNuvem()) return aviso('Seu aparelho não tem voz disponível neste navegador.');
       if (tocando) return pausar();
       parar(); ctl.hidden = false;
+      if (usarNuvem()) destravar(); // libera o som do iPhone dentro do toque
       if (dados) return tocar(); // já preparado: fala na hora
       // ainda preparando: fala um aviso curto JÁ (libera a voz do celular) e começa o livro em seguida
-      tocando = true; pintar(); falarTrechos(['Abrindo o livro.'], vel);
+      tocando = true; pintar(); if (!usarNuvem()) falarTrechos(['Abrindo o livro.'], vel);
       try { await preparar(); } catch (x) { aviso('Não consegui preparar a leitura.'); tocando = false; pintar(); return; }
       if (!tocando) return; tocar();
     }

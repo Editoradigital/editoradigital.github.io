@@ -232,7 +232,7 @@ R.livro = async (p, id) => {
   <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button><a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
   <p class="p-nota small muted">Acesso liberado na sua conta assim que o pagamento for confirmado.</p>
   ${podeAvaliar ? avaliarHtml(b.id, nt.minhas[b.id], 'O que você achou deste livro?') : ''}
-  <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>
+  <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-livro="${esc(b.id)}" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>
   ${isDono() ? `<div class="card" style="border:2px solid #f59e0b;margin-top:14px"><b>Opções do dono</b><div class="dono-acoes">${temPdf(b) ? `<a class="btn buy" href="#/ler/${b.id}">Ler livro completo</a>` : ''}<a class="btn" href="#/admin/editar/${b.id}">${IC.edit} Editar</a><button class="btn ghost" data-del="${b.id}">Excluir livro</button></div></div>` : ''}</section>`;
 };
 R.carrinho = async () => {
@@ -629,8 +629,8 @@ cloudReady.then(async () => {
 // megafone: ouvir descrições (página do livro e painel do dono)
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-falar],[data-falar-livro],[data-falar-campo]'); if (!t || !window.Voz) return; e.preventDefault();
-  if (t.dataset.falar) { const d = document.getElementById(t.dataset.falar); return Voz.falar((t.dataset.titulo ? t.dataset.titulo + '. ' : '') + (d ? d.textContent : ''), t); }
-  if (t.dataset.falarLivro) { const b = await book(t.dataset.falarLivro); return Voz.falar(b ? b.title + '. ' + (b.desc || 'Sem descrição.') : '', t); }
+  if (t.dataset.falar) { const d = document.getElementById(t.dataset.falar); return Voz.falar((t.dataset.titulo ? t.dataset.titulo + '. ' : '') + (d ? d.textContent : ''), t, t.dataset.livro); }
+  if (t.dataset.falarLivro) { const b = await book(t.dataset.falarLivro); return Voz.falar(b ? b.title + '. ' + (b.desc || 'Sem descrição.') : '', t, t.dataset.falarLivro); }
   if (t.dataset.falarCampo) { const f = t.closest('form'); const c = f && f.elements[t.dataset.falarCampo]; return Voz.falar(c ? c.value : '', t); }
 });
 
