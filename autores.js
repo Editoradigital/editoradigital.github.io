@@ -45,11 +45,15 @@
     <li><span><b>A editora revisa</b> e coloca na loja, com página no Google e leitura em voz.</span></li>
     <li><span><b>Você recebe 70% de cada venda</b> no seu Pix. A loja fica com 30%.</span></li></ol>`;
 
+  async function vitrine() {
+    try { const bs = (await books()).filter(b => b.status === 'published' && !b.demo).slice(0, 12); if (!bs.length) return '';
+      return `<section class="prat aut-vitrine"><div class="prat-top"><div><h2>Veja o que já vende aqui</h2><span>Seu livro aparece junto com estes</span></div><a href="#/catalogo">Ver todos ›</a></div><div class="trilho2">${bs.map(cartao).join('')}</div></section>`; } catch { return ''; }
+  }
   R.publicar = async (p, id) => {
     const user = await eu();
     if (!user || !sessao()) return `<section class="aut card"><h1>Publique seu livro</h1><p class="muted">Escreveu um livro, ou criou um com inteligência artificial? Coloque à venda na Editora Digital.</p>${comoFunciona}
       <a class="btn buy" href="#/entrar" data-voltar="#/publicar" style="width:100%">Entrar ou criar conta para publicar</a>
-      <p class="small muted" style="text-align:center">Leia os <a href="#/termos-autor">termos para autores</a>.</p></section>`;
+      <p class="small muted" style="text-align:center">Leia os <a href="#/termos-autor">termos para autores</a>.</p></section>${await vitrine()}`;
     let e = null;
     if (id) { const { data } = await sb().from('envios').select('*').eq('id', id).maybeSingle(); e = data;
       if (!e) return '<p class="empty">Envio não encontrado.</p>';
@@ -76,7 +80,7 @@
       <div class="alert err" id="autErr" hidden></div>
       <button class="btn buy" style="width:100%">${e ? 'Reenviar para análise' : 'Conferir e continuar'}</button>
       <p class="small muted" style="text-align:center">${e?.pago_em ? 'Sua taxa já está paga: o reenvio vai direto para a análise.' : 'Depois da conferência, você paga R$ 5 no Pix.'}</p>
-    </form></section>`;
+    </form></section>${e ? '' : await vitrine()}`;
   };
 
   async function capaPrevia(f, e) {
