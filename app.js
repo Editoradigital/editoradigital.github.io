@@ -196,7 +196,6 @@ R[''] = async () => {
   const vit = b => `<a class="vbook" href="#/livro/${b.id}">${coverHtml(b)}<strong>${esc(b.title)}</strong>${precoHtml(b)}</a>`;
   const meio = adultos.length; const pr = ([nome, sub, cs, bs]) => prateleira([cs[0], nome], bs, '', sub, cs.length > 1 ? '#/catalogo' : undefined);
   return `${destaques.length > 2 ? `<section class="vitrine mini"><div class="aurora"><i></i><i></i><i></i></div><div class="v-top"><span class="live"><i></i> Destaques</span><a href="#/catalogo" class="v-all">Ver todos ›</a></div><div class="marquee"><div class="trilho">${destaques.map(vit).join('')}${destaques.map(vit).join('')}</div></div></section>` : ''}
-  ${window.novidadesHtml ? novidadesHtml() : ''}
   ${adultos.slice(0, meio).map(pr).join('')}
   ${adultos.slice(meio).map(pr).join('')}
   ${kids.length ? `<div class="zona-kids"><div class="zk-tit">Espaço Infantil<span>Histórias ilustradas para ler com as crianças</span></div><div class="marquee kmq"><div class="trilho">${kids.map(cartao).join('')}${kids.map(cartao).join('')}</div></div><p style="margin:2px 0 8px"><a class="v-all2" href="#/catalogo?cat=infantil">Ver todas as histórias ›</a></p></div>` : ''}
@@ -230,7 +229,7 @@ R.livro = async (p, id) => {
       <div class="p-meta"><span>eBook PDF</span>${b.pages ? `<span>${b.pages} páginas</span>` : ''}<span>${esc(b.author)}</span></div>
       ${ag ? `<div class="p-aval">${estrelas(media(ag))}<b>${fmtNota(ag)}</b><span>${ag.c} ${ag.c === 1 ? 'avaliação' : 'avaliações'}</span></div>` : ''}
       <div class="p-preco">${precoHtml(b, 'pp')}${b.promoDeCents ? '<span class="p-promo">Em promoção</span>' : ''}</div></div></div>
-  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button>${b.pdfAsset ? `<a class="btn vidro2" href="#/ler/${b.id}">Amostra grátis</a>` : ''}<a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
+  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button><a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
   <p class="p-nota small muted">Acesso liberado na sua conta assim que o pagamento for confirmado.</p>
   ${podeAvaliar ? avaliarHtml(b.id, nt.minhas[b.id], 'O que você achou deste livro?') : ''}
   <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>
@@ -353,7 +352,7 @@ R.conta = async () => {
 R.ler = async (p, id) => {
   const s = sessao(); const b = await book(id); if (!b) return '<p class="empty">Livro não encontrado.</p>';
   const previa = !(s && await temAcesso(s, id));
-  if (previa && (b.demo || b.status !== 'published' || !b.pdfAsset)) return '<p class="empty">Sem acesso a este livro.</p>';
+  if (previa) return `<section class="card" style="text-align:center"><h1 style="font-size:1.2rem">${esc(b.title)}</h1><p class="muted">Para ler e ouvir este livro, é só comprar. Ele fica liberado na sua conta para sempre.</p><a class="btn buy" href="#/livro/${b.id}">Ver o livro · ${brl(b.priceCents)}</a></section>`;
   const comprar = `<button class="btn buy sm" data-buy="${b.id}">Comprar por ${brl(b.priceCents)}</button>`;
   return `<section class="ler"><h1 style="font-size:1.2rem;margin:6px 0">${esc(b.title)}</h1>${s && s.role === 'dono' ? '<div class="alert">Modo dono: leitura liberada para revisão. Nada é cobrado.</div>' : ''}
   ${previa ? '<div class="alert">Amostra grátis: leia e ouça o 1º capítulo. Compre para ter o livro inteiro.</div>' : ''}

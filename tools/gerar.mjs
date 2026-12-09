@@ -73,7 +73,7 @@ for (const b of livros) {
 <span class="cat">${esc(cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
 <div class="meta">E-book em PDF${b.pages ? ` · ${b.pages} páginas` : ''} · ${esc(b.author || 'Editora Digital')}</div>
 <div class="preco">${promo ? `<s>${brl(promo)}</s>` : ''}${brl(b.price_cents)}</div>
-<div class="bts"><a class="bt comprar" href="/#/livro/${b.id}">Comprar agora</a>${b.pdf_path ? `<a class="bt" href="/#/ler/${b.id}">Ler e ouvir amostra grátis</a>` : ''}<a class="bt zap" href="${esc(zap)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></div>
+<div class="bts"><a class="bt comprar" href="/#/livro/${b.id}">Comprar agora</a><a class="bt zap" href="${esc(zap)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></div>
 </div></div>
 ${ferrDe(b.id) ? `<p><a class="bt" href="/ferramentas/${ferrDe(b.id)[0]}/">Calculadora grátis: ${esc(ferrDe(b.id)[1].curto)}</a></p>` : ''}
 <h2>Sobre este livro</h2><div class="desc">${esc(b.description || 'Sem descrição.')}</div>
