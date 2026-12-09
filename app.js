@@ -495,7 +495,9 @@ document.addEventListener('submit', async e => {
       try {
         if (ehCpf) { await window.__sbEntrarCpf(cpf, senha); }
         else { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('Digite um e-mail válido.'); await window.__sbEntrar(em, senha); }
-      } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = x.message; return; }
+      } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = x.message;
+        if (/Senha incorreta/i.test(x.message) && !ehCpf) { try { sessionStorage.setItem('esq-email', em); } catch { } err.insertAdjacentHTML('beforeend', '<a class="btn sm rec-bt" href="#/esqueci">Recuperar a senha por e-mail</a>'); }
+        return; }
       try { const ref = C.db.doc(`data/users/${C.uid}/conta`); const d = await withTimeout(ref.get()); const velho = d.exists ? d.data() : {};
         const idHash = velho.cpf || await hash('email:' + (C.email || em)); const idMask = ehCpf ? mascara(cpf) : mascaraEmail(C.email || em);
         await withTimeout(ref.set({ ...velho, idHash, idMask, logado: true, contato: contato || velho.contato || null })); if (!d.exists) toast(C.owner ? 'Conta de DONO criada.' : 'Conta criada.');

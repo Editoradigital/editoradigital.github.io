@@ -91,7 +91,18 @@
       if (visto != null) { const b = await book(id).catch(() => null); if (b && b.pdfAsset && b.pdfAsset !== visto) it.querySelector('strong, b')?.insertAdjacentHTML('afterend', ' <span class="selo-novo">Nova versão</span>'); }
     }
   }
-  new MutationObserver(() => { ligarLivro(); decorarBiblioteca(); }).observe(document.getElementById('app'), { childList: true });
+  // olhinho para ver a senha
+  const OLHO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const OLHO_X = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+  function olhinhos() {
+    document.querySelectorAll('input[type=password]:not([data-olho])').forEach(i => {
+      i.dataset.olho = '1'; const w = document.createElement('span'); w.className = 'senha-wrap'; i.parentNode.insertBefore(w, i); w.appendChild(i);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'olho'; b.setAttribute('aria-label', 'Mostrar a senha'); b.innerHTML = OLHO; w.appendChild(b);
+      b.addEventListener('click', () => { const ver = i.type === 'password'; i.type = ver ? 'text' : 'password'; b.innerHTML = ver ? OLHO_X : OLHO; b.setAttribute('aria-label', ver ? 'Esconder a senha' : 'Mostrar a senha'); i.focus(); });
+    });
+    const r = document.getElementById('resq'); if (r && !r.value) { try { const e = sessionStorage.getItem('esq-email'); if (e) { r.value = e; sessionStorage.removeItem('esq-email'); } } catch { } }
+  }
+  new MutationObserver(() => { ligarLivro(); decorarBiblioteca(); olhinhos(); }).observe(document.getElementById('app'), { childList: true });
 
   // vitrine "Só aqui" na página inicial
   const IC = {
@@ -120,6 +131,7 @@
 .sa-card{scroll-snap-align:start;display:grid;gap:6px;align-content:start;padding:16px;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(140deg,#1b1546,#2a1260 55%,#0f3b55);border:1px solid rgba(140,120,255,.35);box-shadow:0 10px 24px rgba(20,10,60,.25)}
 .sa-card b{font-size:1.05rem}.sa-card span{font-size:.86rem;opacity:.82}.sa-card em{font-style:normal;font-weight:700;color:#6ff3ff;font-size:.88rem;margin-top:4px}
 .sa-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(111,243,255,.12);color:#6ff3ff}.sa-ic svg{width:26px;height:26px}
+.senha-wrap{position:relative;display:block}.senha-wrap input{width:100%;padding-right:48px!important;box-sizing:border-box}.olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;background:transparent;color:inherit;opacity:.75;cursor:pointer;border-radius:10px}.olho:hover{opacity:1}.rec-bt{display:inline-flex;margin-top:8px}
 .cert{margin:16px 0;text-align:center;border:2px solid #f5c400}.cert-form{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}.cert-form input{flex:1 1 200px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit}`;
   document.head.appendChild(css);
 })();
