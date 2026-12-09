@@ -104,7 +104,7 @@ const mascara = c => { c = onlyDigits(c); return `***.${c.slice(3, 6)}.${c.slice
 async function hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('editora:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const sessao = () => ls.get('sessao', null);
 const FAIXAS = [[119, '', 'Promoção'], [499, '', 'Infantil (promoção)'], [990, 'https://mpago.la/1mM2YRg', 'Infantil e livros curtos'], [1490, 'https://mpago.la/1wpXRSw', 'Guias curtos (até 10 páginas)'], [1990, 'https://mpago.la/1XL5VQA', 'Guias práticos'], [2690, 'https://mpago.la/2M4yMj2', 'Guias profissionais e completos']];
-const LOJA = 'https://editora-digital.netlify.app';
+const LOJA = 'https://editoradigital.github.io';
 const normWhats = v => { let d = onlyDigits(v); if (d.length === 10 || d.length === 11) d = '55' + d; return /^55\d{10,11}$/.test(d) ? d : null; };
 const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim());
 const fmtWhats = d => d ? `(${d.slice(2, 4)}) ${d.slice(4, -4)}-${d.slice(-4)}` : '';
@@ -228,7 +228,7 @@ R.livro = async (p, id) => {
       <div class="p-meta"><span>eBook PDF</span>${b.pages ? `<span>${b.pages} páginas</span>` : ''}<span>${esc(b.author)}</span></div>
       ${ag ? `<div class="p-aval">${estrelas(media(ag))}<b>${fmtNota(ag)}</b><span>${ag.c} ${ag.c === 1 ? 'avaliação' : 'avaliações'}</span></div>` : ''}
       <div class="p-preco">${precoHtml(b, 'pp')}${b.promoDeCents ? '<span class="p-promo">Em promoção</span>' : ''}</div></div></div>
-  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button>${b.pdfAsset ? `<a class="btn vidro2" href="#/ler/${b.id}">Amostra grátis</a>` : ''}`}</div>
+  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button>${b.pdfAsset ? `<a class="btn vidro2" href="#/ler/${b.id}">Amostra grátis</a>` : ''}<a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
   <p class="p-nota small muted">Acesso liberado na sua conta assim que o pagamento for confirmado.</p>
   ${podeAvaliar ? avaliarHtml(b.id, nt.minhas[b.id], 'O que você achou deste livro?') : ''}
   <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>
