@@ -101,6 +101,7 @@ const avaliarHtml = (id, atual, titulo) => `<div class="avaliar"><span>${titulo}
 const onlyDigits = s => String(s).replace(/\D/g, '');
 function cpfValido(c) { c = onlyDigits(c); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false; const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +c[9] && dv(10) === +c[10]; }
 const mascara = c => { c = onlyDigits(c); return `***.${c.slice(3, 6)}.${c.slice(6, 9)}-**`; };
+const mascaraEmail = e => { const [u, d] = String(e).split('@'); return (u || '').slice(0, 2) + '***@' + (d || ''); };
 async function hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('editora:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const sessao = () => ls.get('sessao', null);
 const FAIXAS = [[119, '', 'Promoção'], [499, '', 'Infantil (promoção)'], [990, 'https://mpago.la/1mM2YRg', 'Infantil e livros curtos'], [1490, 'https://mpago.la/1wpXRSw', 'Guias curtos (até 10 páginas)'], [1990, 'https://mpago.la/1XL5VQA', 'Guias práticos'], [2690, 'https://mpago.la/2M4yMj2', 'Guias profissionais e completos']];
@@ -280,8 +281,7 @@ R.entrar = async () => {
   const temDono = C ? true : !!ls.get('dono', null);
   const compra = (ls.get('voltar', '') || '').startsWith('#/finalizar');
   return `<form class="form card" id="login"><h1>${compra ? 'Falta pouco!' : 'Entrar ou criar conta'}</h1>${compra ? '<p class="muted" style="margin-top:-6px">Entre ou crie sua conta para receber o seu livro.</p>' : ''}${C?.owner ? '<div class="alert">Você é o dono desta loja: depois de entrar, cai direto no painel.</div>' : ''}${temDono ? '' : ''}
-  <label for="lemail">E-mail</label><input id="lemail" type="email" inputmode="email" autocomplete="email" placeholder="seuemail@exemplo.com" required>
-  <label for="cpf">CPF</label><input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required>
+  <label for="lemail">E-mail</label><input id="lemail" name="lemail" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="seuemail@exemplo.com" required>
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" minlength="6" required>
   ${C?.owner ? '' : entregaHtml(null)}
   <div class="alert err" id="lerr" hidden></div><button class="btn buy">${compra ? 'Continuar para o pagamento' : 'Continuar'}</button><p class="small muted">Se o e-mail ainda não tem conta, ela é criada com essa senha.</p><p><a href="#/esqueci">Esqueci minha senha</a></p></form>`;
@@ -320,7 +320,7 @@ R.conta = async () => {
   const os = (await S.myOrders()).sort((a, b) => b.created - a.created);
   const pagos = [...new Set(os.filter(o => o.status === 'pago').flatMap(o => o.items))]; const bs = (await Promise.all(pagos.map(book))).filter(Boolean);
   const contato = await getContato();
-  return `<section><h1>Minha conta</h1><p class="small muted">CPF ${esc(s.cpfMask)} · <a href="#/sair">Sair</a></p>
+  return `<section><h1>Minha conta</h1><p class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)} · <a href="#/sair">Sair</a></p>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
   ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
@@ -458,20 +458,26 @@ document.addEventListener('submit', async e => {
     if (a.length < 6) { er.hidden = false; er.textContent = 'Use pelo menos 6 caracteres.'; return; } if (a !== b2) { er.hidden = false; er.textContent = 'As senhas não são iguais.'; return; }
     try { await window.__sbNovaSenha(a); toast('Senha alterada! Entre com a senha nova.'); location.hash = '#/entrar'; } catch (x) { er.hidden = false; er.textContent = x.message; } return; }
   if (f.id === 'login') {
-    e.preventDefault(); const err = $('#lerr'); err.hidden = true; const cpf = onlyDigits(f.cpf.value), senha = f.senha.value;
-    if (!cpfValido(cpf)) { err.hidden = false; err.textContent = 'CPF inválido. Confira os números.'; return; }
+    e.preventDefault(); const err = $('#lerr'); err.hidden = true; const ident = (f.lemail.value || '').trim(), senha = f.senha.value;
+    const ehCpf = !ident.includes('@') && onlyDigits(ident).length === 11; const cpf = onlyDigits(ident);
+    if (!C && !cpfValido(cpf)) { err.hidden = false; err.textContent = 'CPF inválido. Confira os números.'; return; }
     if (senha.length < 6) { err.hidden = false; err.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
-    let contato = null; if (f.querySelector('input[name=canal]')) { try { contato = lerEntrega(f); } catch (x) { err.hidden = false; err.textContent = x.message; return; } }
+    let contato = null; if (!ehCpf && f.querySelector('input[name=canal]')) { try { contato = lerEntrega(f); } catch (x) { err.hidden = false; err.textContent = x.message; return; } }
     const ch = await hash('cpf:' + cpf), sh = await hash('senha:' + cpf + ':' + senha); const dono = ls.get('dono', null), clientes = ls.get('clientes', {});
     let role;
-    if (C) { // conta na nuvem (Supabase)
-      const btn = f.querySelector('button'); btn.disabled = true;
-      try { const em = (f.querySelector("#lemail")?.value || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { btn.disabled = false; err.hidden = false; err.textContent = "Digite um e-mail válido."; return; } await window.__sbEntrar(em, senha); } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = x.message; return; }
-      try { const ref = C.db.doc(`data/users/${C.uid}/conta`); const d = await withTimeout(ref.get());
-        if (d.exists && d.data().cpf !== ch) { btn.disabled = false; err.hidden = false; err.textContent = 'Este acesso já está ligado a outro CPF.'; return; }
-        if (d.exists && d.data().senha !== sh) { btn.disabled = false; err.hidden = false; err.textContent = 'Senha incorreta.'; return; }
-        await withTimeout(ref.set({ cpf: ch, senha: sh, cpfMask: mascara(cpf), logado: true, contato: contato || (d.exists && d.data().contato) || null })); if (!d.exists) toast(C.owner ? 'Conta de DONO criada.' : 'Conta criada.');
+    if (C) { // conta na nuvem (Supabase): cliente entra com e-mail; o dono também pode entrar com CPF
+      const btn = f.querySelector('button'); btn.disabled = true; const em = ident.toLowerCase();
+      try {
+        if (ehCpf) { await window.__sbEntrarCpf(cpf, senha); }
+        else { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('Digite um e-mail válido.'); await window.__sbEntrar(em, senha); }
+      } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = x.message; return; }
+      try { const ref = C.db.doc(`data/users/${C.uid}/conta`); const d = await withTimeout(ref.get()); const velho = d.exists ? d.data() : {};
+        const idHash = velho.cpf || await hash('email:' + (C.email || em)); const idMask = ehCpf ? mascara(cpf) : mascaraEmail(C.email || em);
+        await withTimeout(ref.set({ ...velho, idHash, idMask, logado: true, contato: contato || velho.contato || null })); if (!d.exists) toast(C.owner ? 'Conta de DONO criada.' : 'Conta criada.');
+        ls.set('sessao', { role: C.owner ? 'dono' : 'cliente', cpfHash: idHash, cpfMask: idMask });
       } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = 'Não consegui salvar: ' + x.message; return; }
+      const volta = ls.get('voltar', null); ls.set('voltar', null);
+      location.hash = C.owner ? '#/admin' : (volta || '#/conta'); return;
       role = C.owner ? 'dono' : 'cliente';
     } else
     if (dono && dono.cpf === ch) { if (dono.senha !== sh) { err.hidden = false; err.textContent = 'Senha incorreta.'; return; } role = 'dono'; }
@@ -578,7 +584,7 @@ cloudReady.then(async () => {
   if (C) {
     $('.simbar').textContent = 'Compra segura pelo Mercado Pago. Seu e-book fica liberado na sua conta assim que o pagamento é confirmado.';
     try { const ref = C.db.doc(`data/users/${C.uid}/conta`); const d = await withTimeout(ref.get(), 12000).catch(() => withTimeout(ref.get(), 12000));
-      ls.set('sessao', d.exists && d.data().logado ? { role: C.owner ? 'dono' : 'cliente', cpfHash: d.data().cpf, cpfMask: d.data().cpfMask } : null); } catch { }
+      ls.set('sessao', d.exists && d.data().logado ? { role: C.owner ? 'dono' : 'cliente', cpfHash: d.data().idHash || d.data().cpf, cpfMask: d.data().idMask || d.data().cpfMask } : null); } catch { }
   }
   addEventListener('hashchange', render); render();
 });

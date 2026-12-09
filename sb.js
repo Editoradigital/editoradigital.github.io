@@ -69,7 +69,15 @@
       if (s.error) { if (/registered|exists/i.test(s.error.message)) throw new Error('Senha incorreta.'); if (/rate limit/i.test(s.error.message)) throw new Error('Muitos cadastros agora. Tente de novo em alguns minutos.'); if (/password/i.test(s.error.message)) throw new Error('Senha fraca: use pelo menos 6 caracteres, com letras e números.'); if (/email/i.test(s.error.message)) throw new Error('E-mail inválido. Confira e tente de novo.'); throw new Error(s.error.message); }
       if (!s.data.session) { r = await sb.auth.signInWithPassword({ email, password: senha }); if (r.error) throw new Error('Conta criada. Toque em Continuar de novo para entrar.'); }
     }
-    C.uid = await uid(); C.owner = await isAdmin();
+    C.uid = await uid(); C.owner = await isAdmin(); C.email = email;
+  };
+  // login do dono com CPF + senha (função login-cpf; só contas de admin com CPF ligado)
+  window.__sbEntrarCpf = async (cpf, senha) => {
+    const r = await f0(URL_SB + '/functions/v1/login-cpf', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ cpf, senha }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error((j.error || 'CPF ou senha incorretos.') + (r.status === 401 ? ' Clientes entram com o e-mail.' : ''));
+    const { error } = await sb.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }); if (error) throw new Error('Não consegui entrar. Tente de novo.');
+    C.uid = await uid(); C.owner = await isAdmin(); try { C.email = (await sb.auth.getUser()).data.user?.email || ''; } catch { }
   };
   window.__sbSair = () => sb.auth.signOut();
   window.__sbRecuperar = async (email) => {
