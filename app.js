@@ -281,10 +281,11 @@ R.entrar = async () => {
   const temDono = C ? true : !!ls.get('dono', null);
   const compra = (ls.get('voltar', '') || '').startsWith('#/finalizar');
   return `<form class="form card" id="login"><h1>${compra ? 'Falta pouco!' : 'Entrar ou criar conta'}</h1>${compra ? '<p class="muted" style="margin-top:-6px">Entre ou crie sua conta para receber o seu livro.</p>' : ''}${C?.owner ? '<div class="alert">Você é o dono desta loja: depois de entrar, cai direto no painel.</div>' : ''}${temDono ? '' : ''}
-  <label for="lemail">E-mail</label><input id="lemail" name="lemail" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="seuemail@exemplo.com" required>
+  <div class="modo-login" role="tablist"><button type="button" class="on" data-modo="email" role="tab">Entrar com e-mail</button><button type="button" data-modo="cpf" role="tab">Entrar com CPF</button></div>
+  <label for="lemail" id="lblid">E-mail</label><input id="lemail" name="lemail" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="seuemail@exemplo.com" required>
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" minlength="6" required>
-  ${C?.owner ? '' : entregaHtml(null)}
-  <div class="alert err" id="lerr" hidden></div><button class="btn buy">${compra ? 'Continuar para o pagamento' : 'Continuar'}</button><p class="small muted">Se o e-mail ainda não tem conta, ela é criada com essa senha.</p><p><a href="#/esqueci">Esqueci minha senha</a></p></form>`;
+  <div id="blocoEnt">${C?.owner ? '' : entregaHtml(null)}</div>
+  <div class="alert err" id="lerr" hidden></div><button class="btn buy">${compra ? 'Continuar para o pagamento' : 'Continuar'}</button><p class="small muted" id="dicaLogin">Se o e-mail ainda não tem conta, ela é criada com essa senha.</p><p><a href="#/esqueci">Esqueci minha senha</a></p></form>`;
 };
 const EMPRESA = { nome: 'Editora Digital', razao: '', cnpj: '66.439.729/0001-77', endereco: '', email: '' };
 function rodapeLegal() { const el = document.getElementById('ftrLegal'); if (!el) return;
@@ -604,4 +605,16 @@ document.addEventListener('click', async e => {
   if (t.dataset.falar) { const d = document.getElementById(t.dataset.falar); return Voz.falar((t.dataset.titulo ? t.dataset.titulo + '. ' : '') + (d ? d.textContent : ''), t); }
   if (t.dataset.falarLivro) { const b = await book(t.dataset.falarLivro); return Voz.falar(b ? b.title + '. ' + (b.desc || 'Sem descrição.') : '', t); }
   if (t.dataset.falarCampo) { const f = t.closest('form'); const c = f && f.elements[t.dataset.falarCampo]; return Voz.falar(c ? c.value : '', t); }
+});
+
+// troca entre entrar com e-mail e entrar com CPF (CPF é para a conta do dono)
+document.addEventListener('click', e => {
+  const b = e.target.closest('.modo-login button'); if (!b) return; e.preventDefault();
+  const f = b.closest('form'); const cpf = b.dataset.modo === 'cpf';
+  f.querySelectorAll('.modo-login button').forEach(x => x.classList.toggle('on', x === b));
+  const i = f.lemail; i.value = ''; i.placeholder = cpf ? '000.000.000-00' : 'seuemail@exemplo.com'; i.inputMode = cpf ? 'numeric' : 'email';
+  document.getElementById('lblid').textContent = cpf ? 'CPF' : 'E-mail';
+  const ent = document.getElementById('blocoEnt'); if (ent) ent.hidden = cpf;
+  const d = document.getElementById('dicaLogin'); if (d) d.textContent = cpf ? 'Entrar com CPF é para a conta do dono da loja.' : 'Se o e-mail ainda não tem conta, ela é criada com essa senha.';
+  i.focus();
 });

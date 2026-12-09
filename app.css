@@ -321,3 +321,4 @@ h3.grp{margin:18px 0 8px;font-size:1rem;display:flex;align-items:center;gap:8px}
 
 .vsel{max-width:150px;height:38px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;padding:0 10px;font-size:.8rem}
 .btn.zap{background:#1fa855!important;color:#fff!important;border-color:#1fa855!important;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.modo-login{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:14px;background:rgba(127,127,127,.14);margin:4px 0 12px}.modo-login button{border:0;background:transparent;color:inherit;font-weight:700;padding:10px 6px;border-radius:10px;cursor:pointer;font-size:.92rem}.modo-login button.on{background:linear-gradient(135deg,#7c3aed,#06b6d4);color:#fff}
