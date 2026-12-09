@@ -321,7 +321,7 @@ R.conta = async () => {
   const os = (await S.myOrders()).sort((a, b) => b.created - a.created);
   const pagos = [...new Set(os.filter(o => o.status === 'pago').flatMap(o => o.items))]; const bs = (await Promise.all(pagos.map(book))).filter(Boolean);
   const contato = await getContato();
-  return `<section><h1>Minha conta</h1><p class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)} · <a href="#/sair">Sair</a></p>
+  return `<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
   ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
@@ -381,7 +381,7 @@ R.admin = async (p, sub, id) => {
       <div class="adm-tags"><span class="st ${b.status === 'published' ? 'on' : 'off'}">${b.demo ? 'Exemplo' : b.status === 'published' ? 'Na loja' : 'Rascunho'}</span><span>${brl(b.priceCents)}</span><span>${b.pages || '?'} pág.</span>${b.demo ? '' : `<span class="ok">Pagamento MP automático${b.mpLink ? ' + link' : ''}</span>`}</div>
       <div class="adm-bt">${temPdf(b) ? `<a class="btn sm buy" href="#/ler/${b.id}">Ler</a>` : ''}<a class="btn sm" href="#/admin/editar/${b.id}">Editar</a><button class="btn sm ghost mega-bt2" data-falar-livro="${b.id}" aria-label="Ouvir a descrição">${Voz.MEGA}</button>${b.demo ? '' : `<button class="btn sm ghost" data-pub="${b.id}">${b.status === 'published' ? 'Tirar da loja' : 'Publicar'}</button>`}<button class="btn sm ghost perigo" data-del="${b.id}">Excluir</button></div></div></div>`;
   const grupos = CATS.map(c => [c, bs.filter(b => b.cat === c[0])]).filter(([, x]) => x.length);
-  return `<section class="adm"><h1>Painel do dono</h1>
+  return `<section class="adm"><h1>Painel do dono</h1><div class="conta-bar"><span class="small muted">Você entrou como dono</span><a class="btn sm ghost" href="#/conta">Minha biblioteca</a><a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <div class="adm-kpis"><div><small>Livros</small><b>${bs.length}</b></div><div><small>Pedidos aguardando</small><b>${pend}</b></div><div><small>Vendido</small><b>${brl(receita)}</b></div></div>
   
   <div class="adm-acoes"><a class="btn buy" href="#/admin/novo">+ Adicionar livro</a><a class="btn ghost" href="#/admin/pedidos">Pedidos (${pend})</a></div>
