@@ -80,6 +80,7 @@
     return `<section class="aut"><h1>${e ? 'Corrigir e reenviar' : 'Publique seu livro'}</h1>
     ${e?.msg ? `<div class="alert"><b>Mensagem da editora:</b> ${esc(e.msg)}</div>` : ''}
     ${e ? '' : `<details class="card aut-como"><summary><b>Como funciona</b> · R$ 5 para publicar, 70% das vendas para você</summary>${comoFunciona}</details>`}
+    ${await (async () => { const pill = await mpPill('publicar'); return pill ? `<div class="card mp-pub"><div><b>Receba 70% direto no seu Mercado Pago</b><span class="small muted">Conecte uma vez, antes de preencher. Cada venda é dividida na hora pelo Mercado Pago. Sem conectar, a editora repassa por Pix.</span></div>${pill}</div>` : ''; })()}
     <form class="form card" id="fautor" data-id="${esc(e?.id || novoId())}" data-edita="${e ? 1 : ''}">
       <label>Título do livro</label><input name="titulo" required minlength="3" maxlength="140" value="${v('titulo')}" placeholder="Ex.: Guia prático de vendas no Instagram">
       <label>Subtítulo <span class="small muted">(opcional)</span></label><input name="subtitulo" maxlength="120" value="${v('subtitulo')}">
@@ -158,8 +159,8 @@
   let poll = null;
 
   // ---------- conectar o Mercado Pago do autor (divisão automática 70/30) ----------
-  async function mpFn(acao) {
-    const { data, error } = await sb().functions.invoke('mp-conectar', { body: { acao } });
+  async function mpFn(acao, volta) {
+    const { data, error } = await sb().functions.invoke('mp-conectar', { body: { acao, volta } });
     if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui agora. Tente de novo.'); }
     return data;
   }
@@ -170,12 +171,24 @@
     return `<div class="card mp-card"><b>Receba direto no seu Mercado Pago</b><p class="small">Conecte sua conta uma vez só. Quando alguém comprar seu livro, o próprio Mercado Pago divide o pagamento: <b>70% caem direto na sua conta</b> e 30% ficam com a editora. Você não digita senha nem chave aqui no site.</p><p class="small muted">Não tem conta? Crie grátis no app do Mercado Pago, só com CPF.</p><button class="btn buy" data-mp="iniciar">Conectar meu Mercado Pago</button></div>`;
   }
   window.__mpCard = mpCard;
+  const MP_MSG = { ok: 'Mercado Pago conectado! Suas vendas agora caem direto na sua conta.', cancelado: 'Conexão cancelada.', expirou: 'O tempo acabou. Toque em Conectar de novo.', erro: 'O Mercado Pago não confirmou a conexão. Tente de novo.', off: 'A conexão ainda não foi liberada pela loja.' };
+  function avisoMp() { const m = (location.hash.match(/[?&]mp=([a-z]+)/) || [])[1]; if (!m) return; setTimeout(() => toast(MP_MSG[m] || MP_MSG.erro), 300); history.replaceState(null, '', location.hash.replace(/[?&]mp=[a-z]+/, '')); }
+  const MP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12l5-4 4 3 3-2 6 4"/><path d="M7 8l5 5a1.5 1.5 0 0 0 2-2"/><path d="M12 13l2 2a1.5 1.5 0 0 0 2-2l-2-2"/></svg>';
+  async function mpPill(volta) {
+    avisoMp();
+    let st; try { st = await mpFn('status'); } catch { return ''; }
+    if (st.conectado) return `<button class="bt-mp ok" data-mp="info">✓ Mercado Pago conectado</button>`;
+    return `<button class="bt-mp" data-mp="${st.ligado ? 'iniciar' : 'embreve'}" data-volta="${esc(volta)}">Conectar Mercado Pago</button>`;
+  }
+  window.__mpPill = mpPill;
   document.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-mp]'); if (!b) return;
     const acao = b.dataset.mp;
+    if (acao === 'embreve') return toast('Em breve! Quando liberar, você conecta aqui e recebe 70% de cada venda direto no seu Mercado Pago.');
+    if (acao === 'info') { if (confirm('Seu Mercado Pago está conectado: 70% de cada venda do seu livro cai direto na sua conta. Quer desconectar?')) { try { await mpFn('desconectar'); toast('Mercado Pago desconectado.'); render(); } catch (x) { toast(x.message); } } return; }
     if (acao === 'desconectar' && !confirm('Desconectar o Mercado Pago? Suas próximas vendas voltam a ser repassadas por Pix.')) return;
     b.disabled = true; const t = b.textContent; b.textContent = 'Aguarde…';
-    try { const r = await mpFn(acao); if (acao === 'iniciar' && r.url) { location.href = r.url; return; } toast('Mercado Pago desconectado.'); render(); }
+    try { const r = await mpFn(acao, b.dataset.volta); if (acao === 'iniciar' && r.url) { location.href = r.url; return; } toast('Mercado Pago desconectado.'); render(); }
     catch (x) { toast(x.message); b.disabled = false; b.textContent = t; }
   });
   R['meus-livros'] = async (p) => {
@@ -197,7 +210,7 @@
       if (!location.hash.startsWith('#/meus-livros')) return clearInterval(poll);
       const { data } = await sb().from('envios').select('id,status').eq('autor_uid', u.id);
       if ((data || []).some(x => x.status === 'fila' && lista.find(e => e.id === x.id)?.status === 'pagamento')) { clearInterval(poll); toast('Pagamento confirmado! Seu livro foi para a análise.'); render(); } }, 5000);
-    const mpr = p.get('mp'); if (mpr) { const M = { ok: 'Mercado Pago conectado! Suas vendas agora caem direto na sua conta.', cancelado: 'Conexão cancelada.', expirou: 'O tempo acabou. Toque em Conectar de novo.', erro: 'O Mercado Pago não confirmou a conexão. Tente de novo.', off: 'A conexão ainda não foi liberada pela loja.' }; setTimeout(() => toast(M[mpr] || M.erro), 300); history.replaceState(null, '', '#/meus-livros'); }
+    avisoMp();
     const mpc = await mpCard();
     const pagar = p.get('pagar');
     if (pagar) setTimeout(() => { const b = document.querySelector(`[data-pixpub="${pagar}"]`); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
