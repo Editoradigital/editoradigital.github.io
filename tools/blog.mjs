@@ -1,6 +1,179 @@
 // Artigos do blog da Editora Digital. Texto próprio, sem cópia de outros sites.
-// Formato do corpo: linhas "## " viram subtítulos, "- " viram lista, "> " vira dica, "[[id]]" vira o cartão de um livro, o resto é parágrafo.
+// Formato do corpo: linhas "## " viram subtítulos, "- " viram lista, "> " vira dica, "[[id]]" vira o cartão de um livro, "{{ferr:id}}" vira o botão de uma calculadora, o resto é parágrafo.
 export const ARTIGOS = [
+{
+  slug: 'como-calcular-custo-da-arroba',
+  titulo: 'Como calcular o custo da arroba do boi (com exemplo e calculadora grátis)',
+  desc: 'Aprenda a calcular quanto custa produzir cada arroba, o preço mínimo de venda e onde cortar custos na pecuária de corte. Com exemplo e calculadora.',
+  data: '2026-12-10', tag: 'Agronegócio', livros: ['pecuaria-de-corte', 'demo5'],
+  corpo: `Muito pecuarista sabe o preço da arroba no dia, mas não sabe quanto gastou para produzir cada uma. Sem esse número, fica difícil saber se vale segurar o boi, vender agora ou mudar o manejo. A boa notícia é que a conta é simples.
+## O que entra no custo
+Some tudo o que você gastou com o lote durante o período, do dia que os animais entraram até a venda:
+- suplemento, sal mineral e ração;
+- vacinas, vermífugos e remédios;
+- mão de obra (inclusive a sua, se você trabalha na lida);
+- aluguel de pasto ou o custo de manter a pastagem;
+- frete, combustível e manutenção do que é usado no lote.
+## A conta das arrobas produzidas
+Arroba produzida é o que o lote ganhou de peso, não o peso total. Multiplique o número de animais pelo ganho de cada um:
+- arrobas produzidas = cabeças × (arrobas na saída − arrobas na entrada);
+- custo por arroba = custo do período ÷ arrobas produzidas.
+Exemplo ilustrativo: 50 bois que entraram com 12 @ e saíram com 18 @ ganharam 6 @ cada, ou 300 @ no total. Se o período custou R$ 45.000, cada arroba produzida custou R$ 150.
+> Conta de bolso: o peso vivo dividido por 30 dá uma ideia das arrobas de carcaça, considerando rendimento perto de 50%. Para decidir venda, use o rendimento real do seu frigorífico.
+## Preço mínimo e lucro
+O custo por arroba é também o seu preço mínimo: vender abaixo dele é pagar para trabalhar. No exemplo, com a arroba a R$ 310, cada arroba ganha deixa R$ 160 de margem. Se a arroba cair ou o custo subir, você enxerga o problema antes de vender.
+## Onde o custo costuma escapar
+- Pasto mal manejado, que obriga a gastar mais com suplemento na seca.
+- Animais que ganham pouco peso e ficam muito tempo na fazenda.
+- Mortes e doenças que não entram na conta.
+- Falta de anotação: o que não é anotado não é controlado.
+## Faça a conta do seu lote
+Coloque os seus números na calculadora gratuita e veja na hora o custo por arroba, o preço mínimo e a margem.
+{{ferr:arroba}}
+Para baixar esse custo, o guia abaixo mostra pastagem, suplementação na seca, estação de monta e terminação, com linguagem de quem está no campo.
+[[pecuaria-de-corte]]
+[[demo5]]`
+},
+{
+  slug: 'como-calcular-custo-do-litro-de-leite',
+  titulo: 'Custo do litro de leite: como calcular e o que fazer para baixar',
+  desc: 'Veja como calcular o custo de produção do litro de leite, quantos litros você precisa vender para empatar e onde economizar sem perder produção.',
+  data: '2026-12-10', tag: 'Agronegócio', livros: ['leite-lucrativo', 'demo5'],
+  corpo: `O preço pago pelo laticínio você não controla. O custo de produção, sim. Quem sabe quanto custa o próprio litro consegue negociar melhor, cortar desperdício e decidir com segurança se vale investir na atividade.
+## Como calcular
+Some todos os gastos do mês com a atividade e divida pelos litros entregues no mesmo mês:
+- custo por litro = custo do mês ÷ litros produzidos;
+- litros para empatar = custo do mês ÷ preço pago por litro.
+Exemplo ilustrativo: R$ 18.000 de custo e 9.000 litros no mês dão R$ 2,00 por litro. Com o laticínio pagando R$ 2,45, sobram R$ 0,45 por litro, ou R$ 4.050 no mês.
+## O que não pode ficar fora da conta
+- Ração, concentrado, silagem e sal mineral.
+- Energia da ordenha e do resfriador.
+- Mão de obra, inclusive a da família.
+- Remédios, sêmen, veterinário e produtos de limpeza da ordenha.
+- Manutenção de máquinas e cercas.
+> Dica: separe o que você paga todo mês (custo operacional) do desgaste de máquinas e instalações. Muita propriedade parece lucrar até a ordenhadeira precisar ser trocada.
+## Onde economizar sem perder leite
+- Silagem bem feita e pasto bem manejado reduzem a compra de concentrado.
+- Ordenha limpa e controle da mastite evitam leite descartado e desconto por qualidade.
+- Vacas secas e novilhas também comem: avalie o rebanho que só dá custo.
+- Anote a produção por vaca para saber quem paga a conta e quem não paga.
+## Faça a conta da sua propriedade
+Use a calculadora gratuita para ver o custo do litro, o lucro do mês e quantos litros você precisa vender para pagar as contas.
+{{ferr:leite}}
+[[leite-lucrativo]]
+[[demo5]]`
+},
+{
+  slug: 'custo-da-saca-de-soja-e-milho',
+  titulo: 'Custo da saca de soja e milho: como calcular o ponto de equilíbrio da lavoura',
+  desc: 'Calcule o custo por saca, quantas sacas por hectare você precisa colher para empatar e o lucro da lavoura de soja e milho safrinha.',
+  data: '2026-12-10', tag: 'Agronegócio', livros: ['soja-milho-safrinha', 'demo5'],
+  corpo: `Antes de plantar, todo produtor deveria saber uma coisa: quantas sacas por hectare pagam a lavoura. Esse número, chamado ponto de equilíbrio, mostra o risco da safra e ajuda a decidir quando travar preço.
+## A conta do custo por saca
+Some o custo por hectare (sementes, adubo, calcário, defensivos, operações, colheita, frete e arrendamento) e divida pela produtividade esperada:
+- custo por saca = custo por hectare ÷ sacas por hectare;
+- ponto de equilíbrio = custo por hectare ÷ preço da saca.
+Exemplo ilustrativo: R$ 4.800 por hectare e 60 sacas por hectare dão R$ 80 por saca. Com a saca a R$ 115, você precisa colher cerca de 41,7 sacas por hectare só para empatar. O que passar disso é lucro.
+> Lembre que a saca tem 60 kg. Desconte umidade e impureza da produtividade para não se enganar com a balança da fazenda.
+## Por que o ponto de equilíbrio importa
+- Mostra quanto de quebra a lavoura aguenta antes de dar prejuízo.
+- Ajuda a decidir quanto vender antecipado sem arriscar demais.
+- Serve para comparar talhões, cultivares e o plantio da safrinha.
+## Soja e milho safrinha juntos
+No milho safrinha o custo e a janela de plantio são diferentes. Faça a conta separada para cada cultura: às vezes a soja paga a fazenda e o milho só vale a pena com boa janela e preço travado.
+## Faça a conta da sua lavoura
+{{ferr:saca}}
+O guia abaixo mostra custo por hectare, calagem, semeadura e venda da soja e do milho safrinha em Goiás.
+[[soja-milho-safrinha]]
+[[demo5]]`
+},
+{
+  slug: 'como-sair-das-dividas',
+  titulo: 'Como sair das dívidas: passo a passo simples para organizar a vida financeira',
+  desc: 'Um plano prático para listar as dívidas, decidir qual pagar primeiro, negociar com os bancos e não voltar a se endividar.',
+  data: '2026-12-10', tag: 'Finanças', livros: ['dinheiro-em-familia', 'investir-do-zero'],
+  corpo: `Estar endividado tira o sono, mas a saída começa com uma coisa simples: saber exatamente quanto você deve, para quem e a que juros. Sem isso, a gente paga a conta de quem cobra mais alto, não a que pesa mais no bolso.
+## Passo 1: coloque todas as dívidas no papel
+Para cada dívida, anote o credor, o valor total, a parcela e os juros ao mês. Consulte os extratos, o aplicativo do banco e o Registrato, serviço gratuito do Banco Central que mostra empréstimos e financiamentos em seu nome.
+## Passo 2: pare de aumentar o buraco
+- Corte o rotativo do cartão e o cheque especial, que costumam ter os juros mais altos.
+- Deixe o cartão em casa até a situação melhorar.
+- Faça um orçamento do mês: o que entra, o que é essencial e o que pode esperar.
+## Passo 3: decida qual pagar primeiro
+Priorize as contas essenciais (aluguel, água, luz) e, entre as dívidas, as de juros mais altos. Pagar primeiro a dívida mais cara faz o total cair mais rápido. Se você precisa de motivação, quitar antes uma dívida pequena também ajuda a ganhar ritmo.
+## Passo 4: negocie
+- Ligue ou use o aplicativo do credor e peça desconto para pagamento à vista ou parcelas menores.
+- Trocar uma dívida cara por um empréstimo com juros menores pode ajudar, desde que você não volte a usar o cartão.
+- Nunca feche um acordo com parcela que não cabe no orçamento: acordo quebrado volta pior.
+> Cuidado com golpes: ninguém sério cobra taxa adiantada para "limpar seu nome". Negocie sempre pelos canais oficiais do credor.
+## Passo 5: monte uma reserva para não voltar
+Depois de quitar, guarde todo mês um pouco do valor que ia para as parcelas. Essa reserva cobre os imprevistos que antes viravam dívida. Use o simulador de juros para ver como pequenos valores crescem com o tempo.
+{{ferr:juros}}
+[[dinheiro-em-familia]]
+[[investir-do-zero]]`
+},
+{
+  slug: 'como-usar-procv-no-excel',
+  titulo: 'Como usar o PROCV no Excel: passo a passo com exemplo',
+  desc: 'Aprenda a fórmula PROCV com um exemplo simples, entenda cada parte, resolva o erro #N/D e conheça o PROCX, a versão mais nova.',
+  data: '2026-12-10', tag: 'Carreira', livros: ['excel-na-pratica', 'curriculo-entrevista'],
+  corpo: `O PROCV é uma das fórmulas mais pedidas em entrevistas e no dia a dia de escritório. Ele procura um valor numa tabela e traz uma informação da mesma linha, como o preço de um produto a partir do código.
+## A fórmula
+Em Excel em português, a estrutura é:
+- =PROCV(valor_procurado; tabela; número_da_coluna; FALSO)
+Cada parte significa:
+- valor_procurado: o que você quer encontrar, por exemplo o código do produto em A2;
+- tabela: o intervalo onde estão os dados, com o código na primeira coluna;
+- número_da_coluna: qual coluna da tabela você quer trazer (1 é a primeira);
+- FALSO: diz ao Excel para buscar o valor exato. Quase sempre é o que você quer.
+## Exemplo prático
+Numa aba chamada Produtos, a coluna A tem os códigos e a coluna C tem os preços. Na planilha de vendas, o código está em A2. Para trazer o preço:
+- =PROCV(A2;Produtos!A:C;3;FALSO)
+Arraste a fórmula para baixo e o Excel preenche o preço de cada venda.
+## Por que aparece #N/D
+- O código não existe na tabela ou foi digitado diferente.
+- Tem espaço sobrando ou número guardado como texto.
+- O valor procurado não está na primeira coluna da tabela.
+> Dica: use =SEERRO(PROCV(A2;Produtos!A:C;3;FALSO);"não encontrado") para trocar o erro por uma mensagem clara.
+## E o PROCX?
+No Excel 365 e nas versões mais novas existe o PROCX, que procura em qualquer coluna, para a esquerda ou para a direita, e já busca o valor exato:
+- =PROCX(A2;Produtos!A:A;Produtos!C:C)
+Se o seu Excel tem PROCX, vale aprender os dois: muitas empresas ainda usam planilhas antigas com PROCV.
+## Para treinar de verdade
+O livro abaixo traz SE, SOMASE, PROCV, PROCX, tabelas, filtros e gráficos com exemplos para fazer junto.
+[[excel-na-pratica]]
+[[curriculo-entrevista]]`
+},
+{
+  slug: 'como-vender-pelo-whatsapp',
+  titulo: 'Como vender pelo WhatsApp: dicas e mensagens prontas para pequenos negócios',
+  desc: 'Configure o WhatsApp Business, use catálogo e respostas rápidas e conduza a conversa do primeiro oi até o pagamento, com modelos de mensagem.',
+  data: '2026-12-10', tag: 'Negócios', livros: ['vendas-whatsapp', 'instagram-que-vende'],
+  corpo: `Para a maioria dos pequenos negócios do Brasil, a venda acontece no WhatsApp. O problema é que muita conversa morre no "vou pensar". Com algumas configurações e um roteiro simples, dá para responder mais rápido e fechar mais vendas.
+## Passo 1: use o WhatsApp Business
+O aplicativo é gratuito e tem ferramentas que fazem diferença:
+- perfil com horário, endereço e descrição do que você vende;
+- catálogo com foto, preço e descrição de cada produto;
+- respostas rápidas para as perguntas que se repetem;
+- mensagem de saudação e de ausência;
+- etiquetas para separar quem pediu orçamento, quem pagou e quem precisa de retorno.
+## Passo 2: responda rápido e com pergunta
+Quem chama no WhatsApp quer resposta logo. Responda e devolva uma pergunta que faça a conversa andar:
+- "Oi, Ana! Temos sim. É para você ou para presente?"
+- "Consigo entregar amanhã. Qual é o seu bairro?"
+## Passo 3: mostre o valor antes do preço
+Em vez de mandar só "R$ 45", mande uma foto boa, o que a pessoa ganha e o preço juntos. Preço sozinho vira comparação; preço com benefício vira decisão.
+## Passo 4: facilite o pagamento
+Ofereça Pix e cartão, mande a chave ou o link pronto e confirme o pedido por escrito. Quanto menos passos, menos gente desiste no meio.
+## Passo 5: faça o acompanhamento
+- No dia seguinte: "Oi, Ana! Conseguiu ver as opções que te mandei?"
+- Depois da entrega: "Chegou tudo certinho? Se puder, me manda uma foto, eu adoro ver."
+> Dica: lista de transmissão só chega para quem salvou o seu número. Peça para o cliente salvar o contato para receber as novidades.
+## Quer os modelos completos?
+O guia abaixo traz roteiros do primeiro oi ao pagamento, respostas para objeções e mensagens prontas para copiar.
+[[vendas-whatsapp]]
+[[instagram-que-vende]]`
+},
 {
   slug: 'como-criar-ebook-com-ia',
   titulo: 'Como criar um e-book com IA em 7 dias (passo a passo para iniciantes)',

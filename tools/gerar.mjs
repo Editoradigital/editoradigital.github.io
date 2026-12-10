@@ -141,6 +141,7 @@ const corpoHtml = t => { let out = '', lista = false; const fecha = () => { if (
     if (l.startsWith('## ')) out += `<h2>${esc(l.slice(3))}</h2>`;
     else if (l.startsWith('> ')) out += `<p class="dica">${esc(l.slice(2))}</p>`;
     else if (/^\[\[[a-z0-9-]+\]\]$/.test(l)) out += caixaLivro(l.slice(2, -2));
+    else if (/^\{\{ferr:[a-z0-9-]+\}\}$/.test(l)) { const k = l.slice(7, -2), f = FERR[k]; if (f) out += `<p><a class="bt comprar" href="/ferramentas/${k}/">Calculadora grátis: ${esc(f.curto)}</a></p>`; }
     else out += `<p>${esc(l)}</p>`;
   }
   fecha(); return out; };
