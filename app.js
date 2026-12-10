@@ -66,7 +66,8 @@ const S = {
     await L.put('orders', { ...o, status: 'pago', receipt, paidAt: Date.now() });
   },
 };
-async function books() { let mine = []; try { mine = await S.myBooks(); } catch (e) { toast(e.message); } mine.sort((a, b) => b.created - a.created); if (mine.some(b => b.status === 'published')) return mine; const ids = new Set(mine.map(b => b.id)), oc = ls.get('ocultos', []); return [...mine, ...DEMOS.filter(d => !ids.has(d.id) && !oc.includes(d.id))]; }
+const FIXOS = ['crie-ebook-ia']; // sempre na frente, em qualquer lista
+async function books() { let mine = []; try { mine = await S.myBooks(); } catch (e) { toast(e.message); } mine.sort((a, b) => (FIXOS.indexOf(b.id) + 1 ? 1e15 - FIXOS.indexOf(b.id) : b.created) - (FIXOS.indexOf(a.id) + 1 ? 1e15 - FIXOS.indexOf(a.id) : a.created)); if (mine.some(b => b.status === 'published')) return mine; const ids = new Set(mine.map(b => b.id)), oc = ls.get('ocultos', []); return [...mine, ...DEMOS.filter(d => !ids.has(d.id) && !oc.includes(d.id))]; }
 async function book(id) { return (await S.getBook(id).catch(() => null)) || DEMOS.find(b => b.id === id); }
 const urls = new Map();
 function coverSrc(b) { if (b.coverAsset) return /^https?:/.test(b.coverAsset) ? b.coverAsset : '/_blob/' + b.coverAsset; if (!b.cover) return b.staticCover || ''; if (!urls.has(b.id + b.coverV)) urls.set(b.id + b.coverV, URL.createObjectURL(b.cover)); return urls.get(b.id + b.coverV); }
@@ -209,7 +210,7 @@ R.catalogo = async (p) => {
   const q = (p.get('q') || '').toLowerCase(), cat = p.get('cat') || '', ord = p.get('ord') || 'novos';
   const modo = p.get('ver') || ls.get('verCatalogo', 'grade'); ls.set('verCatalogo', modo);
   let bs = (await books()).filter(b => b.status === 'published' && (!cat || b.cat === cat) && (!q || (b.title + ' ' + b.author).toLowerCase().includes(q)));
-  const cmp = { novos: (a, b) => (a.demo - b.demo) || (b.created - a.created), menor: (a, b) => a.priceCents - b.priceCents, maior: (a, b) => b.priceCents - a.priceCents, az: (a, b) => a.title.localeCompare(b.title, 'pt') }[ord] || (() => 0);
+  const cmp = { novos: (a, b) => (a.demo - b.demo) || ((FIXOS.indexOf(b.id) + 1 ? 1e15 : b.created) - (FIXOS.indexOf(a.id) + 1 ? 1e15 : a.created)), menor: (a, b) => a.priceCents - b.priceCents, maior: (a, b) => b.priceCents - a.priceCents, az: (a, b) => a.title.localeCompare(b.title, 'pt') }[ord] || (() => 0);
   bs = bs.sort(cmp);
   livrosNaTela = bs; const agrupar = !cat && !q && ord === 'novos';
   return `<section><h1>${cat ? catName(cat) : 'Livros'}${q ? ` · “${esc(q)}”` : ''}</h1>
