@@ -59,25 +59,70 @@
       <form id="fcert" class="cert-form"><input name="nome" maxlength="60" placeholder="Seu nome no certificado" required><button class="btn buy sm">Gerar certificado</button></form></div>`);
     document.getElementById('fcert').addEventListener('submit', e => { e.preventDefault(); const nome = e.target.nome.value.trim(); if (nome) gerarCert(nome, b); });
   }
-  function gerarCert(nome, b) {
-    const W = 1600, H = 1130, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#0b0f2a'); gr.addColorStop(.55, '#2a1260'); gr.addColorStop(1, '#0f3b55');
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#f5c400'; g.lineWidth = 6; g.strokeRect(40, 40, W - 80, H - 80); g.lineWidth = 2; g.strokeRect(58, 58, W - 116, H - 116);
-    g.textAlign = 'center'; g.fillStyle = '#6ff3ff'; g.font = '600 34px Georgia, serif'; g.fillText('EDITORA DIGITAL', W / 2, 170);
-    g.fillStyle = '#fff'; g.font = '700 84px Georgia, serif'; g.fillText('Certificado de Leitura', W / 2, 290);
-    g.font = '32px Georgia, serif'; g.fillStyle = '#d9d6ff'; g.fillText('Certificamos que', W / 2, 400);
-    let s = 92; g.font = `italic 700 ${s}px Georgia, serif`; while (g.measureText(nome).width > W - 260 && s > 40) { s -= 4; g.font = `italic 700 ${s}px Georgia, serif`; }
-    g.fillStyle = '#f5c400'; g.fillText(nome, W / 2, 520);
-    g.font = '32px Georgia, serif'; g.fillStyle = '#d9d6ff'; g.fillText('concluiu a leitura do livro', W / 2, 610);
-    s = 64; g.font = `700 ${s}px Georgia, serif`; while (g.measureText(b.title).width > W - 260 && s > 30) { s -= 4; g.font = `700 ${s}px Georgia, serif`; }
-    g.fillStyle = '#fff'; g.fillText(b.title, W / 2, 710);
-    const d = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
-    g.font = '28px Georgia, serif'; g.fillStyle = '#b8b4e6'; g.fillText(`${b.pages ? b.pages + ' páginas · ' : ''}${d}`, W / 2, 800);
-    g.strokeStyle = '#6ff3ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 - 220, 930); g.lineTo(W / 2 + 220, 930); g.stroke();
-    g.fillStyle = '#d9d6ff'; g.font = '26px Georgia, serif'; g.fillText('Editora Digital · editoradigital.github.io', W / 2, 975);
-    c.toBlob(bl => { const u = URL.createObjectURL(bl); const a = document.createElement('a'); a.href = u; a.download = 'Certificado - ' + b.title + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Certificado salvo! Compartilhe nas redes.'); }, 'image/png');
+  let fontesCert;
+  function carregarFontesCert() {
+    if (fontesCert) return fontesCert;
+    const F = [['CertSans', 'montserrat-600', '600'], ['CertSans', 'montserrat-800', '800'], ['CertSerif', 'cardo-700', '700'], ['CertItal', 'lora-italic-600', '600'], ['CertScript', 'chorus', '400']];
+    fontesCert = Promise.all(F.map(([f, a, w]) => { const ff = new FontFace(f, `url(/fontes/${a}.woff)`, { weight: w }); return ff.load().then(x => document.fonts.add(x)).catch(() => {}); }));
+    return fontesCert;
   }
+  async function gerarCert(nome, b) {
+    try { await carregarFontesCert(); } catch (e) {}
+    const W = 2000, H = 1414, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), cx = W / 2;
+    const SANS = 'CertSans, Montserrat, Arial, sans-serif', SERIF = 'CertSerif, Georgia, serif', ITAL = 'CertItal, Georgia, serif', SCRIPT = 'CertScript, "Snell Roundhand", cursive';
+    const ouro = (y0, y1) => { const o = g.createLinearGradient(0, y0, 0, y1); o.addColorStop(0, '#fff3b0'); o.addColorStop(.45, '#f5c400'); o.addColorStop(.55, '#d99a00'); o.addColorStop(1, '#ffe27a'); return o; };
+    const ouroH = (x0, x1) => { const o = g.createLinearGradient(x0, 0, x1, 0); o.addColorStop(0, 'rgba(245,196,0,0)'); o.addColorStop(.2, '#f5c400'); o.addColorStop(.5, '#fff1a8'); o.addColorStop(.8, '#f5c400'); o.addColorStop(1, 'rgba(245,196,0,0)'); return o; };
+    const esp = (t, x, y, sp) => { const ws = [...t].map(ch => g.measureText(ch).width), tot = ws.reduce((a, v) => a + v, 0) + sp * (ws.length - 1); let px = x - tot / 2; const al = g.textAlign; g.textAlign = 'left'; [...t].forEach((ch, i) => { g.fillText(ch, px, y); px += ws[i] + sp; }); g.textAlign = al; return tot; };
+    const caber = (t, fam, peso, s, max, min) => { do { g.font = `${peso} ${s}px ${fam}`; if (g.measureText(t).width <= max) break; s -= 2; } while (s > min); return s; };
+    // fundo
+    const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#080b22'); gr.addColorStop(.5, '#1d0f48'); gr.addColorStop(1, '#07283d'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    [[280, 200, 700, 'rgba(124,58,237,.35)'], [W - 220, H - 180, 760, 'rgba(34,211,238,.22)'], [cx, 640, 620, 'rgba(245,196,0,.07)']].forEach(([x, y, r, col]) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+    // linhas guilhoché
+    g.lineWidth = 1.2; for (let k = 0; k < 22; k++) { g.strokeStyle = `rgba(111,243,255,${.035 + (k % 3) * .012})`; g.beginPath(); for (let x = 0; x <= W; x += 10) { const y = H - 250 + k * 9 + Math.sin(x / 140 + k * .45) * 38 + Math.sin(x / 47 + k) * 6; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(167,139,250,${.04 + (k % 2) * .015})`; g.beginPath(); for (let x = 0; x <= W; x += 10) { const y = 150 + k * 8 + Math.cos(x / 170 + k * .5) * 30; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    // moldura
+    g.strokeStyle = ouro(0, H); g.lineWidth = 5; g.strokeRect(46, 46, W - 92, H - 92);
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(245,196,0,.55)'; g.strokeRect(66, 66, W - 132, H - 132);
+    const canto = (x, y, sx, sy) => { g.save(); g.translate(x, y); g.scale(sx, sy); g.strokeStyle = ouro(0, 120); g.lineWidth = 4; g.beginPath(); g.moveTo(0, 130); g.lineTo(0, 0); g.lineTo(130, 0); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(20, 90); g.lineTo(20, 20); g.lineTo(90, 20); g.stroke(); g.fillStyle = '#f5c400'; g.beginPath(); g.moveTo(20, 6); g.lineTo(34, 20); g.lineTo(20, 34); g.lineTo(6, 20); g.closePath(); g.fill(); g.restore(); };
+    canto(84, 84, 1, 1); canto(W - 84, 84, -1, 1); canto(84, H - 84, 1, -1); canto(W - 84, H - 84, -1, -1);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    // marca
+    g.font = `600 26px ${SANS}`; g.fillStyle = '#6ff3ff'; const lm = esp('EDITORA DIGITAL', cx, 196, 9);
+    g.fillStyle = ouroH(cx - lm / 2 - 170, cx - lm / 2 - 20); g.fillRect(cx - lm / 2 - 170, 186, 140, 2); g.fillStyle = ouroH(cx + lm / 2 + 30, cx + lm / 2 + 170); g.fillRect(cx + lm / 2 + 30, 186, 140, 2);
+    // título
+    g.font = `800 128px ${SANS}`; const tg = g.createLinearGradient(0, 230, 0, 350); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#c9c2ff'); g.fillStyle = tg;
+    g.shadowColor = 'rgba(124,58,237,.6)'; g.shadowBlur = 30; esp('CERTIFICADO', cx, 350, 22); g.shadowBlur = 0;
+    g.font = `400 86px ${SCRIPT}`; g.fillStyle = ouro(360, 450); g.fillText('de Leitura', cx, 445);
+    // texto
+    g.font = `600 24px ${SANS}`; g.fillStyle = 'rgba(217,214,255,.85)'; esp('CERTIFICAMOS QUE', cx, 560, 7);
+    let s = caber(nome, SCRIPT, 400, 150, W - 520, 60); g.font = `400 ${s}px ${SCRIPT}`;
+    g.shadowColor = 'rgba(245,196,0,.45)'; g.shadowBlur = 24; g.fillStyle = ouro(560, 700); g.fillText(nome, cx, 690); g.shadowBlur = 0;
+    g.fillStyle = ouroH(cx - 520, cx + 520); g.fillRect(cx - 520, 728, 1040, 2);
+    g.fillStyle = '#f5c400'; g.beginPath(); g.moveTo(cx, 720); g.lineTo(cx + 9, 729); g.lineTo(cx, 738); g.lineTo(cx - 9, 729); g.closePath(); g.fill();
+    g.font = `600 36px ${ITAL}`; g.fillStyle = '#d9d6ff'; g.fillText('concluiu com êxito a leitura do livro', cx, 806);
+    const t = b.title || ''; s = caber(t, SERIF, 700, 66, W - 440, 40);
+    if (s < 50 && t.length > 30) { const ps = t.split(' '); let m = Math.ceil(ps.length / 2); const l1 = ps.slice(0, m).join(' '), l2 = ps.slice(m).join(' '); s = Math.min(caber(l1, SERIF, 700, 54, W - 440, 34), caber(l2, SERIF, 700, 54, W - 440, 34)); g.font = `700 ${s}px ${SERIF}`; g.fillStyle = '#fff'; g.fillText(l1, cx, 864); g.fillText(l2, cx, 864 + s * 1.12); }
+    else { g.font = `700 ${s}px ${SERIF}`; g.fillStyle = '#fff'; g.fillText(t, cx, 896); }
+    if (b.pages) { g.font = `600 22px ${SANS}`; g.fillStyle = '#6ff3ff'; esp(`${b.pages} PÁGINAS · LEITURA 100% CONCLUÍDA`, cx, 1000, 5); }
+    // rodapé: data, selo, assinatura
+    const d = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+    const bloco = (x, topo, rot, fn) => { fn(); g.fillStyle = ouroH(x - 230, x + 230); g.fillRect(x - 230, 1186, 460, 2); g.font = `600 19px ${SANS}`; g.fillStyle = 'rgba(217,214,255,.75)'; esp(rot, x, 1226, 5); };
+    bloco(470, 0, 'DATA DE CONCLUSÃO', () => { g.font = `600 40px ${ITAL}`; g.fillStyle = '#fff'; g.fillText(d, 470, 1166); });
+    bloco(W - 470, 0, 'DIREÇÃO EDITORIAL', () => { g.font = `400 66px ${SCRIPT}`; g.fillStyle = ouro(1110, 1175); g.fillText('Editora Digital', W - 470, 1168); });
+    // selo
+    const sx = cx, sy = 1138, R = 118;
+    g.fillStyle = '#b8860b'; [[-1], [1]].forEach(([dir]) => { g.beginPath(); g.moveTo(sx + dir * 30, sy + 60); g.lineTo(sx + dir * 66, sy + 150); g.lineTo(sx + dir * 46, sy + 136); g.lineTo(sx + dir * 28, sy + 158); g.lineTo(sx + dir * 2, sy + 70); g.closePath(); g.fill(); });
+    g.save(); g.translate(sx, sy); g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, r = i % 2 ? R : R - 12; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath();
+    const sg = g.createRadialGradient(-30, -40, 10, 0, 0, R); sg.addColorStop(0, '#fff1a8'); sg.addColorStop(.6, '#f5c400'); sg.addColorStop(1, '#b8860b'); g.fillStyle = sg; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24; g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(90,60,0,.55)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R - 26, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(0, 0, R - 60, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#4a3200'; g.font = `800 15px ${SANS}`; const txt = 'EDITORA DIGITAL • LEITURA CONCLUÍDA • ';     const cw = [...txt].map(ch => g.measureText(ch).width), tw = cw.reduce((a, v) => a + v, 0); let ang = -Math.PI / 2; [...txt].forEach((ch, i) => { const da = cw[i] / tw * Math.PI * 2; g.save(); g.rotate(ang + da / 2); g.fillText(ch, 0, -(R - 37)); g.restore(); ang += da; });
+    g.font = `700 58px ${SERIF}`; g.fillStyle = '#3d2900'; g.fillText('ED', 0, 20);
+    g.font = `800 13px ${SANS}`; esp('★ ★ ★', 0, 44, 2); g.restore();
+    g.font = `600 17px ${SANS}`; g.fillStyle = 'rgba(217,214,255,.55)'; esp('EDITORADIGITAL.GITHUB.IO', cx, H - 92, 5);
+    c.toBlob(bl => { const u = URL.createObjectURL(bl); const a = document.createElement('a'); a.href = u; a.download = 'Certificado - ' + b.title + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Certificado salvo! Compartilhe nas redes.'); }, 'image/png');
+    return c;
+  }
+  window.__cert = gerarCert;
   // biblioteca: barra de progresso e selo de nova versão
   async function decorarBiblioteca() {
     const itens = document.querySelectorAll('.bib .book, .lib-item'); if (!itens.length) return;
