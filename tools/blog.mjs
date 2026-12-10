@@ -2,6 +2,128 @@
 // Formato do corpo: linhas "## " viram subtítulos, "- " viram lista, "> " vira dica, "[[id]]" vira o cartão de um livro, "{{ferr:id}}" vira o botão de uma calculadora, o resto é parágrafo. Ao editar um artigo antigo, ponha atualizado: "AAAA-MM-DD".
 export const ARTIGOS = [
 {
+  slug: 'como-fazer-orcamento-de-obra',
+  titulo: 'Como fazer o orçamento de uma obra: quanto custa construir e como não estourar o valor',
+  desc: 'Passo a passo para orçar uma casa ou reforma: estimativa por m² com o CUB, orçamento por etapas, quantitativos, mão de obra, reserva e controle durante a obra.',
+  data: '2026-12-10', tag: 'Obras', livros: ['demo1', 'preco-que-lucra'],
+  corpo: `A pergunta mais comum de quem vai construir é "quanto custa o metro quadrado?". A resposta honesta é: depende do padrão, da região e do projeto. Mas dá para chegar a um número confiável antes de começar, e é isso que separa a obra que termina da obra que para no meio.
+## 1. Comece com uma estimativa por m²
+Para ter uma ideia inicial, multiplique a área construída por um custo de referência. A referência mais usada é o CUB, o Custo Unitário Básico, que o sindicato da construção de cada estado publica todo mês, por padrão de acabamento (baixo, normal e alto). Outra referência é o SINAPI, da Caixa, usado em obras públicas.
+- estimativa = área construída × CUB do seu estado e padrão;
+- some o que o CUB não inclui: fundações especiais, elevador, muros, paisagismo, projetos, taxas e o terreno.
+> Atenção: a estimativa por m² serve para decidir se o sonho cabe no bolso. Para contratar e comprar, você precisa do orçamento detalhado.
+## 2. Monte o orçamento por etapas
+Divida a obra nas etapas em que ela acontece de verdade. Assim fica fácil comparar propostas e saber, a cada mês, quanto dinheiro precisa estar disponível:
+- serviços preliminares: limpeza, ligações provisórias, barracão e locação;
+- fundação e estrutura;
+- alvenaria e cobertura;
+- instalações elétricas, hidráulicas e de esgoto;
+- revestimentos, pisos e forros;
+- esquadrias, louças e metais;
+- pintura e limpeza final.
+Como referência aproximada para uma casa térrea de padrão normal, estrutura e fundação costumam ficar entre as etapas mais caras, junto com revestimentos e acabamentos. Cada projeto muda essa divisão, por isso o certo é calcular a sua.
+## 3. Levante os quantitativos
+Orçamento bom nasce do projeto. Com as plantas, calcule quantos metros quadrados de parede, piso e reboco, quantos metros cúbicos de concreto e quantos pontos de tomada e de água a obra tem. Multiplique cada quantidade pelo preço unitário do material e da mão de obra da sua cidade. Peça pelo menos três cotações dos itens mais caros: concreto, aço, telhado, cerâmica e esquadrias.
+## 4. Não esqueça o que ninguém lembra
+- Projetos, ART ou RRT, alvará e taxas da prefeitura.
+- Ligações definitivas de água, energia e esgoto.
+- Encargos da mão de obra, aluguel de equipamentos e caçamba.
+- Perdas de material, que existem em toda obra.
+- Uma reserva para imprevistos, de 10% a 15% do orçamento.
+## 5. Controle durante a obra
+O orçamento só funciona se for comparado com o gasto real. Junte um cronograma físico-financeiro (o que será feito em cada mês e quanto custa), meça o que foi executado antes de pagar o empreiteiro e anote tudo num diário de obra. Quando uma etapa passa do previsto, você descobre na hora, não no fim.
+## Quer o método completo?
+O guia abaixo mostra como planejar e controlar prazo, custo e qualidade: orçamento, cronograma, medição e diário de obra, com modelos para usar na sua.
+[[demo1]]
+[[preco-que-lucra]]`
+},
+{
+  slug: 'como-comecar-a-investir-com-pouco-dinheiro',
+  titulo: 'Como começar a investir com pouco dinheiro: o primeiro passo seguro',
+  desc: 'Por onde começar a investir ganhando pouco: reserva de emergência, Tesouro Selic, CDB com liquidez diária, garantia do FGC e os erros que fazem perder dinheiro.',
+  data: '2026-12-10', tag: 'Finanças', livros: ['investir-do-zero', 'dinheiro-em-familia'],
+  corpo: `Não é preciso ter muito dinheiro para começar a investir. Os investimentos mais seguros do Brasil aceitam valores pequenos e podem ser feitos pelo celular. O que faz diferença é a ordem dos passos.
+## Passo 1: organize o orçamento antes
+Investir com dívida cara aberta, como rotativo do cartão ou cheque especial, é trocar um rendimento pequeno por um juro enorme. Se é o seu caso, comece quitando essas dívidas. Depois, defina um valor fixo para guardar todo mês, mesmo que seja pequeno, e trate esse valor como uma conta a pagar.
+## Passo 2: monte a reserva de emergência
+A reserva é o dinheiro para imprevistos: perder o emprego, um conserto, uma doença. O costume é juntar de 3 a 6 meses dos seus gastos essenciais. Ela precisa de três coisas:
+- segurança: o dinheiro não pode correr risco de cair;
+- liquidez: você precisa sacar rápido quando precisar;
+- rendimento que ao menos acompanhe a inflação.
+## Onde guardar a reserva
+- Tesouro Selic: título do governo federal, comprado por corretoras ou bancos, com valores mínimos baixos.
+- CDB com liquidez diária de banco sólido, que pague perto de 100% do CDI.
+- Contas e caixinhas que rendem, desde que o rendimento seja comparado ao CDI.
+CDB, LCI e LCA de bancos têm a garantia do FGC, que cobre até R$ 250 mil por CPF em cada instituição, dentro das regras do fundo. Poupança também tem essa garantia, mas costuma render menos.
+> Compare sempre em % do CDI. Um CDB que paga 100% do CDI rende, antes do imposto, o mesmo que a taxa básica do mercado.
+## Passo 3: só depois, os objetivos de prazo maior
+Com a reserva pronta, você pode separar dinheiro para objetivos com data, como a entrada de um imóvel, e aí estudar prefixados, títulos atrelados à inflação e, com mais conhecimento, renda variável.
+## Erros que fazem perder dinheiro
+- Colocar a reserva em algo que oscila, como ações ou criptomoedas.
+- Acreditar em rendimento garantido muito acima do mercado: quase sempre é golpe.
+- Pagar taxa de administração alta em fundo que só compra título público.
+- Parar de investir na primeira vez que sobra pouco.
+Use o simulador para ver como um valor pequeno por mês cresce com o tempo.
+{{ferr:juros}}
+[[investir-do-zero]]
+[[dinheiro-em-familia]]`
+},
+{
+  slug: 'como-estudar-para-concurso',
+  titulo: 'Como estudar para concurso público: plano simples para quem trabalha',
+  desc: 'Monte um plano de estudos para concurso a partir do edital: ciclo de estudos, revisões, questões e simulados, mesmo com pouco tempo por dia.',
+  data: '2026-12-10', tag: 'Carreira', livros: ['aprovado-com-metodo', 'demo3'],
+  corpo: `Quem é aprovado em concurso raramente estudou mais horas que todo mundo. Na maioria das vezes estudou com mais método: sabia o que cair, revisava antes de esquecer e treinava com questões da banca. Dá para fazer isso mesmo trabalhando.
+## 1. Leia o edital como um mapa
+O edital diz tudo: as matérias, o conteúdo de cada uma, o peso das questões e a banca. Faça uma tabela simples com cada matéria, o número de questões e o peso. É ela que decide onde o seu tempo vai. Se o edital ainda não saiu, use o anterior do mesmo cargo como base.
+## 2. Use o ciclo de estudos
+Em vez de um cronograma rígido por dia da semana, monte um ciclo: uma lista de matérias em sequência, cada uma com um tempo, que você vai cumprindo na ordem, quando tiver tempo. Se perdeu um dia, você não "atrasa": só continua de onde parou.
+- matérias com mais questões e peso aparecem mais vezes no ciclo;
+- sessões de 50 a 90 minutos funcionam bem para a maioria;
+- alterne uma matéria de leitura com uma de cálculo ou exercício.
+## 3. Teoria curta, muitas questões
+Leia a teoria do tópico e vá logo para as questões da banca do seu concurso. As questões mostram como o assunto é cobrado e o que realmente cai. Anote cada erro num caderno de erros, com a regra correta em uma frase.
+> Dica: quem trabalha rende mais com 2 horas bem usadas por dia, todo dia, do que com 8 horas só no sábado.
+## 4. Revise antes de esquecer
+Revisões programadas fazem a matéria ficar. Um modelo simples: revisar o resumo e o caderno de erros 1 dia, 7 dias e 30 dias depois de estudar o tópico. Revisão rápida, de 10 a 20 minutos, vale mais que reler o livro inteiro.
+## 5. Simulados na reta final
+Nas últimas semanas, faça provas completas no horário da prova, com tempo cronometrado. Treine a ordem de resolução e o tempo por questão. Errar no simulado é barato; errar no dia da prova é caro.
+## Para montar o seu plano
+O guia abaixo ensina a transformar o edital em plano de estudos, com ciclo, revisões e simulados.
+[[aprovado-com-metodo]]
+[[demo3]]`
+},
+{
+  slug: 'crianca-com-medo-do-escuro',
+  titulo: 'Criança com medo do escuro: como ajudar na hora de dormir',
+  desc: 'Por que o medo do escuro é comum, o que dizer e o que evitar, e uma rotina de sono com histórias que ajudam a criança a dormir mais tranquila.',
+  data: '2026-12-10', tag: 'Infantil', livros: ['leo-leaozinho', 'tito-tartaruga'],
+  corpo: `Medo do escuro é muito comum entre os 3 e os 6 anos. Nessa idade a imaginação cresce rápido, e a criança ainda está aprendendo a separar o que imagina do que é real. A boa notícia é que, com paciência e uma rotina previsível, esse medo costuma diminuir.
+## O que dizer
+- Acolha: "Eu entendo que você está com medo. Estou aqui."
+- Explique com calma o que existe no quarto e o que faz cada barulho.
+- Elogie cada pequena coragem: "Você ficou na sua cama sozinho hoje!"
+## O que evitar
+- Rir do medo ou dizer que é "coisa de bebê".
+- Usar o escuro ou "o bicho" como ameaça para a criança obedecer.
+- Brigar quando ela chama à noite: isso aumenta a ansiedade.
+- Filmes, vídeos e jogos assustadores perto da hora de dormir.
+## Uma rotina que acalma
+A criança se sente segura quando sabe o que vem depois. Repita a mesma sequência todas as noites:
+- banho, pijama e escovar os dentes;
+- telas desligadas um tempo antes de deitar;
+- uma história curta, sempre no mesmo lugar;
+- abraço, boa-noite e uma luz fraca e quente, se ela quiser.
+> Dica: deixe a criança escolher um "amigo da coragem", como um bichinho de pelúcia ou uma lanterna, que fica com ela na cama.
+## Histórias ajudam
+Ouvir uma história em que um personagem sente o mesmo medo e encontra um jeito de vencê-lo ajuda a criança a dar nome ao que sente. Depois da leitura, vale perguntar: "O que ele fez para ficar com menos medo? O que você faria?"
+## Quando procurar ajuda
+Se o medo vem com pesadelos muito frequentes, atrapalha o dia a dia ou não melhora com o tempo, converse com o pediatra.
+Os livros abaixo foram feitos para ler juntos na hora de dormir, com perguntas para conversar no final.
+[[leo-leaozinho]]
+[[tito-tartaruga]]`
+},
+{
   slug: 'como-calcular-custo-da-arroba',
   titulo: 'Como calcular o custo da arroba do boi (com exemplo e calculadora grátis)',
   desc: 'Aprenda a calcular quanto custa produzir cada arroba, o preço mínimo de venda e onde cortar custos na pecuária de corte. Com exemplo e calculadora.',

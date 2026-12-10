@@ -158,7 +158,7 @@ for (const a of ARTIGOS) {
   const url = `${SITE}/blog/${a.slug}/`; const img = porId[a.livros[0]] ? capa(porId[a.livros[0]]) : `${SITE}/og-editora.jpg`;
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.desc, image: img, datePublished: a.data, dateModified: a.data, inLanguage: 'pt-BR', mainEntityOfPage: url,
     author: { '@type': 'Organization', name: 'Editora Digital', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'Editora Digital', logo: { '@type': 'ImageObject', url: SITE + '/apple-touch-icon.png' } } };
-  const outros = ARTIGOS.filter(x => x.slug !== a.slug);
+  const outros = [...ARTIGOS.filter(x => x.slug !== a.slug && x.tag === a.tag), ...ARTIGOS.filter(x => x.tag !== a.tag)].slice(0, 4);
   const html = cabeca({ titulo: `${a.titulo} | Blog Editora Digital`, desc: a.desc, url, img, extra: `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }).replace('<meta property="og:type" content="product">', '<meta property="og:type" content="article">') +
     `<main><nav class="mini"><a href="/blog/">Blog</a> › ${esc(a.tag)}</nav><span class="tag">${esc(a.tag)}</span><h1>${esc(a.titulo)}</h1><p class="meta">Editora Digital · ${dataBR(a.data)}</p>
 <article>${corpoHtml(a.corpo)}</article>
