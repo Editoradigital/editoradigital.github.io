@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { ARTIGOS } from './blog.mjs';
+import { SEO } from './seo.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://editoradigital.github.io';
@@ -47,16 +48,30 @@ article{background:#fff;border-radius:16px;padding:20px 20px 8px;font-size:1.04r
 footer{text-align:center;color:#777;font-size:.82rem;padding:26px 12px}@media(max-width:560px){.topo{grid-template-columns:1fr}.topo img{max-width:220px;margin:0 auto;display:block}h1{font-size:1.4rem}}
 @media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}article,.posts a{background:#1a1d27}.posts small{color:#a7abb8}.dica{background:#2a2614}.livrobox{background:#221d3a}.tag{background:#0f3340;color:#7fe3f5}nav.mini a{color:#cbbcff}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
 
-const cabeca = ({ titulo, desc, url, img, extra = '' }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta name="robots" content="index,follow">
 <link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="product"><meta property="og:site_name" content="Editora Digital"><meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
+<meta property="og:title" content="${esc(ogTitulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="summary_large_image">${extra}<style>${CSS}</style></head><body>
 <header><a href="/"><img src="/marca-pena.svg" alt="">Editora <b>Digital</b></a></header>`;
 const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a><br>Editora Digital · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
 
 const cartao = b => `<a href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy">${esc(b.title)}<span>${brl(b.price_cents)}</span></a>`;
+
+// título e descrição para o Google: nome do livro + tema buscado + "E-book em PDF"; descrição com benefício e preço (até 155 letras)
+function textosBusca(b, promo) {
+  const s = SEO[b.id] || {};
+  const sub = String(b.subtitle || '').trim();
+  const tema = s.tema || (sub && sub.length <= 50 && /^[A-ZÀ-Ú]/.test(sub) ? sub : '');
+  const titulo = `${b.title}${tema ? ': ' + tema : ''} | E-book em PDF | Editora Digital`;
+  const preco = promo ? `de ${brl(promo)} por ${brl(b.price_cents)}` : `por ${brl(b.price_cents)}`;
+  let ben = String(s.beneficio || curta(b.description || sub || b.title, 120)).trim();
+  if (!/[.!?…]$/.test(ben)) ben += '.';
+  const longo = ` E-book em PDF ${preco}. Pague com Pix ou cartão.`, curto = ` E-book em PDF ${preco}.`;
+  const desc = (ben + longo).length <= 155 ? ben + longo : (ben + curto).length <= 155 ? ben + curto : curta(ben, 155 - curto.length) + curto;
+  return { titulo, desc };
+}
 
 // pasta livro/ é toda gerada aqui: apaga páginas de livros que saíram da loja
 const pasta = join(RAIZ, 'livro');
@@ -65,15 +80,21 @@ if (existsSync(pasta)) for (const d of readdirSync(pasta)) if (!livros.some(b =>
 for (const b of livros) {
   const url = `${SITE}/livro/${b.id}/`; const cat = CATS[b.cat] || 'Geral';
   const promo = b.promo_de_cents > b.price_cents ? b.promo_de_cents : 0;
-  const desc = curta(b.description || b.subtitle || b.title, 155);
-  const titulo = `${b.title} | E-book PDF por ${brl(b.price_cents)} | Editora Digital`;
-  const ld = { '@context': 'https://schema.org', '@type': 'Product', name: b.title, description: curta(b.description || b.subtitle || b.title, 500), image: capa(b), url,
-    brand: { '@type': 'Brand', name: 'Editora Digital' }, category: cat, additionalType: 'https://schema.org/Book',
-    offers: { '@type': 'Offer', price: (b.price_cents / 100).toFixed(2), priceCurrency: 'BRL', availability: 'https://schema.org/InStock', url } };
+  const { desc, titulo } = textosBusca(b, promo);
+  const ed = { '@type': 'Organization', name: 'Editora Digital', url: SITE + '/', logo: SITE + '/apple-touch-icon.png' };
+  const autor = !b.author || b.author === 'Editora Digital' ? ed : { '@type': 'Person', name: b.author };
+  const ld = { '@context': 'https://schema.org', '@graph': [
+    { '@type': ['Product', 'Book'], '@id': url + '#livro', name: b.title, alternateName: b.subtitle || undefined, description: curta(b.description || b.subtitle || b.title, 500), image: capa(b), url, sku: b.id,
+      inLanguage: 'pt-BR', bookFormat: 'https://schema.org/EBook', numberOfPages: b.pages || undefined, author: autor, publisher: ed, brand: { '@type': 'Brand', name: 'Editora Digital' }, category: cat,
+      offers: { '@type': 'Offer', price: (b.price_cents / 100).toFixed(2), priceCurrency: 'BRL', availability: b.status === 'published' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', url, seller: ed } },
+    { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Início', item: SITE + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Livros', item: SITE + '/livros/' },
+      { '@type': 'ListItem', position: 3, name: b.title, item: url }] }] };
   const zap = 'https://wa.me/?text=' + encodeURIComponent(`${b.title} — e-book por ${brl(b.price_cents)}\n${url}`);
   const outros = livros.filter(x => x.id !== b.id && x.cat === b.cat).slice(0, 6);
   const mais = outros.length ? outros : livros.filter(x => x.id !== b.id).slice(0, 6);
-  const html = cabeca({ titulo, desc, url, img: capa(b), extra: `<meta property="product:price:amount" content="${(b.price_cents / 100).toFixed(2)}"><meta property="product:price:currency" content="BRL"><script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }) + `
+  const html = cabeca({ titulo, desc, url, img: capa(b), ogTitulo: `${b.title} | E-book em PDF por ${brl(b.price_cents)}`, extra: `<meta property="og:image:alt" content="Capa do e-book ${esc(b.title)}"><meta property="product:price:amount" content="${(b.price_cents / 100).toFixed(2)}"><meta property="product:price:currency" content="BRL"><script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }) + `
 <main><div class="topo"><img src="${esc(capa(b))}" alt="Capa do e-book ${esc(b.title)}"><div>
 <span class="cat">${esc(cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
 <div class="meta">E-book em PDF${b.pages ? ` · ${b.pages} páginas` : ''} · ${esc(b.author || 'Editora Digital')}</div>
