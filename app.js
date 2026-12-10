@@ -600,7 +600,9 @@ function marcarAba(h) {
   st.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === alvo));
   const on = st.querySelector('a.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
 }
+let renderVez = 0;
 async function render() {
+  const vez = ++renderVez;
   pararCarrosseis(); if (window.Voz) Voz.parar();
   pararOuvinte();
   const h = location.hash || '#/';
@@ -609,7 +611,7 @@ async function render() {
   const [path, qs] = location.hash.replace(/^#\/?/, '').split('?'); const parts = path.split('/'); const fn = R[parts[0]] || R[''];
   moldura();
   try { NOTAS = (await notas()).ag; } catch { }
-  try { const html = await fn(new URLSearchParams(qs || ''), parts[1], parts[2]); if (html) $('#app').innerHTML = html; } catch (x) { $('#app').innerHTML = `<div class="alert err">Erro: ${esc(x.message)}. Se estiver em aba anônima, o navegador pode bloquear o armazenamento.</div>`; }
+  try { const html = await fn(new URLSearchParams(qs || ''), parts[1], parts[2]); if (vez !== renderVez) return; if (html) $('#app').innerHTML = html; } catch (x) { if (vez !== renderVez) return; $('#app').innerHTML = `<div class="alert err">Erro: ${esc(x.message)}. Se estiver em aba anônima, o navegador pode bloquear o armazenamento.</div>`; }
   if (semIDB && !$('#avisomem')) $('#app').insertAdjacentHTML('afterbegin', '<div class="alert err" id="avisomem">Seu navegador bloqueou o armazenamento: o que você cadastrar funciona agora, mas some ao fechar a página.</div>');
   const f = $('#flivro'); if (f && f.cm.value === 'gen') previewGerada(f);
   const fa = $('#fautor'); if (fa && window.__autPrev) window.__autPrev(fa);
@@ -627,6 +629,7 @@ cloudReady.then(async () => {
       ls.set('sessao', d.exists && d.data().logado ? { role: C.owner ? 'dono' : 'cliente', cpfHash: d.data().idHash || d.data().cpf, cpfMask: d.data().idMask || d.data().cpfMask } : null); } catch { }
   }
   addEventListener('hashchange', render); render();
+  document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (a && !e.defaultPrevented && a.getAttribute('href') === (location.hash || '#/')) { e.preventDefault(); render(); } });
 });
 
 // Proteção do conteúdo: dificulta copiar capas e páginas do leitor (o PDF já sai com o e-mail do comprador)
