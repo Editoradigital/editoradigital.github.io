@@ -156,6 +156,28 @@
 
   // ---------- painel do autor ----------
   let poll = null;
+
+  // ---------- conectar o Mercado Pago do autor (divisão automática 70/30) ----------
+  async function mpFn(acao) {
+    const { data, error } = await sb().functions.invoke('mp-conectar', { body: { acao } });
+    if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui agora. Tente de novo.'); }
+    return data;
+  }
+  async function mpCard() {
+    let st; try { st = await mpFn('status'); } catch { return ''; }
+    if (st.conectado) return `<div class="card mp-card ok"><b>✓ Mercado Pago conectado</b><p class="small">Cada venda do seu livro é dividida na hora pelo Mercado Pago: <b>70% caem direto na sua conta</b> e 30% ficam com a editora. Ninguém precisa repassar nada.</p><button class="btn sm ghost" data-mp="desconectar">Desconectar</button></div>`;
+    if (!st.ligado) return `<div class="card mp-card"><b>Em breve: receba direto no seu Mercado Pago</b><p class="small muted">Você vai poder conectar sua conta do Mercado Pago e receber 70% de cada venda na hora. Por enquanto, a editora repassa sua parte por Pix.</p></div>`;
+    return `<div class="card mp-card"><b>Receba direto no seu Mercado Pago</b><p class="small">Conecte sua conta uma vez só. Quando alguém comprar seu livro, o próprio Mercado Pago divide o pagamento: <b>70% caem direto na sua conta</b> e 30% ficam com a editora. Você não digita senha nem chave aqui no site.</p><p class="small muted">Não tem conta? Crie grátis no app do Mercado Pago, só com CPF.</p><button class="btn buy" data-mp="iniciar">Conectar meu Mercado Pago</button></div>`;
+  }
+  window.__mpCard = mpCard;
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-mp]'); if (!b) return;
+    const acao = b.dataset.mp;
+    if (acao === 'desconectar' && !confirm('Desconectar o Mercado Pago? Suas próximas vendas voltam a ser repassadas por Pix.')) return;
+    b.disabled = true; const t = b.textContent; b.textContent = 'Aguarde…';
+    try { const r = await mpFn(acao); if (acao === 'iniciar' && r.url) { location.href = r.url; return; } toast('Mercado Pago desconectado.'); render(); }
+    catch (x) { toast(x.message); b.disabled = false; b.textContent = t; }
+  });
   R['meus-livros'] = async (p) => {
     clearInterval(poll);
     const u = await eu(); if (!u || !sessao()) { ls.set('voltar', '#/meus-livros'); location.hash = '#/entrar'; return ''; }
@@ -175,11 +197,13 @@
       if (!location.hash.startsWith('#/meus-livros')) return clearInterval(poll);
       const { data } = await sb().from('envios').select('id,status').eq('autor_uid', u.id);
       if ((data || []).some(x => x.status === 'fila' && lista.find(e => e.id === x.id)?.status === 'pagamento')) { clearInterval(poll); toast('Pagamento confirmado! Seu livro foi para a análise.'); render(); } }, 5000);
+    const mpr = p.get('mp'); if (mpr) { const M = { ok: 'Mercado Pago conectado! Suas vendas agora caem direto na sua conta.', cancelado: 'Conexão cancelada.', expirou: 'O tempo acabou. Toque em Conectar de novo.', erro: 'O Mercado Pago não confirmou a conexão. Tente de novo.', off: 'A conexão ainda não foi liberada pela loja.' }; setTimeout(() => toast(M[mpr] || M.erro), 300); history.replaceState(null, '', '#/meus-livros'); }
+    const mpc = await mpCard();
     const pagar = p.get('pagar');
     if (pagar) setTimeout(() => { const b = document.querySelector(`[data-pixpub="${pagar}"]`); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
     return `<section class="adm aut"><h1>Meus livros publicados</h1>
       <div class="adm-kpis"><div><small>Vendas</small><b>${vendas.length}</b></div><div><small>A receber</small><b>${brl(aReceber)}</b></div><div><small>Já recebido</small><b>${brl(recebido)}</b></div></div>
-      <p class="small muted">Você recebe 70% de cada venda no seu Pix. Os repasses são feitos até o dia 10 do mês seguinte.</p>
+      <p class="small muted">Você recebe 70% de cada venda. Sem Mercado Pago conectado, a editora repassa por Pix até o dia 10 do mês seguinte.</p>${mpc}
       <div class="adm-acoes"><a class="btn buy" href="#/publicar">+ Publicar um livro</a><a class="btn ghost" href="#/termos-autor">Termos</a></div>
       <div class="adm-lista">${lista.map(item).join('') || '<p class="muted">Você ainda não enviou nenhum livro.</p>'}</div></section>`;
   };
