@@ -52,7 +52,7 @@
     try {
       const bs = (await books()).filter(b => b.status === 'published' && !b.demo); if (!bs.length) return '';
       // um de cada área, com preços variados (escolha do dono); depois completa com os demais
-      const VIT = ['o-filho-pobre', 'pipo-pinguim', 'soja-milho-safrinha', 'instagram-que-vende', 'inteligencia-artificial', 'helena', 'ingles-dia-a-dia', 'curriculo-entrevista', 'demo1', 'emagrecer-com-saude', 'aprovado-com-metodo', 'vendas-whatsapp'];
+      const VIT = ['crie-ebook-ia', 'o-filho-pobre', 'pipo-pinguim', 'soja-milho-safrinha', 'instagram-que-vende', 'inteligencia-artificial', 'helena', 'ingles-dia-a-dia', 'curriculo-entrevista', 'demo1', 'emagrecer-com-saude', 'aprovado-com-metodo'];
       const escolhidos = VIT.map(id => bs.find(b => b.id === id)).filter(Boolean);
       vitLivros = [...escolhidos, ...bs.filter(b => !escolhidos.includes(b))].slice(0, 12);
       const modo = ls.get('vit:modo', 'grade');
