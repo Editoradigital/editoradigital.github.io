@@ -17,7 +17,7 @@ jobs:
       - run: node tools/gerar.mjs
       - name: Salvar mudancas
         run: |
-          git add -A livro livros sitemap.xml robots.txt
+          git add -A livro livros blog ferramentas sitemap.xml robots.txt
           if git diff --cached --quiet; then echo "nada mudou"; exit 0; fi
           git -c user.name="Editora Digital" -c user.email="noreply@anthropic.com" commit -m "Atualiza paginas dos livros"
           git push

@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { ARTIGOS } from './blog.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://editoradigital.github.io';
@@ -39,8 +40,12 @@ h1{font-size:1.6rem;line-height:1.2;margin:8px 0 4px}.sub{color:#555;margin:0 0 
 .desc{background:#fff;border-radius:14px;padding:16px 18px;margin-top:16px;white-space:pre-line}h2{font-size:1.15rem;margin:22px 0 10px}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}.grade a{text-decoration:none;background:#fff;border-radius:12px;padding:8px;font-size:.86rem;font-weight:600}
 .grade img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px;background:#ddd}.grade span{display:block;color:#1f8a62;font-weight:800}
+article{background:#fff;border-radius:16px;padding:20px 20px 8px;font-size:1.04rem}article h2{font-size:1.22rem;margin:26px 0 8px}article ul{padding-left:20px}article li{margin:4px 0}
+.dica{background:#fff8d6;border-left:4px solid #ffc400;padding:12px 14px;border-radius:10px;margin:14px 0}.tag{display:inline-block;background:#e0f7fb;color:#0e7490;font-weight:700;font-size:.76rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.livrobox{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center;background:#f3f0ff;border-radius:14px;padding:12px;margin:14px 0;text-decoration:none}.livrobox img{width:90px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.livrobox b{display:block}.livrobox span{color:#1f8a62;font-weight:800}.livrobox em{font-style:normal;display:inline-block;margin-top:6px;background:#ffc400;color:#111;font-weight:800;padding:6px 12px;border-radius:10px;font-size:.88rem}
+.posts{display:grid;gap:14px}.posts a{display:block;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none}.posts b{display:block;font-size:1.08rem;margin:6px 0 4px}.posts small{color:#666}nav.mini{font-size:.86rem;margin-bottom:8px}nav.mini a{color:#5b3fc0}
 footer{text-align:center;color:#777;font-size:.82rem;padding:26px 12px}@media(max-width:560px){.topo{grid-template-columns:1fr}.topo img{max-width:220px;margin:0 auto;display:block}h1{font-size:1.4rem}}
-@media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
+@media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}article,.posts a{background:#1a1d27}.posts small{color:#a7abb8}.dica{background:#2a2614}.livrobox{background:#221d3a}.tag{background:#0f3340;color:#7fe3f5}nav.mini a{color:#cbbcff}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
 
 const cabeca = ({ titulo, desc, url, img, extra = '' }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta name="robots" content="index,follow">
@@ -49,7 +54,7 @@ const cabeca = ({ titulo, desc, url, img, extra = '' }) => `<!doctype html><html
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="summary_large_image">${extra}<style>${CSS}</style></head><body>
 <header><a href="/"><img src="/marca-pena.svg" alt="">Editora <b>Digital</b></a></header>`;
-const rodape = `<footer>Editora Digital · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
+const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a><br>Editora Digital · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
 
 const cartao = b => `<a href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy">${esc(b.title)}<span>${brl(b.price_cents)}</span></a>`;
 
@@ -104,7 +109,39 @@ writeFileSync(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calcula
   `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div></main>` + rodape);
 
 const hoje = new Date().toISOString().slice(0, 10);
-const urls = [[`${SITE}/`, hoje], [`${SITE}/livros/`, hoje], [`${SITE}/ferramentas/`, hoje], ...Object.keys(FERR).map(k => [`${SITE}/ferramentas/${k}/`, hoje]), ...livros.map(b => [`${SITE}/livro/${b.id}/`, String(b.updated_at || b.created_at || hoje).slice(0, 10)])];
+
+// blog: artigos que trazem gente do Google para os livros
+const porId = Object.fromEntries(livros.map(b => [b.id, b]));
+const caixaLivro = id => { const b = porId[id]; if (!b) return ''; return `<a class="livrobox" href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy"><div><b>${esc(b.title)}</b><span>${brl(b.price_cents)}</span><br><em>Ver o livro</em></div></a>`; };
+const corpoHtml = t => { let out = '', lista = false; const fecha = () => { if (lista) { out += '</ul>'; lista = false; } };
+  for (const l of t.split('\n').map(x => x.trim()).filter(Boolean)) {
+    if (l.startsWith('- ')) { if (!lista) { out += '<ul>'; lista = true; } out += `<li>${esc(l.slice(2))}</li>`; continue; }
+    fecha();
+    if (l.startsWith('## ')) out += `<h2>${esc(l.slice(3))}</h2>`;
+    else if (l.startsWith('> ')) out += `<p class="dica">${esc(l.slice(2))}</p>`;
+    else if (/^\[\[[a-z0-9-]+\]\]$/.test(l)) out += caixaLivro(l.slice(2, -2));
+    else out += `<p>${esc(l)}</p>`;
+  }
+  fecha(); return out; };
+const dataBR = d => d.split('-').reverse().join('/');
+rmSync(join(RAIZ, 'blog'), { recursive: true, force: true });
+for (const a of ARTIGOS) {
+  const url = `${SITE}/blog/${a.slug}/`; const img = porId[a.livros[0]] ? capa(porId[a.livros[0]]) : `${SITE}/og-editora.jpg`;
+  const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.desc, image: img, datePublished: a.data, dateModified: a.data, inLanguage: 'pt-BR', mainEntityOfPage: url,
+    author: { '@type': 'Organization', name: 'Editora Digital', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'Editora Digital', logo: { '@type': 'ImageObject', url: SITE + '/apple-touch-icon.png' } } };
+  const outros = ARTIGOS.filter(x => x.slug !== a.slug);
+  const html = cabeca({ titulo: `${a.titulo} | Blog Editora Digital`, desc: a.desc, url, img, extra: `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }).replace('<meta property="og:type" content="product">', '<meta property="og:type" content="article">') +
+    `<main><nav class="mini"><a href="/blog/">Blog</a> › ${esc(a.tag)}</nav><span class="tag">${esc(a.tag)}</span><h1>${esc(a.titulo)}</h1><p class="meta">Editora Digital · ${dataBR(a.data)}</p>
+<article>${corpoHtml(a.corpo)}</article>
+<h2>Leia também</h2><div class="posts">${outros.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
+<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a> <a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;
+  mkdirSync(join(RAIZ, 'blog', a.slug), { recursive: true }); writeFileSync(join(RAIZ, 'blog', a.slug, 'index.html'), html);
+}
+writeFileSync(join(RAIZ, 'blog', 'index.html'), cabeca({ titulo: 'Blog da Editora Digital: e-books, renda extra, negócios e carreira', desc: 'Artigos práticos sobre como criar e vender e-books, renda extra, preço de venda, pequenos negócios e carreira.', url: `${SITE}/blog/`, img: `${SITE}/og-editora.jpg` }) +
+  `<main><h1>Blog da Editora Digital</h1><p class="sub">Guias práticos e gratuitos para ganhar dinheiro, organizar o negócio e crescer na carreira.</p><div class="posts">${ARTIGOS.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
+<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape);
+
+const urls = [[`${SITE}/`, hoje], [`${SITE}/livros/`, hoje], [`${SITE}/ferramentas/`, hoje], [`${SITE}/blog/`, hoje], ...ARTIGOS.map(a => [`${SITE}/blog/${a.slug}/`, a.data]), ...Object.keys(FERR).map(k => [`${SITE}/ferramentas/${k}/`, hoje]), ...livros.map(b => [`${SITE}/livro/${b.id}/`, String(b.updated_at || b.created_at || hoje).slice(0, 10)])];
 writeFileSync(join(RAIZ, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `<url><loc>${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(RAIZ, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`ok: ${livros.length} livros`);
