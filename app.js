@@ -191,9 +191,11 @@ R[''] = async () => {
   const meus = (await books()).filter(b => b.status === 'published' && !b.demo);
   if (!meus.length) return '<p class="empty muted">Em breve, novos e-books por aqui.</p>';
   const ICK = { lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', cel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>', ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>', raio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>' };
-  const adultos = GRUPOS.map(([nome, sub, cs]) => [nome, sub, cs, cs.flatMap(c => meus.filter(b => b.cat === c))]).filter(g => g[3].length);
+  const adultos = GRUPOS.map(([nome, sub, cs]) => [nome, sub, cs, cs.flatMap(c => meus.filter(b => b.cat === c)).sort((x, y) => x.priceCents - y.priceCents)]).filter(g => g[3].length);
   const kids = meus.filter(b => b.cat === 'infantil').sort((x, y) => (y.promoDeCents ? 1 : 0) - (x.promoDeCents ? 1 : 0));
-  const destaques = adultos.flatMap(g => g[3].slice(0, 3)).slice(0, 8);
+  // vitrine de entrada: primeiro os temas mais buscados, com preço de entrada; depois o resto
+  const VIT1 = ['excel-na-pratica', 'curriculo-entrevista', 'ingles-dia-a-dia', 'renda-extra-internet', 'investir-do-zero', 'vendas-whatsapp', 'demo0', 'crie-ebook-ia'];
+  const destaques = [...VIT1.map(id => meus.find(b => b.id === id)).filter(b => b && b.cat !== 'infantil'), ...adultos.flatMap(g => g[3].slice(0, 3))].filter((b, i, a) => a.indexOf(b) === i).slice(0, 8);
   const vit = b => `<a class="vbook" href="#/livro/${b.id}">${coverHtml(b)}<strong>${esc(b.title)}</strong>${precoHtml(b)}</a>`;
   const meio = adultos.length; const pr = ([nome, sub, cs, bs]) => prateleira([cs[0], nome], bs, '', sub, cs.length > 1 ? '#/catalogo' : undefined);
   return `${destaques.length > 2 ? `<section class="vitrine mini"><div class="aurora"><i></i><i></i><i></i></div><div class="v-top"><span class="live"><i></i> Destaques</span><a href="#/catalogo" class="v-all">Ver todos ›</a></div><div class="marquee"><div class="trilho">${destaques.map(vit).join('')}${destaques.map(vit).join('')}</div></div></section>` : ''}
@@ -244,6 +246,7 @@ R.carrinho = async () => {
   return `<section><h1>Carrinho</h1><div class="list">${bs.map(b => `<div class="row"><div>${coverHtml(b)}</div><div><h3>${esc(b.title)}</h3><div class="price">${brl(b.priceCents)}</div></div><div class="cta"><button class="btn ghost sm" data-rm="${b.id}">Remover</button></div></div>`).join('')}</div>
   <div class="buybox" style="max-width:360px;margin-top:16px"><div>Total: <span class="price" style="font-size:1.5rem">${brl(total)}</span></div><button class="btn buy" id="fechar">Finalizar compra</button></div></section>`;
 };
+let pixAuto = null; // gera o Pix sozinho uma vez ao abrir o pedido
 R.pagar = async (p, id) => {
   const s = sessao(); const o = s && (await S.myOrders()).find(x => x.id === id); if (!o) return '<p class="empty">Pedido não encontrado.</p>';
   const bs = (await Promise.all(o.items.map(book))).filter(Boolean);
@@ -252,10 +255,11 @@ R.pagar = async (p, id) => {
     <p><a href="#/conta">Ir para minha biblioteca →</a></p></section>`;
   if (C) ouvir(C.db.doc('liberados/' + C.uid), snap => { if (snap.exists && snap.data().itens?.[id]) { toast('Pagamento confirmado! Seu livro foi liberado.'); render(); } });
   const contato = o.contato || await getContato();
+  if (pixAuto !== o.id) { pixAuto = o.id; setTimeout(() => { const bt = document.getElementById('pixbt'), bx = document.getElementById('pixbox'); if (bt && bx && bx.hidden && location.hash === '#/pagar/' + o.id) gerarPix(o.id, bt); }, 0); }
   return `<section class="pedido"><h1>Pedido ${o.id.slice(-6).toUpperCase()}</h1><div class="aguarda"><span class="pulso"></span><div><b>Aguardando pagamento</b><span class="small muted">Esta tela atualiza sozinha. Assim que o pagamento for confirmado, o livro aparece aqui.</span></div></div>
-  <ol class="steps"><li><span>Toque em <b>Pagar com Pix</b> e copie o código (ou leia o QR Code).</span></li><li><span>Cole no app do <b>seu banco</b>: Nubank, Caixa, Itaú, Inter, qualquer um.</span></li><li><span>O livro é liberado aqui sozinho, em segundos, e fica em <b>Minha conta</b>.</span></li></ol>
+  <ol class="steps"><li><span>Copie o <b>código Pix</b> abaixo (ou leia o QR Code).</span></li><li><span>Cole no app do <b>seu banco</b>: Nubank, Caixa, Itaú, Inter, qualquer um.</span></li><li><span>O livro é liberado aqui sozinho, em segundos, e fica em <b>Minha conta</b>.</span></li></ol>
   ${bs.map(b => `<div class="pg-item">${coverHtml(b)}<div><b>${esc(b.title)}</b><div class="price">${brl(b.priceCents)}</div></div></div>`).join('')}
-  <button class="btn buy" style="width:100%;margin:10px 0 6px" onclick="gerarPix('${esc(o.id)}', this)">Pagar ${brl(bs.reduce((s, b) => s + b.priceCents, 0))} com Pix · qualquer banco</button>
+  <button class="btn buy" id="pixbt" style="width:100%;margin:10px 0 6px" onclick="gerarPix('${esc(o.id)}', this)">Pagar ${brl(bs.reduce((s, b) => s + b.priceCents, 0))} com Pix · qualquer banco</button>
   <div id="pixbox" hidden></div>
   <button class="btn ghost" style="width:100%;margin:0 0 4px" onclick="pagarMP('${esc(o.id)}', this)">Pagar com cartão de crédito</button>
   <p class="small muted" style="text-align:center;margin:0 0 10px">Cartão pelo Mercado Pago. Não precisa ter conta no Mercado Pago.</p>
@@ -289,6 +293,13 @@ window.pagarMP = async (id, btn) => {
     if (error || !data?.url) throw new Error(data?.error || 'indisponível'); location.href = data.url;
   } catch (x) { btn.disabled = false; btn.textContent = t; const l = document.getElementById('mpLinks'); if (l && l.textContent.trim()) { l.hidden = false; toast('Use o link de pagamento abaixo.'); } else toast('Não consegui abrir o pagamento agora. Tente de novo.'); }
 };
+// link "Comprar agora" das páginas do Google: põe o livro no carrinho e vai direto para o pagamento
+R.comprar = async (p, id) => {
+  const b = id && await book(id).catch(() => null);
+  if (!b || b.demo || b.status !== 'published') { location.replace('#/livro/' + (id || '')); return ''; }
+  const s = sessao(); if (s && s.role !== 'dono' && await temAcesso(s, id).catch(() => false)) { location.replace('#/ler/' + id); return ''; }
+  const c = cart(); if (!c.includes(id)) c.push(id); setCart(c); location.replace('#/finalizar'); return '';
+};
 let criando = false;
 R.finalizar = async () => {
   const s = sessao(); if (!s) { ls.set('voltar', '#/finalizar'); location.replace('#/entrar'); return ''; }
@@ -306,11 +317,11 @@ R.entrar = async () => {
   const temDono = C ? true : !!ls.get('dono', null);
   const compra = (ls.get('voltar', '') || '').startsWith('#/finalizar');
   return `<form class="form card" id="login"><h1>${compra ? 'Falta pouco!' : 'Entrar ou criar conta'}</h1>${compra ? '<p class="muted" style="margin-top:-6px">Entre ou crie sua conta para receber o seu livro.</p>' : ''}${C?.owner ? '<div class="alert">Você é o dono desta loja: depois de entrar, cai direto no painel.</div>' : ''}${temDono ? '' : ''}
-  <div class="modo-login" role="tablist"><button type="button" class="on" data-modo="email" role="tab">Entrar com e-mail</button><button type="button" data-modo="cpf" role="tab">Entrar com CPF</button></div>
+  ${compra ? '' : '<div class="modo-login" role="tablist"><button type="button" class="on" data-modo="email" role="tab">Entrar com e-mail</button><button type="button" data-modo="cpf" role="tab">Entrar com CPF</button></div>'}
   <label for="lemail" id="lblid">E-mail</label><input id="lemail" name="lemail" type="text" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="seuemail@exemplo.com" required>
   <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" minlength="6" required>
-  <div id="blocoEnt">${C?.owner ? '' : entregaHtml(null)}</div>
-  <div class="alert err" id="lerr" hidden></div><button class="btn buy">${compra ? 'Continuar para o pagamento' : 'Continuar'}</button><p class="small muted" id="dicaLogin">Se o e-mail ainda não tem conta, ela é criada com essa senha.</p><p><a href="#/esqueci">Esqueci minha senha</a></p></form>`;
+  <div id="blocoEnt">${C?.owner || compra ? '' : entregaHtml(null)}</div>
+  <div class="alert err" id="lerr" hidden></div><button class="btn buy">${compra ? 'Continuar para o pagamento' : 'Continuar'}</button><p class="small muted" id="dicaLogin">${compra ? 'Primeira compra? Sua conta é criada com essa senha. Depois é só pagar com Pix ou cartão.' : 'Se o e-mail ainda não tem conta, ela é criada com essa senha.'}</p><p><a href="#/esqueci">Esqueci minha senha</a></p></form>`;
 };
 const EMPRESA = { nome: 'Editora Digital', razao: '', cnpj: '66.439.729/0001-77', endereco: '', email: '' };
 function rodapeLegal() { const el = document.getElementById('ftrLegal'); if (!el) return;
@@ -513,7 +524,7 @@ document.addEventListener('submit', async e => {
         return; }
       try { const ref = C.db.doc(`data/users/${C.uid}/conta`); const d = await withTimeout(ref.get()); const velho = d.exists ? d.data() : {};
         const idHash = velho.cpf || await hash('email:' + (C.email || em)); const idMask = ehCpf ? mascara(cpf) : mascaraEmail(C.email || em);
-        await withTimeout(ref.set({ ...velho, idHash, idMask, logado: true, contato: contato || velho.contato || null })); if (!d.exists) toast(C.owner ? 'Conta de DONO criada.' : 'Conta criada.');
+        await withTimeout(ref.set({ ...velho, idHash, idMask, logado: true, contato: contato || velho.contato || (!ehCpf && !f.querySelector('input[name=canal]') && !C.owner ? { canal: 'email', email: (C.email || em) } : null) })); if (!d.exists) toast(C.owner ? 'Conta de DONO criada.' : 'Conta criada.');
         ls.set('sessao', { role: C.owner ? 'dono' : 'cliente', cpfHash: idHash, cpfMask: idMask });
       } catch (x) { btn.disabled = false; err.hidden = false; err.textContent = 'Não consegui salvar: ' + x.message; return; }
       const volta = ls.get('voltar', null); ls.set('voltar', null);

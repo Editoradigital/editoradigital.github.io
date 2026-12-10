@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { ARTIGOS } from './blog.mjs';
 import { SEO } from './seo.mjs';
+import { APRENDE } from './aprende.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://editoradigital.github.io';
@@ -52,8 +53,9 @@ article{background:#fff;border-radius:16px;padding:20px 20px 8px;font-size:1.04r
 .dica{background:#fff8d6;border-left:4px solid #ffc400;padding:12px 14px;border-radius:10px;margin:14px 0}.tag{display:inline-block;background:#e0f7fb;color:#0e7490;font-weight:700;font-size:.76rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
 .livrobox{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center;background:#f3f0ff;border-radius:14px;padding:12px;margin:14px 0;text-decoration:none}.livrobox img{width:90px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.livrobox b{display:block}.livrobox span{color:#1f8a62;font-weight:800}.livrobox em{font-style:normal;display:inline-block;margin-top:6px;background:#ffc400;color:#111;font-weight:800;padding:6px 12px;border-radius:10px;font-size:.88rem}
 .posts{display:grid;gap:14px}.posts a{display:block;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none}.posts b{display:block;font-size:1.08rem;margin:6px 0 4px}.posts small{color:#666}nav.mini{font-size:.86rem;margin-bottom:8px}nav.mini a{color:#5b3fc0}
+.box{background:#fff;border-radius:14px;padding:12px 18px}.box ul{margin:6px 0;padding-left:20px}.box li{margin:5px 0}.box p{margin:6px 0}.garante{color:#1f8a62;font-weight:700}
 footer{text-align:center;color:#777;font-size:.82rem;padding:26px 12px}@media(max-width:560px){.topo{grid-template-columns:1fr}.topo img{max-width:220px;margin:0 auto;display:block}h1{font-size:1.4rem}}
-@media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}article,.posts a{background:#1a1d27}.posts small{color:#a7abb8}.dica{background:#2a2614}.livrobox{background:#221d3a}.tag{background:#0f3340;color:#7fe3f5}nav.mini a{color:#cbbcff}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
+@media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}.box{background:#1a1d27}.garante{color:#5fd3a0}article,.posts a{background:#1a1d27}.posts small{color:#a7abb8}.dica{background:#2a2614}.livrobox{background:#221d3a}.tag{background:#0f3340;color:#7fe3f5}nav.mini a{color:#cbbcff}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
 
 const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta name="robots" content="index,follow">
@@ -99,17 +101,23 @@ for (const b of livros) {
       { '@type': 'ListItem', position: 2, name: 'Livros', item: SITE + '/livros/' },
       { '@type': 'ListItem', position: 3, name: b.title, item: url }] }] };
   const zap = 'https://wa.me/?text=' + encodeURIComponent(`${b.title} — e-book por ${brl(b.price_cents)}\n${url}`);
-  const outros = livros.filter(x => x.id !== b.id && x.cat === b.cat).slice(0, 6);
-  const mais = outros.length ? outros : livros.filter(x => x.id !== b.id).slice(0, 6);
+  const perto = (x, y) => Math.abs(x.price_cents - b.price_cents) - Math.abs(y.price_cents - b.price_cents);
+  const outros = livros.filter(x => x.id !== b.id && x.cat === b.cat).sort(perto).slice(0, 6);
+  const mais = outros.length ? outros : livros.filter(x => x.id !== b.id && x.cat !== 'infantil').sort(perto).slice(0, 6);
+  const ap = APRENDE[b.id]; const bonus = Array.isArray(b.bonus) ? b.bonus.filter(x => x && x.nome) : [];
+  const recebe = [`E-book em PDF${b.pages ? ` com ${b.pages} páginas` : ''}, para ler no site ou baixar`, 'Ouça o livro em voz alta no leitor do site', ...bonus.map(x => `Bônus: ${x.nome}`), 'Liberado na sua conta assim que o Pix ou o cartão for aprovado'];
   const html = cabeca({ titulo, desc, url, img: capa(b), ogTitulo: `${b.title} | E-book em PDF por ${brl(b.price_cents)}`, extra: `<meta property="og:image:alt" content="Capa do e-book ${esc(b.title)}"><meta property="product:price:amount" content="${(b.price_cents / 100).toFixed(2)}"><meta property="product:price:currency" content="BRL"><script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }) + `
 <main><div class="topo"><img src="${esc(capa(b))}" alt="Capa do e-book ${esc(b.title)}"><div>
 <span class="cat">${esc(cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
 <div class="meta">E-book em PDF${b.pages ? ` · ${b.pages} páginas` : ''} · ${esc(b.author || 'Editora Digital')}</div>
 <div class="preco">${promo ? `<s>${brl(promo)}</s>` : ''}${brl(b.price_cents)}</div>
-<div class="bts"><a class="bt comprar" href="/#/livro/${b.id}">Comprar agora</a><a class="bt zap" href="${esc(zap)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></div>
+<div class="bts"><a class="bt comprar" href="/#/comprar/${b.id}">Comprar agora</a><a class="bt zap" href="${esc(zap)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></div>
 </div></div>
 ${ferrDe(b.id) ? `<p><a class="bt" href="/ferramentas/${ferrDe(b.id)[0]}/">Calculadora grátis: ${esc(ferrDe(b.id)[1].curto)}</a></p>` : ''}
 <h2>Sobre este livro</h2><div class="desc">${esc(b.description || 'Sem descrição.')}</div>
+${ap ? `<h2>O que você vai aprender</h2><div class="box"><p><b>Para quem é:</b> ${esc(ap.para)}</p><ul>${ap.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
+<h2>O que você recebe</h2><div class="box"><ul>${recebe.map(i => `<li>${esc(i)}</li>`).join('')}</ul><p class="garante">Você tem 7 dias para desistir da compra e receber o dinheiro de volta.</p></div>
+<div class="bts"><a class="bt comprar" href="/#/comprar/${b.id}">Comprar por ${brl(b.price_cents)}</a></div>
 <h2>Veja também</h2><div class="grade">${mais.map(cartao).join('')}</div>
 <p style="margin-top:22px"><a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;
   mkdirSync(join(pasta, b.id), { recursive: true });
