@@ -1,5 +1,5 @@
 // Artigos do blog da Editora Digital. Texto próprio, sem cópia de outros sites.
-// Formato do corpo: linhas "## " viram subtítulos, "- " viram lista, "> " vira dica, "[[id]]" vira o cartão de um livro, "{{ferr:id}}" vira o botão de uma calculadora, o resto é parágrafo.
+// Formato do corpo: linhas "## " viram subtítulos, "- " viram lista, "> " vira dica, "[[id]]" vira o cartão de um livro, "{{ferr:id}}" vira o botão de uma calculadora, o resto é parágrafo. Ao editar um artigo antigo, ponha atualizado: "AAAA-MM-DD".
 export const ARTIGOS = [
 {
   slug: 'como-calcular-custo-da-arroba',

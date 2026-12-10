@@ -21,6 +21,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const brl = c => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
 const capa = b => b.cover_path ? `${SB}/storage/v1/object/public/capas/${encodeURIComponent(b.cover_path)}` : `${SITE}/og-editora.jpg`;
 const curta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
+// lastmod do sitemap = dia em que o HTML da página mudou de verdade (o Google relê o sitemap sozinho e usa essa data)
+const hoje = new Date().toISOString().slice(0, 10);
+const antes = {};
+try { for (const m of readFileSync(join(RAIZ, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod>/g)) antes[m[1]] = m[2]; } catch {}
+const mod = {};
+const grava = (arq, html, url, base) => { const velho = existsSync(arq) ? readFileSync(arq, 'utf8') : null;
+  if (velho !== html) { writeFileSync(arq, html); mod[url] = hoje; } else mod[url] = antes[url] || base || hoje; };
 const okId = id => /^[a-z0-9][a-z0-9-]{0,79}$/.test(id);
 
 const r = await fetch(`${SB}/rest/v1/books?select=*&status=eq.published&order=created_at.desc`, { headers: { apikey: KEY } });
@@ -106,7 +113,7 @@ ${ferrDe(b.id) ? `<p><a class="bt" href="/ferramentas/${ferrDe(b.id)[0]}/">Calcu
 <h2>Veja também</h2><div class="grade">${mais.map(cartao).join('')}</div>
 <p style="margin-top:22px"><a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;
   mkdirSync(join(pasta, b.id), { recursive: true });
-  writeFileSync(join(pasta, b.id, 'index.html'), html);
+  grava(join(pasta, b.id, 'index.html'), html, url, String(b.updated_at || b.created_at || '').slice(0, 10));
 }
 
 // catálogo estático (ajuda o Google a achar todos os livros)
@@ -114,7 +121,7 @@ const porCat = Object.entries(CATS).map(([k, n]) => [n, livros.filter(b => b.cat
 const cat = cabeca({ titulo: 'Todos os e-books | Editora Digital', desc: 'Catálogo completo de e-books em PDF da Editora Digital: negócios, finanças, agronegócio, carreira, saúde, idiomas e livros infantis.', url: `${SITE}/livros/`, img: `${SITE}/og-editora.jpg` }) +
   `<main><h1>Todos os e-books</h1>${porCat.map(([n, l]) => `<h2>${esc(n)}</h2><div class="grade">${l.map(cartao).join('')}</div>`).join('')}<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape;
 mkdirSync(join(RAIZ, 'livros'), { recursive: true });
-writeFileSync(join(RAIZ, 'livros', 'index.html'), cat);
+grava(join(RAIZ, 'livros', 'index.html'), cat, `${SITE}/livros/`);
 
 // páginas das calculadoras (atraem gente do Google para os livros)
 for (const [k, f] of Object.entries(FERR)) {
@@ -124,12 +131,11 @@ for (const [k, f] of Object.entries(FERR)) {
 ${lv ? `<h2>Aprenda a melhorar esse número</h2><div class="grade">${cartao(lv)}</div>` : ''}
 <p style="margin-top:22px"><a class="bt" href="/ferramentas/">Todas as calculadoras</a> <a class="bt comprar" href="/">Abrir a loja</a></p></main>
 <script src="/ferramentas.js"></script><script>(function(){var F=window.Ferramentas;var s=document.createElement('style');s.textContent=F.CSS;document.head.appendChild(s);F.montar(document.getElementById('ferrbox'),${JSON.stringify(k)},${lv ? "function(x){return '/livro/'+x+'/'}" : 'null'});})();</script>` + rodape;
-  mkdirSync(join(RAIZ, 'ferramentas', k), { recursive: true }); writeFileSync(join(RAIZ, 'ferramentas', k, 'index.html'), html);
+  mkdirSync(join(RAIZ, 'ferramentas', k), { recursive: true }); grava(join(RAIZ, 'ferramentas', k, 'index.html'), html, url);
 }
-writeFileSync(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calculadoras grátis para o produtor e para o seu bolso | Editora Digital', desc: 'Calculadoras grátis: custo da arroba, custo do litro de leite, preço da hortaliça, custo da saca de soja e milho e juros compostos.', url: `${SITE}/ferramentas/`, img: `${SITE}/og-editora.jpg` }) +
-  `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div></main>` + rodape);
+grava(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calculadoras grátis para o produtor e para o seu bolso | Editora Digital', desc: 'Calculadoras grátis: custo da arroba, custo do litro de leite, preço da hortaliça, custo da saca de soja e milho e juros compostos.', url: `${SITE}/ferramentas/`, img: `${SITE}/og-editora.jpg` }) +
+  `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div></main>` + rodape, `${SITE}/ferramentas/`);
 
-const hoje = new Date().toISOString().slice(0, 10);
 
 // blog: artigos que trazem gente do Google para os livros
 const porId = Object.fromEntries(livros.map(b => [b.id, b]));
@@ -146,7 +152,8 @@ const corpoHtml = t => { let out = '', lista = false; const fecha = () => { if (
   }
   fecha(); return out; };
 const dataBR = d => d.split('-').reverse().join('/');
-rmSync(join(RAIZ, 'blog'), { recursive: true, force: true });
+mkdirSync(join(RAIZ, 'blog'), { recursive: true });
+for (const d of readdirSync(join(RAIZ, 'blog'))) if (d !== 'index.html' && !ARTIGOS.some(a => a.slug === d)) rmSync(join(RAIZ, 'blog', d), { recursive: true, force: true });
 for (const a of ARTIGOS) {
   const url = `${SITE}/blog/${a.slug}/`; const img = porId[a.livros[0]] ? capa(porId[a.livros[0]]) : `${SITE}/og-editora.jpg`;
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: a.titulo, description: a.desc, image: img, datePublished: a.data, dateModified: a.data, inLanguage: 'pt-BR', mainEntityOfPage: url,
@@ -157,13 +164,16 @@ for (const a of ARTIGOS) {
 <article>${corpoHtml(a.corpo)}</article>
 <h2>Leia também</h2><div class="posts">${outros.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
 <p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a> <a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;
-  mkdirSync(join(RAIZ, 'blog', a.slug), { recursive: true }); writeFileSync(join(RAIZ, 'blog', a.slug, 'index.html'), html);
+  mkdirSync(join(RAIZ, 'blog', a.slug), { recursive: true }); grava(join(RAIZ, 'blog', a.slug, 'index.html'), html, url, a.atualizado || a.data);
 }
-writeFileSync(join(RAIZ, 'blog', 'index.html'), cabeca({ titulo: 'Blog da Editora Digital: e-books, renda extra, negócios e carreira', desc: 'Artigos práticos sobre como criar e vender e-books, renda extra, preço de venda, pequenos negócios e carreira.', url: `${SITE}/blog/`, img: `${SITE}/og-editora.jpg` }) +
+grava(join(RAIZ, 'blog', 'index.html'), cabeca({ titulo: 'Blog da Editora Digital: e-books, renda extra, negócios e carreira', desc: 'Artigos práticos sobre como criar e vender e-books, renda extra, preço de venda, pequenos negócios e carreira.', url: `${SITE}/blog/`, img: `${SITE}/og-editora.jpg` }) +
   `<main><h1>Blog da Editora Digital</h1><p class="sub">Guias práticos e gratuitos para ganhar dinheiro, organizar o negócio e crescer na carreira.</p><div class="posts">${ARTIGOS.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
-<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape);
+<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape, `${SITE}/blog/`);
 
-const urls = [[`${SITE}/`, hoje], [`${SITE}/livros/`, hoje], [`${SITE}/ferramentas/`, hoje], [`${SITE}/blog/`, hoje], ...ARTIGOS.map(a => [`${SITE}/blog/${a.slug}/`, a.data]), ...Object.keys(FERR).map(k => [`${SITE}/ferramentas/${k}/`, hoje]), ...livros.map(b => [`${SITE}/livro/${b.id}/`, String(b.updated_at || b.created_at || hoje).slice(0, 10)])];
+const L = u => mod[u] || antes[u] || hoje;
+const recente = (...d) => d.sort().pop();
+const urls = [[`${SITE}/`, recente(L(`${SITE}/livros/`), L(`${SITE}/blog/`), L(`${SITE}/ferramentas/`))], [`${SITE}/livros/`, L(`${SITE}/livros/`)], [`${SITE}/ferramentas/`, L(`${SITE}/ferramentas/`)], [`${SITE}/blog/`, L(`${SITE}/blog/`)],
+  ...ARTIGOS.map(a => `${SITE}/blog/${a.slug}/`), ...Object.keys(FERR).map(k => `${SITE}/ferramentas/${k}/`), ...livros.map(b => `${SITE}/livro/${b.id}/`)].map(x => Array.isArray(x) ? x : [x, L(x)]);
 writeFileSync(join(RAIZ, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `<url><loc>${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(RAIZ, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`ok: ${livros.length} livros`);
