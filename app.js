@@ -224,13 +224,14 @@ R.livro = async (p, id) => {
   const b = await book(id); if (!b || (b.status !== 'published' && !isDono())) return '<p class="empty">Livro não encontrado.</p>';
   const desc = esc(b.desc || 'Sem descrição.'); const s = sessao(); const nt = await notas(); const ag = nt.ag[b.id];
   const podeAvaliar = s && s.role !== 'dono' && !b.demo && await temAcesso(s, b.id);
+  const jaTem = !!podeAvaliar;
   return `<section class="pdp2">
   <div class="p-topo">${coverHtml(b)}
     <div class="p-info"><span class="p-cat">${catName(b.cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="p-sub">${esc(b.subtitle)}</p>` : ''}
       <div class="p-meta"><span>eBook PDF</span>${b.pages ? `<span>${b.pages} páginas</span>` : ''}<span>${esc(b.author)}</span></div>
       ${ag ? `<div class="p-aval">${estrelas(media(ag))}<b>${fmtNota(ag)}</b><span>${ag.c} ${ag.c === 1 ? 'avaliação' : 'avaliações'}</span></div>` : ''}
       <div class="p-preco">${precoHtml(b, 'pp')}${b.promoDeCents ? '<span class="p-promo">Em promoção</span>' : ''}</div></div></div>
-  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button><a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
+  <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : jaTem ? `<a class="btn buy" href="#/ler/${b.id}">Você já tem este livro · Ler agora</a>` : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button><a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
   <p class="p-nota small muted">Acesso liberado na sua conta assim que o pagamento for confirmado.</p>
   ${podeAvaliar ? avaliarHtml(b.id, nt.minhas[b.id], 'O que você achou deste livro?') : ''}
   <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-livro="${esc(b.id)}" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>${(b.bonus || []).length ? `<div class="p-bonus"><b>🎁 Bônus inclusos</b><ul>${b.bonus.map(x => `<li>${esc(x.nome)}</li>`).join('')}</ul><span class="small muted">Liberados junto com o livro, em Minha conta.</span></div>` : ''}
@@ -451,7 +452,8 @@ async function painelPedidos() {
 }
 
 // ---------- ações ----------
-async function addCart(id, ir) { const b = await book(id); if (!b || b.demo) return toast('Livro de demonstração não está à venda.'); const c = cart(); if (!c.includes(id)) c.push(id); setCart(c); if (ir) location.hash = '#/finalizar'; else toast('Adicionado ao carrinho'); }
+async function addCart(id, ir) { const b = await book(id); if (!b || b.demo) return toast('Livro de demonstração não está à venda.');
+  { const s = sessao(); if (s && s.role !== 'dono' && await temAcesso(s, id).catch(() => false)) { toast('Você já tem este livro! Abrindo na sua biblioteca.'); location.hash = '#/ler/' + id; return; } } const c = cart(); if (!c.includes(id)) c.push(id); setCart(c); if (ir) location.hash = '#/finalizar'; else toast('Adicionado ao carrinho'); }
 document.addEventListener('click', async e => {
   const bv = e.target.closest('[data-ver]'); if (bv) { const m = bv.dataset.ver; ls.set('verCatalogo', m); document.querySelectorAll('[data-ver]').forEach(x => x.classList.toggle('on', x.dataset.ver === m)); render(); return; }
   const est = e.target.closest('[data-nota]'); if (est) { const n = +est.dataset.nota, id = est.dataset.id; const s = sessao(); if (!s || s.role === 'dono' || !(await temAcesso(s, id))) return toast('Só quem comprou o livro pode avaliar.');
