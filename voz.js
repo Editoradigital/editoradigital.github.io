@@ -193,10 +193,10 @@
   function player({ bar, el, doc, livro, previa, precoTxt, pronto, desc }) {
     const chave = 'voz:pos:' + livro + (previa ? ':a' : '');
     if (pronto && !pronto.paras.length && desc) pronto.paras = [{ t: desc, pg: 1 }];
-    let dados = pronto || null, idx = ls.get(chave, 0), tocando = false, vel = ls.get('voz:vel', 1), seguir = ls.get('voz:seguir', true), ultPg = 0;
+    let fechado = ls.get('voz:fechado', false), dados = pronto || null, idx = ls.get(chave, 0), tocando = false, vel = ls.get('voz:vel', 1), seguir = ls.get('voz:seguir', true), ultPg = 0;
     const btn = bar.querySelector('#vozbtn'); btn.disabled = false;
     const ctl = document.createElement('div'); ctl.className = 'voz-ctl'; ctl.hidden = true;
-    ctl.innerHTML = `<button class="vbt" data-v="prev" aria-label="Voltar parágrafo">${IC.prev}</button><button class="vbt grande" data-v="tg" aria-label="Tocar ou pausar">${IC.play}</button><button class="vbt" data-v="next" aria-label="Avançar parágrafo">${IC.next}</button><button class="vbt vel" data-v="vel" aria-label="Velocidade">${vel}x</button><button class="vbt vel ${seguir ? 'on' : ''}" data-v="seg" aria-label="Página acompanha a leitura">Seguir</button><select class="vsel" aria-label="Escolher a voz"></select><span class="voz-info small muted"></span>`;
+    ctl.innerHTML = `<button class="vbt" data-v="prev" aria-label="Voltar parágrafo">${IC.prev}</button><button class="vbt grande" data-v="tg" aria-label="Tocar ou pausar">${IC.play}</button><button class="vbt" data-v="next" aria-label="Avançar parágrafo">${IC.next}</button><button class="vbt vel" data-v="vel" aria-label="Velocidade">${vel}x</button><button class="vbt vel ${seguir ? 'on' : ''}" data-v="seg" aria-label="Página acompanha a leitura">Seguir</button><select class="vsel" aria-label="Escolher a voz"></select><span class="voz-info small muted"></span><button class="vbt vfechar" data-v="x" aria-label="Fechar a barra de áudio">✕</button>`;
     bar.after(ctl);
     const sel = ctl.querySelector('.vsel');
     const encher = () => Promise.all([vozes(), escolherVoz()]).then(([vs, v]) => { const c = ptVozes(vs);
@@ -211,7 +211,7 @@
     const pintar = () => { tg.innerHTML = tocando ? IC.pause : IC.play; btn.classList.toggle('falando', tocando);
       if (dados) info.textContent = `Parágrafo ${Math.min(idx + 1, dados.paras.length)} de ${dados.paras.length} · pág. ${dados.paras[Math.min(idx, dados.paras.length - 1)]?.pg || '-'}`; };
     let preparar = async function () {
-      if (dados) return dados; info.textContent = 'Preparando a leitura…'; ctl.hidden = false;
+      if (dados) return dados; info.textContent = 'Preparando a leitura…'; if (!fechado) ctl.hidden = false;
       const pgs = await extrair(doc); dados = montar(pgs, previa); if (!dados.paras.length && desc) dados.paras = [{ t: desc, pg: 1 }]; if (idx >= dados.paras.length) idx = 0; return dados; };
     function irPagina(pg) { if (!seguir || pg === ultPg) return; ultPg = pg; const c = el.querySelectorAll('canvas.pagina')[pg - 1]; if (c) { const h = document.querySelector('header'); const alto = h && getComputedStyle(h).position !== 'static' ? h.offsetHeight : 0; scrollTo({ top: c.getBoundingClientRect().top + scrollY - alto - 8, behavior: 'smooth' }); } }
     function fimLivro() {
@@ -235,7 +235,7 @@
     async function alternar() {
       if (!ok && !usarNuvem()) return aviso('Seu aparelho não tem voz disponível neste navegador.');
       if (tocando) return pausar();
-      parar(); ctl.hidden = false;
+      parar(); fechado = false; ls.set('voz:fechado', false); ctl.hidden = false;
       if (usarNuvem()) destravar(); // libera o som do iPhone dentro do toque
       if (dados) return tocar(); // já preparado: fala na hora
       // ainda preparando: fala um aviso curto JÁ (libera a voz do celular) e começa o livro em seguida
@@ -244,15 +244,15 @@
       if (!tocando) return; tocar();
     }
     btn.addEventListener('click', alternar);
-    ctl.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b || !dados) return; const v = b.dataset.v;
+    ctl.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && b.dataset.v === 'x') { pausar(); fechado = true; ls.set('voz:fechado', true); ctl.hidden = true; aviso('Para ouvir de novo, toque no alto-falante (Ouvir).'); return; } if (!b || !dados) return; const v = b.dataset.v;
       if (v === 'tg') return alternar();
       if (v === 'prev' || v === 'next') { idx = Math.max(0, Math.min(dados.paras.length - 1, idx + (v === 'next' ? 1 : -1))); ls.set(chave, idx); ultPg = 0; if (tocando) { parar(); tocar(); } else pintar(); return; }
       if (v === 'vel') { vel = VEL[(VEL.indexOf(vel) + 1) % VEL.length] || 1; ls.set('voz:vel', vel); b.textContent = String(vel).replace('.', ',') + 'x'; if (tocando) { parar(); tocar(); } return; }
       if (v === 'seg') { seguir = !seguir; ls.set('voz:seguir', seguir); b.classList.toggle('on', seguir); ultPg = 0; } });
     ctl.querySelector('[data-v=vel]').textContent = String(vel).replace('.', ',') + 'x';
     let prep = null; const preparar0 = preparar; preparar = () => (prep ||= preparar0().catch(x => { prep = null; throw x; }));
-    setTimeout(() => { if (document.body.contains(btn)) preparar().then(() => { if (!tocando) { ctl.hidden = false; pintar(); } }).catch(() => { }); }, 800);
-    if (dados) { ctl.hidden = false; pintar(); if (idx > 0) info.textContent = `Continua do parágrafo ${idx + 1} · toque no megafone`; }
+    setTimeout(() => { if (document.body.contains(btn)) preparar().then(() => { if (!tocando) { if (!fechado) ctl.hidden = false; pintar(); } }).catch(() => { }); }, 800);
+    if (dados) { if (!fechado) ctl.hidden = false; pintar(); if (idx > 0) info.textContent = `Continua do parágrafo ${idx + 1} · toque no megafone`; }
   }
 
   window.Voz = { ok, MEGA, falar, parar, extrair, montar, player };
