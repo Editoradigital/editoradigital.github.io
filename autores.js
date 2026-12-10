@@ -4,6 +4,7 @@
   const sb = () => window.__sb;
   const PRECO_MIN = 990, PRECO_MAX = 4990;
   const PARTE = 0.7, MIN_PAG = 20, TAXA = 500;
+  const TERMOS_VER = '10/12/2026';
   const ST = { pagamento: ['Falta pagar a taxa', 'aviso'], fila: ['Em análise', 'info'], ajuste: ['Precisa de ajuste', 'aviso'], aprovado: ['Na loja', 'ok'], recusado: ['Recusado', 'erro'] };
   const ALERTA = /\b(porn\w*|sexo expl[ií]cito|nazis\w*|pedofil\w*|zoofil\w*|terroris\w*|fabricar (bomba|arma)|comprar droga)\b/gi;
 
@@ -94,7 +95,7 @@
         <label class="btn sm">${IC.img} Escolher imagem<input type="file" name="capa" accept="image/*" hidden></label>
         <button type="button" class="lnk" id="autGerar">ou gerar capa automática</button></div></div>
       <label>Sua chave Pix <span class="small muted">(para receber as vendas)</span></label><input name="pix_chave" required minlength="5" maxlength="120" value="${v('pix_chave')}" placeholder="CPF, e-mail, celular ou chave aleatória">
-      <label class="aut-aceite"><input type="checkbox" name="aceite" required> <span>Li e aceito os <a href="#/termos-autor" target="_blank">termos para autores</a>. O livro é meu ou tenho direito de vender.</span></label>
+      <label class="aut-aceite"><input type="checkbox" name="aceite" required> <span>Declaro que sou o autor deste livro ou tenho autorização para vendê-lo, que ele não é plágio e que respondo sozinho por qualquer violação de direitos autorais. Li e aceito os <a href="#/termos-autor" target="_blank">termos para autores</a>.</span></label>
       <div class="alert err" id="autErr" hidden></div>
       <button class="btn buy" style="width:100%">${e ? 'Reenviar para análise' : 'Conferir e continuar'}</button>
       <p class="small muted" style="text-align:center">${e?.pago_em ? 'Sua taxa já está paga: o reenvio vai direto para a análise.' : 'Depois da conferência, você paga R$ 5 no Pix.'}</p>
@@ -149,7 +150,7 @@
         btn.textContent = 'Enviando a capa…'; const capa = f._capa || await gerarCapa(f.titulo.value, f.autor_nome.value, f.cat.value);
         const { error } = await sb().storage.from('envios').upload(`${u.id}/${id}.png`, capa, { upsert: true, contentType: 'image/png' }); if (error) throw new Error('Falha ao enviar a capa: ' + error.message); }
       btn.textContent = 'Conferindo tudo…';
-      const r = await fn({ acao: 'enviar', id, titulo: f.titulo.value, subtitulo: f.subtitulo.value, autor_nome: f.autor_nome.value, cat: f.cat.value, preco_cents: precoC, descricao: f.descricao.value, pix_chave: f.pix_chave.value, aceite: true, alertas });
+      const r = await fn({ acao: 'enviar', id, titulo: f.titulo.value, subtitulo: f.subtitulo.value, autor_nome: f.autor_nome.value, cat: f.cat.value, preco_cents: precoC, descricao: f.descricao.value, pix_chave: f.pix_chave.value, aceite: true, termos_versao: TERMOS_VER, alertas });
       toast(r.status === 'fila' ? 'Reenviado! A editora vai analisar.' : 'Tudo certo! Agora pague a taxa de R$ 5.');
       location.hash = '#/meus-livros?pagar=' + (r.status === 'pagamento' ? id : '');
     } catch (x) { falha(x.message); }
@@ -256,6 +257,7 @@
       <div class="adm-tags">${selo(e.status)}<span>${brl(e.price_cents)}</span><span>${e.paginas || '?'} pág.</span></div>
       ${(e.alertas || []).length ? `<div class="alert small">⚠ ${e.alertas.map(esc).join(' · ')}</div>` : ''}
       <details class="small"><summary>Descrição</summary>${esc(e.descricao)}</details>
+      ${e.status === 'fila' ? `<label class="aut-aceite small aut-plagio"><input type="checkbox" data-plagio> <span>Conferi o PDF no CopySpider e não achei plágio</span></label>` : ''}
       <div class="adm-bt"><button class="btn sm" data-aut="ver">Abrir PDF</button>${e.status === 'fila' ? `<button class="btn sm buy" data-aut="aprovar">Aprovar</button><button class="btn sm ghost" data-aut="ajuste">Pedir ajuste</button><button class="btn sm ghost perigo" data-aut="recusar">Recusar</button>` : ''}</div>
       <div class="aut-msg" hidden><textarea rows="3" maxlength="600" placeholder="Explique o que o autor precisa arrumar"></textarea><button class="btn sm buy" data-aut="enviarmsg">Enviar</button></div></div></div>`;
     // repasses: soma por autor, com a chave Pix do envio mais recente
@@ -281,7 +283,8 @@
     const b = ev.target.closest('[data-aut]'); if (!b) return;
     const box = b.closest('[data-envio]'); const id = box.dataset.envio; const a = b.dataset.aut;
     if (a === 'ver') { const w = window.open('', '_blank'); try { const r = await fn({ acao: 'dono_ver', id }); if (w) w.location = r.pdf; else location.href = r.pdf; } catch (x) { if (w) w.close(); toast(x.message); } return; }
-    if (a === 'aprovar') { if (!confirm('Aprovar e colocar este livro na loja?')) return; b.disabled = true; b.textContent = 'Publicando…';
+    if (a === 'aprovar') { const pl = box.querySelector('[data-plagio]'); if (pl && !pl.checked) { toast('Abra o PDF, confira no CopySpider e marque a caixa antes de aprovar.'); pl.focus(); return; }
+      if (!confirm('Aprovar e colocar este livro na loja?')) return; b.disabled = true; b.textContent = 'Publicando…';
       try { await fn({ acao: 'dono_aprovar', id }); toast('Livro aprovado e na loja!'); render(); } catch (x) { toast(x.message); b.disabled = false; b.textContent = 'Aprovar'; } return; }
     if (a === 'ajuste' || a === 'recusar') { const m = box.querySelector('.aut-msg'); m.hidden = false; m.dataset.tipo = a; const ta = m.querySelector('textarea');
       ta.placeholder = a === 'ajuste' ? 'Explique o que o autor precisa arrumar' : 'Explique por que o livro foi recusado'; ta.focus(); return; }
@@ -291,11 +294,18 @@
 
   // ---------- termos para autores ----------
   R['termos-autor'] = async () => `<section class="card legal"><h1>Termos para autores</h1>
-  <h2>Quem pode publicar</h2><p>Maiores de 18 anos, com conta na Editora Digital. O livro deve ser seu ou você deve ter o direito de vendê-lo. Livros feitos com ajuda de inteligência artificial são aceitos, desde que revisados e com conteúdo útil.</p>
-  <h2>Requisitos</h2><ul><li>PDF com no mínimo ${MIN_PAG} páginas e texto de verdade (não escaneado), até 30 MB.</li><li>Título, descrição de pelo menos 80 letras e capa.</li><li>Nada de cópia de outros livros, conteúdo sexual, ódio, violência, golpes ou qualquer coisa ilegal.</li></ul>
-  <h2>Taxa de publicação</h2><p>R$ 5,00 por livro, pagos no Pix, para enviar à análise. Se pedirmos ajuste, você corrige e reenvia sem pagar de novo. Se o livro for recusado por desrespeitar estes termos, a taxa não é devolvida.</p>
-  <h2>Preço e divisão</h2><p>Você escolhe o preço, entre ${brl(PRECO_MIN)} e ${brl(PRECO_MAX)}. De cada venda, <b>70% são seus</b> e 30% ficam com a Editora Digital, que cobre loja, pagamentos, hospedagem e divulgação.</p>
-  <h2>Repasses</h2><p>Pagamos a sua parte por Pix na chave que você informar, até o dia 10 do mês seguinte à venda. Se um comprador pedir reembolso dentro do prazo legal de 7 dias, aquela venda é descontada. Você é responsável por declarar seus ganhos.</p>
-  <h2>Responsabilidade</h2><p>Você responde pelo conteúdo do livro e pelos direitos autorais. A Editora Digital pode tirar da loja livros que desrespeitem estes termos ou recebam denúncias justificadas.</p>
-  <h2>Direitos</h2><p>O livro continua sendo seu. Você autoriza a Editora Digital a vender, mostrar a capa, a descrição e trechos para divulgação, e a ler o texto em voz para os compradores.</p></section>`;
+  <p class="small muted">Versão de ${TERMOS_VER}. Ao marcar a caixa na hora de publicar, você aceita estes termos.</p>
+  <h2>1. Quem pode publicar</h2><p>Maiores de 18 anos, com conta na Editora Digital. Livros feitos com ajuda de inteligência artificial são aceitos, desde que revisados por você e com conteúdo útil.</p>
+  <h2>2. Plágio e direitos autorais</h2><p>Ao publicar, você declara que:</p><ul><li>escreveu o livro ou tem autorização por escrito de quem escreveu para vendê-lo;</li><li>o texto, as imagens e a capa não copiam obra de outra pessoa sem permissão;</li><li>trechos de outros autores aparecem só como citação curta, com o nome da fonte;</li><li>se usou inteligência artificial, conferiu que o texto não reproduz obras de outras pessoas.</li></ul>
+  <p>Antes de aprovar, a Editora Digital pode conferir o livro com programas que detectam plágio.</p>
+  <p>Se o livro for plágio ou desrespeitar direitos de outra pessoa, <b>a responsabilidade é sua</b>, pela Lei de Direitos Autorais (Lei 9.610/1998) e pelo Código Penal (art. 184). Se a Editora Digital for cobrada por isso, você deve ressarcir o que ela pagar, como indenizações, custas e reembolsos aos compradores.</p>
+  <p>Nesse caso, a Editora Digital tira o livro da loja, pode segurar os repasses ainda não pagos daquele livro, até o valor dos reembolsos e prejuízos comprovados, e pode bloquear a sua conta de autor. A taxa de publicação não é devolvida.</p>
+  <h2>3. Requisitos do livro</h2><ul><li>PDF com no mínimo ${MIN_PAG} páginas e texto de verdade (não escaneado), até 30 MB.</li><li>Título, descrição de pelo menos 80 letras e capa.</li><li>Nada de conteúdo sexual, ódio, violência, golpes ou qualquer coisa ilegal.</li></ul>
+  <h2>4. Taxa de publicação</h2><p>R$ 5,00 por livro, pagos no Pix, para enviar à análise. Se pedirmos ajuste, você corrige e reenvia sem pagar de novo. Se o livro for recusado por desrespeitar estes termos, a taxa não é devolvida.</p>
+  <h2>5. Preço e divisão</h2><p>Você escolhe o preço, entre ${brl(PRECO_MIN)} e ${brl(PRECO_MAX)}. De cada venda, <b>70% do preço são seus</b> e 30% ficam com a Editora Digital, que cobre loja, pagamentos, hospedagem e divulgação.</p>
+  <h2>6. Quando e como você recebe</h2><ul><li><b>Por Pix:</b> somamos as suas vendas do mês e pagamos até o dia 10 do mês seguinte, na chave Pix que você informou. Exemplo: vendas de dezembro são pagas até 10 de janeiro.</li><li><b>Pelo Mercado Pago:</b> quando a opção estiver liberada e você conectar a sua conta, os 70% caem direto no seu Mercado Pago a cada venda, divididos pelo próprio Mercado Pago, nos prazos de liberação dele.</li><li><b>Reembolsos:</b> se um comprador tiver direito a reembolso, como a desistência em até 7 dias prevista no Código de Defesa do Consumidor (art. 49), aquela venda é descontada do seu repasse.</li><li>Mantenha a sua chave Pix correta. Você é responsável por declarar seus ganhos e pagar seus impostos.</li></ul>
+  <h2>7. Denúncias e remoção</h2><p>Quem achar que um livro copia a sua obra pode avisar a Editora Digital. Enquanto conferimos, o livro pode sair da loja e os repasses dele ficam parados. A Editora Digital também pode tirar da loja livros que desrespeitem estes termos.</p>
+  <h2>8. Seus direitos sobre o livro</h2><p>O livro continua sendo seu, e você pode vendê-lo em outros lugares. Você autoriza a Editora Digital, sem exclusividade e enquanto o livro estiver na loja, a vendê-lo, mostrar a capa, a descrição e trechos para divulgação, e a ler o texto em voz para os compradores. Você pode pedir para tirar o livro da loja a qualquer momento; quem já comprou continua com acesso.</p>
+  <h2>9. Seus dados</h2><p>Usamos seu e-mail, o nome na loja e a sua chave Pix só para publicar, vender e pagar os seus livros e para cumprir a lei (LGPD, Lei 13.709/2018). O nome na loja aparece para o público; a chave Pix e o e-mail não. Você pode pedir para ver, corrigir ou apagar seus dados, menos o que a lei manda guardar, como o registro das vendas.</p>
+  <h2>10. Mudanças e lei aplicável</h2><p>Se estes termos mudarem, a nova versão vale para os envios feitos depois da data dela. Valem as leis do Brasil.</p></section>`;
 })();
