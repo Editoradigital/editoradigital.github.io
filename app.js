@@ -233,7 +233,7 @@ R.livro = async (p, id) => {
   <div class="p-acoes">${b.demo ? '<span class="tag demo">DEMONSTRAÇÃO — não está à venda</span>' : `<button class="btn buy" data-buy="${b.id}">Comprar agora</button><button class="btn vidro2" data-add="${b.id}">Adicionar ao carrinho</button><a class="btn zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(b.title + ' — e-book por ' + brl(b.priceCents) + '\n' + LOJA + '/livro/' + b.id + '/'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.6a8.2 8.2 0 0 1-12.1 7.2L4 20l1.3-3.7A8.2 8.2 0 1 1 20 11.6z"/><path d="M9 8.6c.2 1.7 1.6 4.4 4.9 5.9l1.3-1.2 1.9.9-.4 1.6c-3.6.3-8.6-3.4-8.6-7.6l1.5-.6.9 1.8z"/></svg>Compartilhar</a>`}</div>
   <p class="p-nota small muted">Acesso liberado na sua conta assim que o pagamento for confirmado.</p>
   ${podeAvaliar ? avaliarHtml(b.id, nt.minhas[b.id], 'O que você achou deste livro?') : ''}
-  <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-livro="${esc(b.id)}" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>
+  <div class="p-sobre"><div class="p-sobre-tit"><h3>Sobre este livro</h3><button class="mega-bt" data-falar="pdesc" data-livro="${esc(b.id)}" data-titulo="${esc(b.title)}" aria-label="Ouvir a descrição">${Voz.MEGA}</button></div><div class="p-desc" id="pdesc">${desc}</div>${(b.desc || '').length > 220 ? '<button class="lnk2" id="lermais">Ler mais ▾</button>' : ''}</div>${(b.bonus || []).length ? `<div class="p-bonus"><b>🎁 Bônus inclusos</b><ul>${b.bonus.map(x => `<li>${esc(x.nome)}</li>`).join('')}</ul><span class="small muted">Liberados junto com o livro, em Minha conta.</span></div>` : ''}
   ${isDono() ? `<div class="card" style="border:2px solid #f59e0b;margin-top:14px"><b>Opções do dono</b><div class="dono-acoes">${temPdf(b) ? `<a class="btn buy" href="#/ler/${b.id}">Ler livro completo</a>` : ''}<a class="btn" href="#/admin/editar/${b.id}">${IC.edit} Editar</a><button class="btn ghost" data-del="${b.id}">Excluir livro</button></div></div>` : ''}</section>`;
 };
 R.carrinho = async () => {
@@ -247,7 +247,7 @@ R.pagar = async (p, id) => {
   const s = sessao(); const o = s && (await S.myOrders()).find(x => x.id === id); if (!o) return '<p class="empty">Pedido não encontrado.</p>';
   const bs = (await Promise.all(o.items.map(book))).filter(Boolean);
   if (o.status === 'pago') return `<section class="pedido ok"><div class="selo-ok">✓</div><h1>Pagamento confirmado!</h1><p class="muted">Pedido ${o.id.slice(-6).toUpperCase()} · ${brl(o.totalCents)}. Seus livros já estão liberados:</p>
-    ${bs.map(b => `<div class="lib-item">${coverHtml(b)}<div><b>${esc(b.title)}</b><div class="acoes"><a class="btn buy sm" href="#/ler/${b.id}">Ler agora</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button></div></div></div>`).join('')}
+    ${bs.map(b => `<div class="lib-item">${coverHtml(b)}<div><b>${esc(b.title)}</b><div class="acoes"><a class="btn buy sm" href="#/ler/${b.id}">Ler agora</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>${bonusBt(b)}</div></div></div>`).join('')}
     <p><a href="#/conta">Ir para minha biblioteca →</a></p></section>`;
   if (C) ouvir(C.db.doc('liberados/' + C.uid), snap => { if (snap.exists && snap.data().itens?.[id]) { toast('Pagamento confirmado! Seu livro foi liberado.'); render(); } });
   const contato = o.contato || await getContato();
@@ -348,7 +348,7 @@ R.conta = async () => {
   const temEnvios = await (window.__autTem ? window.__autTem().catch(() => false) : false);
   return `<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}${temEnvios ? '<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
-  ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button></div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
+  ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>${bonusBt(b)}</div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
 };
 R.ler = async (p, id) => {
@@ -358,7 +358,7 @@ R.ler = async (p, id) => {
   const comprar = `<button class="btn buy sm" data-buy="${b.id}">Comprar por ${brl(b.priceCents)}</button>`;
   return `<section class="ler"><h1 style="font-size:1.2rem;margin:6px 0">${esc(b.title)}</h1>${s && s.role === 'dono' ? '<div class="alert">Modo dono: leitura liberada para revisão. Nada é cobrado.</div>' : ''}
   ${previa ? '<div class="alert">Amostra grátis: leia e ouça o 1º capítulo. Compre para ter o livro inteiro.</div>' : ''}
-  <div class="ler-bar"><span id="lerinfo" class="small muted">Abrindo o livro…</span><div class="ler-acoes"><button class="btn ghost sm mega" id="vozbtn" disabled aria-label="Ouvir o livro">${Voz.MEGA}<span>Ouvir</span></button>${previa ? comprar : `<button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>`}</div></div>
+  <div class="ler-bar"><span id="lerinfo" class="small muted">Abrindo o livro…</span><div class="ler-acoes"><button class="btn ghost sm mega" id="vozbtn" disabled aria-label="Ouvir o livro">${Voz.MEGA}<span>Ouvir</span></button>${previa ? comprar : `<button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>${bonusBt(b)}`}</div></div>
   <div class="leitor2" id="leitor" data-src="${esc(previa ? 'sbprev:' + b.id : pdfUrl(b))}" data-livro="${esc(b.id)}" data-preco="${esc(brl(b.priceCents))}" data-desc="${esc((b.title || '') + '. ' + (b.desc || ''))}"${previa ? ' data-previa="1"' : ''}><div class="carregando"><span class="pulso"></span> Carregando páginas…</div></div>
   ${previa ? `<div class="fim-amostra" id="fimAmostra" hidden><b>Fim da amostra grátis</b><p class="small muted">Continue lendo e ouvindo o livro inteiro, com acesso para sempre na sua conta.</p><button class="btn buy" data-buy="${b.id}">Comprar por ${brl(b.priceCents)}</button></div>` : ''}
   ${!previa && s.role !== 'dono' && !b.demo ? avaliarHtml(b.id, (await notas()).minhas[b.id], 'Terminou a leitura? Avalie este livro') : ''}</section>`;
@@ -387,6 +387,11 @@ async function abrirLeitor(el) {
     const fa = $('#fimAmostra'); if (fa) fa.hidden = false;
   } catch (x) { el.innerHTML = `<div class="alert err">Não consegui abrir o livro aqui (${esc(x.message || 'erro')}). Use o botão Baixar PDF.</div>`; }
 }
+const bonusBt = b => (b.bonus || []).map(x => `<button class="btn ghost sm bonus-bt" data-bonus="${esc(b.id)}" data-arq="${esc(x.arquivo)}" data-nome="${esc(x.nome)}">🎁 ${esc(x.nome)}</button>`).join('');
+async function baixarBonus(id, arq, nome) {
+  try { toast('Preparando o bônus…'); const r = await fetch('sbpdf:' + id + '/' + arq); const blob = await r.blob(); const u = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = u; a.download = nome.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch { toast('Não foi possível baixar o bônus agora.'); } }
 async function baixar(b) {
   try { toast('Preparando o download…'); const r = await fetch(pdfUrl(b)); const blob = await r.blob(); const u = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = u; a.download = b.pdfName || (b.title + '.pdf'); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -454,12 +459,13 @@ document.addEventListener('click', async e => {
     try { await avaliar(id, n); toast('Obrigado! Sua avaliação foi registrada.'); posicao[location.hash || '#/'] = scrollY; voltando = true; await render(); } catch (x) { toast('Não foi possível salvar a avaliação: ' + x.message); } return; }
   if (e.target.closest('#lermais')) { const d = $('#pdesc'); const aberto = d.classList.toggle('aberto'); e.target.textContent = aberto ? 'Mostrar menos ▴' : 'Ler mais ▾'; return; }
   if (e.target.closest('#gerar')) { const f = $('#flivro'); f._capa = null; f.cm.value = 'gen'; return previewGerada(f); }
-  const t = e.target.closest('[data-add],[data-buy],[data-rm],[data-pub],[data-del],[data-dl],#fechar'); if (!t) return;
+  const t = e.target.closest('[data-add],[data-buy],[data-rm],[data-pub],[data-del],[data-dl],[data-bonus],#fechar'); if (!t) return;
   if (t.dataset.add) return addCart(t.dataset.add);
   if (t.dataset.buy) return addCart(t.dataset.buy, true);
   if (t.dataset.rm) { setCart(cart().filter(x => x !== t.dataset.rm)); return render(); }
   if (t.dataset.pub) { const b = await book(t.dataset.pub); if (b.status !== 'published' && (!temPdf(b) || !coverSrc(b))) return toast('Precisa de PDF e capa para publicar.'); b.status = b.status === 'published' ? 'draft' : 'published'; try { await S.saveBook(b); } catch (x) { toast(x.message); } return render(); }
   if (t.dataset.del) { if (!confirm('Excluir este livro da loja? Os clientes que já compraram perdem o acesso.')) return; const id = t.dataset.del; try { await S.delBook(id); } catch (x) { return toast(x.message); } if (id.startsWith('demo')) ls.set('ocultos', [...ls.get('ocultos', []), id]); toast('Livro excluído da loja.'); if (location.hash.startsWith('#/livro/')) { location.hash = '#/admin'; return; } return render(); }
+  if (t.dataset.bonus) { const s = sessao(); if (!s || !(await temAcesso(s, t.dataset.bonus))) return toast('Entre na conta que comprou o livro.'); return baixarBonus(t.dataset.bonus, t.dataset.arq, t.dataset.nome); }
   if (t.dataset.dl) { const s = sessao(), b = await book(t.dataset.dl); if (!s || !(await temAcesso(s, b.id))) return; return baixar(b); }
   if (t.id === 'fechar') { location.hash = '#/finalizar'; }
 });

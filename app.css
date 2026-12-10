@@ -343,3 +343,5 @@ h3.grp{margin:18px 0 8px;font-size:1rem;display:flex;align-items:center;gap:8px}
 .top .acts a.bt-publicar,.top .acts a.bt-publicar:hover{color:#3b2300!important;text-decoration:none}
 .vit-bt{display:inline-flex;gap:4px;margin:2px 0 10px;padding:3px;border-radius:999px;background:rgba(127,127,127,.15)}.vit-bt button{border:0;background:transparent;color:inherit;padding:6px 14px;border-radius:999px;font-weight:700;font-size:.85rem;cursor:pointer}.vit-bt button.on{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
 .aut-vitrine .grid5{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}@media(max-width:700px){.aut-vitrine .grid5{grid-template-columns:repeat(3,minmax(0,1fr))}.aut-vitrine .grid5 strong{font-size:.8rem}.aut-vitrine .grid5 .price{font-size:.85rem}}
+.p-bonus{margin:12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(245,179,1,.14),rgba(245,179,1,.04));border:1px solid rgba(245,179,1,.4)}.p-bonus ul{margin:6px 0 4px 18px;padding:0}.p-bonus li{margin:2px 0}
+.bonus-bt{border-color:rgba(245,179,1,.6)!important}

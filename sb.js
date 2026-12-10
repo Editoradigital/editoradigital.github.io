@@ -8,7 +8,7 @@
   const err = e => { if (e) throw new Error(e.message || 'erro no servidor'); };
 
   const rowToBook = r => ({ title: r.title, subtitle: r.subtitle || '', author: r.author || 'Editora Digital', cat: r.cat, desc: r.description || '',
-    priceCents: r.price_cents, promoDeCents: (r.promo_de_cents > r.price_cents ? r.promo_de_cents : 0), mpLink: r.mp_link || '', pages: r.pages || null, coverAsset: pub(r.cover_path), pdfAsset: r.pdf_path || null,
+    priceCents: r.price_cents, promoDeCents: (r.promo_de_cents > r.price_cents ? r.promo_de_cents : 0), mpLink: r.mp_link || '', pages: r.pages || null, coverAsset: pub(r.cover_path), pdfAsset: r.pdf_path || null, bonus: Array.isArray(r.bonus) ? r.bonus : [],
     pdfName: r.title + '.pdf', status: r.status, created: Date.parse(r.created_at), coverV: 1, demo: false });
   const bookToRow = (id, d) => ({ id, title: d.title, subtitle: d.subtitle || '', author: d.author || 'Editora Digital', cat: d.cat, description: d.desc || '',
     price_cents: d.priceCents | 0, mp_link: d.mpLink || null, pages: d.pages || null,
