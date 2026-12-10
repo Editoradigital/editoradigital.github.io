@@ -175,7 +175,7 @@ function moldura() {
   const s = sessao();
   $('#conta').innerHTML = s ? `<small>Olá, ${s.role === 'dono' ? 'dono' : 'cliente'}</small><b>Minha conta</b>` : '<small>Olá, faça login</small><b>Conta</b>';
   $('#conta').href = s ? (s.role === 'dono' ? '#/admin' : '#/conta') : '#/entrar';
-  $('#adm').innerHTML = isDono() ? `<div class="admbar"><div class="wrap"><b>Modo dono</b><a href="#/">${IC.casa} Início</a><a href="#/admin">Painel</a><a href="#/admin/novo">+ Adicionar livro</a><a href="#/admin/pedidos">Pedidos</a><a href="#/admin/autores">Autores</a><a href="#/sair">Sair</a></div></div>` : '';
+  $('#adm').innerHTML = isDono() ? `<div class="admbar"><div class="wrap"><b>Modo dono</b><a href="#/">${IC.casa} Início</a><a href="#/admin">Painel</a><a href="#/admin/novo">+ Adicionar livro</a><a href="#/admin/pedidos">Pedidos</a><a href="#/admin/autores">Autores</a><a href="#/projetos">Projetos</a><a href="#/sair">Sair</a></div></div>` : '';
   $('#qtd').textContent = cart().length;
 }
 $('#busca').onsubmit = e => { e.preventDefault(); location.hash = `#/catalogo?q=${encodeURIComponent($('#bq').value)}&cat=${$('#bcat').value}`; };
