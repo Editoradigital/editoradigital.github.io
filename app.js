@@ -327,7 +327,7 @@ const EMPRESA = { nome: 'Editora Digital', razao: '', cnpj: '66.439.729/0001-77'
 function rodapeLegal() { const el = document.getElementById('ftrLegal'); if (!el) return;
   el.textContent = [EMPRESA.nome, EMPRESA.razao, 'CNPJ ' + EMPRESA.cnpj, EMPRESA.endereco, EMPRESA.email].filter(Boolean).join(' · ') + ' · © ' + new Date().getFullYear(); }
 setTimeout(rodapeLegal, 0);
-const contatoTxt = () => EMPRESA.email ? `pelo e-mail <a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a>` : 'pelos canais de contato informados no rodapé';
+const contatoTxt = () => `pela página <a href="#/contato">Fale conosco</a>` + (EMPRESA.email ? ` ou pelo e-mail <a href="mailto:${EMPRESA.email}">${EMPRESA.email}</a>` : '');
 R.termos = async () => `<section class="card legal"><h1>Termos de compra e trocas</h1>
 <p>Este site é operado por ${EMPRESA.nome}${EMPRESA.razao ? ' (' + EMPRESA.razao + ')' : ''}, CNPJ ${EMPRESA.cnpj}${EMPRESA.endereco ? ', ' + EMPRESA.endereco : ''}.</p>
 <h2>Produtos</h2><p>Vendemos livros digitais (e-books em PDF). Após a aprovação do pagamento, o livro fica disponível em <b>Minha conta</b>, para ler no site e baixar.</p>
@@ -341,7 +341,7 @@ R.privacidade = async () => `<section class="card legal"><h1>Política de privac
 <p>Respeitamos a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
 <h2>Quais dados coletamos</h2><ul><li>E-mail e senha (a senha é guardada de forma criptografada).</li><li>CPF, para identificar o comprador.</li><li>Para autores: nome que aparece na loja e chave Pix, para pagar a parte das vendas.</li><li>Pedidos, livros comprados e avaliações.</li></ul>
 <h2>Para que usamos</h2><p>Para criar sua conta, liberar os livros comprados, prestar atendimento e cumprir obrigações legais. Não vendemos nem compartilhamos seus dados para publicidade.</p>
-<h2>Com quem compartilhamos</h2><p>Mercado Pago (processamento do pagamento) e nossos provedores de hospedagem e banco de dados (Netlify e Supabase), apenas para o funcionamento da loja.</p>
+<h2>Com quem compartilhamos</h2><p>Mercado Pago (processamento do pagamento) e nossos provedores de hospedagem e banco de dados (GitHub Pages, Netlify e Supabase), apenas para o funcionamento da loja.</p>
 <h2>Crianças</h2><p>O site não coleta dados de crianças. As contas são de adultos responsáveis.</p>
 <h2>Seus direitos</h2><p>Você pode pedir acesso, correção ou exclusão dos seus dados ${contatoTxt()}.</p></section>`;
 R.sair = async () => { try { await window.__sbSair?.(); } catch { } ls.set('sessao', null); try { localStorage.removeItem('sessao'); } catch { } if (C) { try { await C.db.doc(`data/users/${C.uid}/conta`).update({ logado: false }); } catch { } } location.hash = '#/'; return ''; };
@@ -420,7 +420,7 @@ R.admin = async (p, sub, id) => {
   const bs = await books(); const os = await S.allOrders().catch(e => { toast(e.message); return []; });
   const pend = os.filter(o => o.status === 'pendente').length, receita = os.filter(o => o.status === 'pago').reduce((s, o) => s + o.totalCents, 0);
   const semLink = bs.filter(b => !b.demo && !b.mpLink).length;
-  const filaAut = await (window.__autFila ? window.__autFila().catch(() => 0) : 0);
+  const filaAut = await (window.__autFila ? window.__autFila().catch(() => 0) : 0); const msgN = await (window.__msgNovas ? window.__msgNovas().catch(() => 0) : 0);
   const item = b => `<div class="adm-item">${coverHtml(b)}<div class="adm-info"><b>${esc(b.title)}</b>
       <div class="adm-tags"><span class="st ${b.status === 'published' ? 'on' : 'off'}">${b.demo ? 'Exemplo' : b.status === 'published' ? 'Na loja' : 'Rascunho'}</span><span>${brl(b.priceCents)}</span><span>${b.pages || '?'} pág.</span>${b.demo ? '' : `<span class="ok">Pagamento MP automático${b.mpLink ? ' + link' : ''}</span>`}</div>
       <div class="adm-bt">${temPdf(b) ? `<a class="btn sm buy" href="#/ler/${b.id}">Ler</a>` : ''}<a class="btn sm" href="#/admin/editar/${b.id}">Editar</a><button class="btn sm ghost mega-bt2" data-falar-livro="${b.id}" aria-label="Ouvir a descrição">${Voz.MEGA}</button>${b.demo ? '' : `<button class="btn sm ghost" data-pub="${b.id}">${b.status === 'published' ? 'Tirar da loja' : 'Publicar'}</button>`}<button class="btn sm ghost perigo" data-del="${b.id}">Excluir</button></div></div></div>`;
@@ -428,7 +428,7 @@ R.admin = async (p, sub, id) => {
   return `<section class="adm"><h1>Painel do dono</h1><div class="conta-bar"><span class="small muted">Você entrou como dono</span><a class="btn sm ghost" href="#/conta">Minha biblioteca</a><a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <div class="adm-kpis"><div><small>Livros</small><b>${bs.length}</b></div><div><small>Pedidos aguardando</small><b>${pend}</b></div><div><small>Vendido</small><b>${brl(receita)}</b></div></div>
   
-  <div class="adm-acoes"><a class="btn buy" href="#/admin/novo">+ Adicionar livro</a><a class="btn ghost" href="#/admin/pedidos">Pedidos (${pend})</a><a class="btn ${filaAut ? 'buy' : 'ghost'}" href="#/admin/autores">Autores${filaAut ? ` (${filaAut} na fila)` : ''}</a></div>
+  <div class="adm-acoes"><a class="btn buy" href="#/admin/novo">+ Adicionar livro</a><a class="btn ghost" href="#/admin/pedidos">Pedidos (${pend})</a><a class="btn ${filaAut ? 'buy' : 'ghost'}" href="#/admin/autores">Autores${filaAut ? ` (${filaAut} na fila)` : ''}</a><a class="btn ${msgN ? 'buy' : 'ghost'}" href="#/admin/mensagens">Mensagens${msgN ? ` (${msgN} novas)` : ''}</a></div>
   ${grupos.map(([c, x]) => `<h3 class="grp">${c[1]} <span>${x.length}</span></h3><div class="adm-lista">${x.map(item).join('')}</div>`).join('') || '<p class="muted">Nenhum livro ainda.</p>'}</section>`;
 };
 function formLivro(b) {
