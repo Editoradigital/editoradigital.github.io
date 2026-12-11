@@ -16,7 +16,7 @@
   <label for="cass">Assunto</label><select id="cass" name="assunto">${ASSUNTOS.map(a => `<option value="${a[0]}"${a[0] === ass ? ' selected' : ''}>${a[1]}</option>`).join('')}</select>
   <label for="cped">Número do pedido <span class="muted">(se tiver)</span></label><input id="cped" name="pedido" maxlength="60">
   <label for="cmsg">Mensagem</label><textarea id="cmsg" name="mensagem" rows="5" minlength="10" maxlength="2000" required></textarea>
-  <input name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+  <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><input name="site" tabindex="-1" autocomplete="off"></div>
   <div class="alert err" id="cerr" hidden></div><button class="btn buy">Enviar mensagem</button>
   <p class="small muted">Para desistir de uma compra, você tem 7 dias a partir do pagamento. Veja os <a href="#/termos">termos de compra e trocas</a>.</p></form>`;
   };
@@ -35,7 +35,7 @@
     try {
       const { error } = await sb().from('contatos').insert(d);
       if (error) throw error;
-      f.outerHTML = `<section class="form card"><h1>Mensagem enviada</h1><div class="alert ok">Recebemos sua mensagem. Vamos responder no e-mail <b>${esc(d.email)}</b> em até 2 dias úteis. Confira também a caixa de spam.</div><p><a class="btn" href="#/">Voltar para a loja</a></p></section>`;
+      f.outerHTML = `<section class="form card"><h1>Mensagem enviada</h1><div class="alert ok">Recebemos sua mensagem. Vamos responder no e-mail <b>${esc(d.email)}</b> em até 2 dias úteis. Confira também a caixa de spam.</div><p><a class="btn" href="#/">Voltar para a loja</a></p></section>`; scrollTo(0, 0);
     } catch (x) { btn.disabled = false; btn.textContent = 'Enviar mensagem'; falha('Não consegui enviar agora. Confira a internet e tente de novo.'); }
   });
 
