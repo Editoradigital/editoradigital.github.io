@@ -64,7 +64,7 @@ const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo }) => `<
 <meta property="og:title" content="${esc(ogTitulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="summary_large_image">${extra}<style>${CSS}</style></head><body>
 <header><a href="/"><img src="/marca-pena.svg" alt="">Editora <b>Digital</b></a></header>`;
-const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a> · <a href="/#/contato">Fale conosco</a> · <a href="/#/termos">Termos e trocas</a> · <a href="/#/privacidade">Privacidade</a><br>Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
+const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a> · <a href="/academia/">Calorias e IMC</a> · <a href="/#/contato">Fale conosco</a> · <a href="/#/termos">Termos e trocas</a> · <a href="/#/privacidade">Privacidade</a><br>Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
 
 const cartao = b => `<a href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy">${esc(b.title)}<span>${brl(b.price_cents)}</span></a>`;
 
@@ -142,7 +142,88 @@ ${lv ? `<h2>Aprenda a melhorar esse número</h2><div class="grade">${cartao(lv)}
   mkdirSync(join(RAIZ, 'ferramentas', k), { recursive: true }); grava(join(RAIZ, 'ferramentas', k, 'index.html'), html, url);
 }
 grava(join(RAIZ, 'ferramentas', 'index.html'), cabeca({ titulo: 'Calculadoras grátis para o produtor e para o seu bolso | Editora Digital', desc: 'Calculadoras grátis: custo da arroba, custo do litro de leite, preço da hortaliça, custo da saca de soja e milho e juros compostos.', url: `${SITE}/ferramentas/`, img: `${SITE}/og-editora.jpg` }) +
-  `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div></main>` + rodape, `${SITE}/ferramentas/`);
+  `<main><h1>Calculadoras grátis</h1><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${Object.entries(FERR).map(([k, f]) => `<a href="/ferramentas/${k}/" style="padding:14px"><b>${esc(f.curto)}</b><br><small style="font-weight:400">${esc(f.sobre)}</small></a>`).join('')}</div><h2>Para quem treina</h2><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"><a href="/academia/calorias/" style="padding:14px"><b>Calorias do dia</b><br><small style="font-weight:400">Some as calorias dos alimentos que você comeu, pela tabela TACO.</small></a><a href="/academia/imc/" style="padding:14px"><b>Calcular IMC</b><br><small style="font-weight:400">Veja se está abaixo, no normal ou acima pela tabela da OMS.</small></a></div></main>` + rodape, `${SITE}/ferramentas/`);
+
+// academia: calorias dos alimentos (tabela TACO) e IMC (OMS). Páginas próprias para o Google; não monta dieta nem cardápio.
+const ctxA = { window: {} }; vm.runInNewContext(readFileSync(join(RAIZ, 'academia.js'), 'utf8'), ctxA);
+const AC = ctxA.window.Academia;
+const ACD = [];
+if (AC) {
+  const nf = (v, d = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d });
+  const kp = a => a[9] ? Math.round(a[3] * a[9] / 100) : null;
+  const gNome = Object.fromEntries(AC.GRUPOS);
+  const livrosAc = AC.LIVROS.map(id => livros.find(b => b.id === id)).filter(Boolean);
+  const blocoLivros = livrosAc.length ? `<h2>Leituras sobre o assunto</h2><div class="grade">${livrosAc.map(cartao).join('')}</div>` : '';
+  const avisoFonte = `<p class="acd-aviso">${esc(AC.AVISO)}</p><p class="meta">Calorias e nutrientes por 100 g: ${esc(AC.FONTE)}. As medidas caseiras (colher, unidade, fatia) são aproximadas. Faixas do IMC: Organização Mundial da Saúde (OMS).</p>`;
+  const estilo = `<style>${AC.CSS}.acd-cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:14px 0}.acd-cards a{display:grid;gap:4px;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none;border:2px solid #1f8a52}.acd-cards b{font-size:1.1rem}
+.acd-tabela{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:.92rem}.acd-tabela th,.acd-tabela td{text-align:left;padding:9px 10px;border-bottom:1px solid #e6e8ef}.acd-tabela td:not(:first-child),.acd-tabela th:not(:first-child){text-align:right;white-space:nowrap}.acd-tabela a{color:#5b3fc0}
+.acd-grande{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.acd-grande div{flex:1;min-width:150px;background:#fff;border-radius:14px;padding:14px 16px}.acd-grande b{display:block;font-size:2rem;line-height:1.15}.acd-grande span{color:#666;font-size:.88rem}
+.acd-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.acd-links a{background:#fff;border-radius:999px;padding:7px 12px;text-decoration:none;font-size:.88rem;font-weight:600}
+@media(prefers-color-scheme:dark){.acd-cards a,.acd-tabela,.acd-grande div,.acd-links a{background:#1a1d27}.acd-tabela th,.acd-tabela td{border-color:#2c3040}.acd-tabela a{color:#cbbcff}.acd-grande span{color:#a7abb8}}</style>`;
+  const ogw = h => h.replace('<meta property="og:type" content="product">', '<meta property="og:type" content="website">');
+  const migalha = (itens) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: itens.map(([nome, u], i) => ({ '@type': 'ListItem', position: i + 1, name: nome, item: u })) }).replace(/</g, '\\u003c')}</script>`;
+  const tabela = lista => `<div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>Alimento</th><th>kcal em 100 g</th><th>Proteína</th><th>Medida caseira</th></tr></thead><tbody>${lista.map(a => `<tr><td><a href="/academia/calorias/${a[0]}/">${esc(a[1])}</a></td><td>${a[3]}</td><td>${nf(a[4])} g</td><td>${a[9] ? `${kp(a)} kcal (${esc(a[8])})` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  const script = corpo => `<script src="/academia.js"></script><script>(function(){var A=window.Academia;${corpo}})();</script>`;
+  mkdirSync(join(RAIZ, 'academia', 'calorias'), { recursive: true });
+  for (const d of readdirSync(join(RAIZ, 'academia', 'calorias'))) if (d !== 'index.html' && !AC.porSlug[d]) rmSync(join(RAIZ, 'academia', 'calorias', d), { recursive: true, force: true });
+
+  // hub com a tabela completa
+  let url = `${SITE}/academia/`;
+  grava(join(RAIZ, 'academia', 'index.html'), ogw(cabeca({ titulo: 'Tabela de calorias dos alimentos e cálculo do IMC grátis | Editora Digital', desc: `Calorias de ${AC.ALIMENTOS.length} alimentos do dia a dia pela tabela TACO, calculadora de calorias do dia e cálculo do IMC pelas faixas da OMS. Grátis, para quem treina.`, url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', url]]) })) +
+    `<main><nav class="mini"><a href="/">Início</a> › Academia</nav><h1>Calorias dos alimentos e IMC</h1><p class="sub">Para quem treina e quer saber quanto está comendo. Grátis, direto no celular.</p>
+<div class="acd-cards"><a href="/academia/calorias/"><b>Calculadora de calorias do dia</b><span>Escolha os alimentos e as quantidades e veja o total de calorias, proteína, carboidrato e gordura.</span></a><a href="/academia/imc/"><b>Calcular IMC</b><span>Digite peso e altura e veja se está abaixo, no normal ou acima pela tabela da OMS.</span></a></div>
+<h2>Tabela de calorias dos alimentos</h2><p>Valores por 100 g do alimento, da tabela TACO da Unicamp. Toque no nome para ver todos os nutrientes.</p>
+${AC.GRUPOS.map(([g, gn]) => `<h2>${esc(gn)}</h2>${tabela(AC.ALIMENTOS.filter(a => a[2] === g))}`).join('')}
+${avisoFonte}${blocoLivros}<p style="margin-top:22px"><a class="bt comprar" href="/academia/calorias/">Somar as calorias do meu dia</a> <a class="bt" href="/">Abrir a loja</a></p></main>` + rodape, url);
+  ACD.push(url);
+
+  // calculadora de calorias
+  url = `${SITE}/academia/calorias/`;
+  const populares = ['ovo-cozido', 'peito-de-frango-grelhado', 'arroz-branco-cozido', 'feijao-carioca-cozido', 'banana-prata', 'batata-doce-cozida', 'pao-frances', 'aveia-em-flocos', 'patinho-grelhado', 'tapioca-com-manteiga', 'cuscuz-de-milho', 'atum-em-lata'].map(s => AC.porSlug[s]).filter(Boolean);
+  grava(join(RAIZ, 'academia', 'calorias', 'index.html'), ogw(cabeca({ titulo: 'Calculadora de calorias dos alimentos grátis (tabela TACO) | Editora Digital', desc: 'Some as calorias do que você comeu no dia: escolha os alimentos e as quantidades e veja calorias, proteína, carboidrato e gordura. Dados da tabela TACO. Grátis.', url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calculadora de calorias', url]]) })) +
+    `<main style="max-width:980px"><nav class="mini"><a href="/academia/">Academia</a> › Calorias</nav><h1>Calculadora de calorias do dia</h1><p class="sub">Busque o alimento, toque em + e ajuste a quantidade em gramas ou em medida caseira. O total aparece na hora.</p>
+<div id="acdbox"><noscript>Ative o JavaScript para usar a calculadora. A <a href="/academia/">tabela de calorias</a> funciona sem ele.</noscript></div>
+${avisoFonte}<h2>Mais buscados</h2><div class="acd-links">${populares.map(a => `<a href="/academia/calorias/${a[0]}/">Calorias: ${esc(a[1])}</a>`).join('')}</div>
+<p><a href="/academia/">Ver a tabela completa com ${AC.ALIMENTOS.length} alimentos</a> · <a href="/academia/imc/">Calcular IMC</a></p>${blocoLivros}</main>
+${script(`var q=new URLSearchParams(location.search).get('add');A.montarCalorias(document.getElementById('acdbox'),{inicial:q&&A.porSlug[q]?q:null,linkAlimento:function(s){return '/academia/calorias/'+s+'/'}});if(q&&history.replaceState)history.replaceState(null,'',location.pathname);`)}` + rodape, url);
+  ACD.push(url);
+
+  // IMC
+  url = `${SITE}/academia/imc/`;
+  mkdirSync(join(RAIZ, 'academia', 'imc'), { recursive: true });
+  const faixas = [['Menor que 18,5', 'Abaixo do peso'], ['18,5 a 24,9', 'Peso normal'], ['25 a 29,9', 'Sobrepeso'], ['30 a 34,9', 'Obesidade grau I'], ['35 a 39,9', 'Obesidade grau II'], ['40 ou mais', 'Obesidade grau III']];
+  grava(join(RAIZ, 'academia', 'imc', 'index.html'), ogw(cabeca({ titulo: 'Calcular IMC grátis: tabela da OMS e peso ideal para a sua altura | Editora Digital', desc: 'Calcule o seu IMC com peso e altura e veja se está abaixo, no peso normal ou acima pela tabela da OMS, com a faixa de peso para a sua altura. Grátis.', url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calcular IMC', url]]) })) +
+    `<main><nav class="mini"><a href="/academia/">Academia</a> › IMC</nav><h1>Calcular IMC</h1><p class="sub">Digite o seu peso e a sua altura. O resultado mostra o número do IMC e a faixa da OMS.</p>
+<div id="acdbox"><noscript>Ative o JavaScript para calcular. A conta está explicada logo abaixo.</noscript></div>
+<h2>Tabela do IMC (OMS, adultos)</h2><div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>IMC</th><th style="text-align:left">Faixa</th></tr></thead><tbody>${faixas.map(([a, b]) => `<tr><td style="text-align:left">${a}</td><td style="text-align:left">${b}</td></tr>`).join('')}</tbody></table></div>
+<h2>Como calcular o IMC</h2><article><p>O IMC (índice de massa corporal) é o peso em quilos dividido pela altura em metros ao quadrado.</p><p class="dica">Exemplo: 72 kg e 1,75 m. 1,75 × 1,75 = 3,06. 72 ÷ 3,06 = IMC 23,5, que fica no peso normal.</p>
+<p>Vale para adultos de 20 anos ou mais. Não serve para crianças, adolescentes e gestantes. Quem treina e tem muito músculo pode dar IMC alto sem ter gordura em excesso, porque a conta não separa músculo de gordura.</p></article>
+${avisoFonte}<p><a href="/academia/calorias/">Calculadora de calorias do dia</a> · <a href="/academia/">Tabela de calorias dos alimentos</a></p>${blocoLivros}</main>
+${script(`A.montarImc(document.getElementById('acdbox'),{semTabela:true});`)}` + rodape, url);
+  ACD.push(url);
+
+  // uma página por alimento (ex.: "calorias do ovo cozido")
+  for (const a of AC.ALIMENTOS) {
+    url = `${SITE}/academia/calorias/${a[0]}/`;
+    const p = a[9] ? `${a[8]} (${a[9]} g)` : '';
+    const titulo = a[9] ? `${a[1]}: quantas calorias tem? ${kp(a)} kcal por ${a[8]} | Editora Digital` : `${a[1]}: quantas calorias tem? ${a[3]} kcal em 100 g | Editora Digital`;
+    const desc = `${a[1]} tem ${a[3]} kcal em 100 g${a[9] ? ` (cerca de ${kp(a)} kcal por ${a[8]})` : ''}, com ${nf(a[4])} g de proteína, ${nf(a[5])} g de carboidrato e ${nf(a[6])} g de gordura, pela tabela TACO.`;
+    const linha = (rot, v, un) => `<tr><td>${rot}</td><td>${nf(v)} ${un}</td>${a[9] ? `<td>${nf(v * a[9] / 100)} ${un}</td>` : ''}</tr>`;
+    const parecidos = AC.ALIMENTOS.filter(x => x[2] === a[2] && x[0] !== a[0]);
+    const html = ogw(cabeca({ titulo, desc, url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calorias dos alimentos', SITE + '/academia/calorias/'], [a[1], url]]) })) +
+      `<main><nav class="mini"><a href="/academia/">Academia</a> › <a href="/academia/calorias/">Calorias</a> › ${esc(gNome[a[2]])}</nav><h1>Calorias: ${esc(a[1])}</h1>
+<div class="acd-grande"><div><b>${a[3]} kcal</b><span>em 100 g</span></div>${a[9] ? `<div><b>${kp(a)} kcal</b><span>${esc(p)}, medida aproximada</span></div>` : ''}</div>
+<div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>Nutriente</th><th>100 g</th>${a[9] ? `<th>${esc(p)}</th>` : ''}</tr></thead><tbody>
+${linha('Calorias', a[3], 'kcal')}${linha('Proteína', a[4], 'g')}${linha('Carboidrato', a[5], 'g')}${linha('Gordura', a[6], 'g')}${a[7] > 0 ? linha('Fibra', a[7], 'g') : ''}</tbody></table></div>
+<p class="meta">Na tabela TACO: “${esc(a[11])}”.</p>
+<div class="bts"><a class="bt comprar" href="/academia/calorias/?add=${a[0]}">Somar no meu dia</a><a class="bt" href="/academia/imc/">Calcular IMC</a></div>
+${parecidos.length ? `<h2>Compare com outros alimentos: ${esc(gNome[a[2]])}</h2>${tabela(parecidos)}` : ''}
+${avisoFonte}${blocoLivros}<p style="margin-top:22px"><a class="bt" href="/academia/">Tabela completa de calorias</a></p></main>` + rodape;
+    mkdirSync(join(RAIZ, 'academia', 'calorias', a[0]), { recursive: true });
+    grava(join(RAIZ, 'academia', 'calorias', a[0], 'index.html'), html, url);
+    ACD.push(url);
+  }
+}
 
 
 // blog: artigos que trazem gente do Google para os livros
@@ -180,8 +261,8 @@ grava(join(RAIZ, 'blog', 'index.html'), cabeca({ titulo: 'Blog da Editora Digita
 
 const L = u => mod[u] || antes[u] || hoje;
 const recente = (...d) => d.sort().pop();
-const urls = [[`${SITE}/`, recente(L(`${SITE}/livros/`), L(`${SITE}/blog/`), L(`${SITE}/ferramentas/`))], [`${SITE}/livros/`, L(`${SITE}/livros/`)], [`${SITE}/ferramentas/`, L(`${SITE}/ferramentas/`)], [`${SITE}/blog/`, L(`${SITE}/blog/`)],
-  ...ARTIGOS.map(a => `${SITE}/blog/${a.slug}/`), ...Object.keys(FERR).map(k => `${SITE}/ferramentas/${k}/`), ...livros.map(b => `${SITE}/livro/${b.id}/`)].map(x => Array.isArray(x) ? x : [x, L(x)]);
+const urls = [[`${SITE}/`, recente(L(`${SITE}/livros/`), L(`${SITE}/blog/`), L(`${SITE}/ferramentas/`), ...ACD.slice(0, 3).map(L))], [`${SITE}/livros/`, L(`${SITE}/livros/`)], [`${SITE}/ferramentas/`, L(`${SITE}/ferramentas/`)], [`${SITE}/blog/`, L(`${SITE}/blog/`)],
+  ...ARTIGOS.map(a => `${SITE}/blog/${a.slug}/`), ...Object.keys(FERR).map(k => `${SITE}/ferramentas/${k}/`), ...ACD, ...livros.map(b => `${SITE}/livro/${b.id}/`)].map(x => Array.isArray(x) ? x : [x, L(x)]);
 writeFileSync(join(RAIZ, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `<url><loc>${u}</loc><lastmod>${d}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 // Robôs de IA não podem copiar o site (pedido do dono, 10/12/2026). Google, Bing e prévias do WhatsApp continuam liberados.
 const ROBOS_IA = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai', 'CCBot', 'Google-Extended', 'Google-CloudVertexBot', 'Applebot-Extended', 'PerplexityBot', 'Perplexity-User', 'Bytespider', 'Amazonbot', 'meta-externalagent', 'meta-externalfetcher', 'FacebookBot', 'cohere-ai', 'cohere-training-data-crawler', 'Diffbot', 'ImagesiftBot', 'Omgilibot', 'omgili', 'YouBot', 'Timpibot', 'DuckAssistBot', 'MistralAI-User', 'AI2Bot', 'Ai2Bot-Dolma', 'Scrapy', 'img2dataset', 'SemrushBot-OCOB', 'Kangaroo Bot', 'webzio-extended', 'TikTokSpider'];
