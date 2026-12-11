@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const sb = () => window.__sb;
-  const ASSUNTOS = [['compra', 'Dúvida antes de comprar'], ['acesso', 'Comprei e não consigo abrir o livro'], ['reembolso', 'Quero desistir da compra (reembolso)'], ['autor', 'Publicar meu livro'], ['outro', 'Outro assunto']];
+  const ASSUNTOS = [['compra', 'Dúvida antes de comprar'], ['acesso', 'Comprei e não consigo abrir o livro'], ['reembolso', 'Cancelamento ou reembolso'], ['autor', 'Publicar meu livro'], ['outro', 'Outro assunto']];
   const nomeAss = v => (ASSUNTOS.find(a => a[0] === v) || [, v])[1];
   const dataBR = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -18,7 +18,7 @@
   <label for="cmsg">Mensagem</label><textarea id="cmsg" name="mensagem" rows="5" minlength="10" maxlength="2000" required></textarea>
   <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><input name="site" tabindex="-1" autocomplete="off"></div>
   <div class="alert err" id="cerr" hidden></div><button class="btn buy">Enviar mensagem</button>
-  <p class="small muted">Para desistir de uma compra, você tem 7 dias a partir do pagamento. Veja os <a href="#/termos">termos de compra e trocas</a>.</p></form>`;
+  <p class="small muted">Veja os <a href="#/termos">termos de compra e trocas</a>.</p></form>`;
   };
 
   document.addEventListener('submit', async ev => {

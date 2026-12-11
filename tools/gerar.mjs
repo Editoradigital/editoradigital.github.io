@@ -116,7 +116,7 @@ for (const b of livros) {
 ${ferrDe(b.id) ? `<p><a class="bt" href="/ferramentas/${ferrDe(b.id)[0]}/">Calculadora grátis: ${esc(ferrDe(b.id)[1].curto)}</a></p>` : ''}
 <h2>Sobre este livro</h2><div class="desc">${esc(b.description || 'Sem descrição.')}</div>
 ${ap ? `<h2>O que você vai aprender</h2><div class="box"><p><b>Para quem é:</b> ${esc(ap.para)}</p><ul>${ap.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
-<h2>O que você recebe</h2><div class="box"><ul>${recebe.map(i => `<li>${esc(i)}</li>`).join('')}</ul><p class="garante">Você tem 7 dias para desistir da compra e receber o dinheiro de volta.</p></div>
+<h2>O que você recebe</h2><div class="box"><ul>${recebe.map(i => `<li>${esc(i)}</li>`).join('')}</ul><p class="garante">Compra protegida pelo Código de Defesa do Consumidor (art. 49).</p></div>
 <div class="bts"><a class="bt comprar" href="/#/comprar/${b.id}">Comprar por ${brl(b.price_cents)}</a></div>
 <h2>Veja também</h2><div class="grade">${mais.map(cartao).join('')}</div>
 <p style="margin-top:22px"><a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;

@@ -332,7 +332,7 @@ R.termos = async () => `<section class="card legal"><h1>Termos de compra e troca
 <p>Este site é operado por ${EMPRESA.nome}${EMPRESA.razao ? ' (' + EMPRESA.razao + ')' : ''}, CNPJ ${EMPRESA.cnpj}${EMPRESA.endereco ? ', ' + EMPRESA.endereco : ''}.</p>
 <h2>Produtos</h2><p>Vendemos livros digitais (e-books em PDF). Após a aprovação do pagamento, o livro fica disponível em <b>Minha conta</b>, para ler no site e baixar.</p>
 <h2>Pagamento</h2><p>Os pagamentos são processados pelo Mercado Pago (Pix, cartão e outras formas disponíveis). Não temos acesso aos dados do seu cartão.</p>
-<h2>Direito de arrependimento</h2><p>Você pode desistir da compra em até <b>7 dias</b> a partir da contratação, conforme o art. 49 do Código de Defesa do Consumidor e o Decreto 7.962/2013. Para pedir o cancelamento e o reembolso, fale conosco ${contatoTxt()}, informando o e-mail da conta e o número do pedido.</p>
+<h2>Direito de arrependimento</h2><p>Art. 49 do Código de Defesa do Consumidor (Lei 8.078/1990) e Decreto 7.962/2013. Para pedir o cancelamento e o reembolso, fale conosco ${contatoTxt()}, informando o e-mail da conta e o número do pedido.</p>
 <h2>Uso dos livros</h2><p>Os livros são para uso pessoal. Não é permitido revender, copiar ou distribuir o conteúdo sem autorização.</p>
 <h2>Público</h2><p>O cadastro e as compras são destinados a <b>maiores de 18 anos</b>. Livros infantis devem ser adquiridos por pais ou responsáveis, que acompanham a leitura das crianças.</p>
 <h2>Conteúdo educativo</h2><p>Os guias têm caráter educativo e não substituem orientação de profissionais (saúde, finanças, direito, engenharia).</p>
