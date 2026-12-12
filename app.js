@@ -170,7 +170,7 @@ const IC = {
 // ---------- layout ----------
 function moldura() {
   $('#bcat').innerHTML = '<option value="">Todos</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
-  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
+  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a><a href="/medicao-obra/">Medição de Obra</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
   marcarAba(location.hash || '#/');
   const s = sessao();
   $('#conta').innerHTML = s ? `<small>Olá, ${s.role === 'dono' ? 'dono' : 'cliente'}</small><b>Minha conta</b>` : '<small>Olá, faça login</small><b>Conta</b>';

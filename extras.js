@@ -8,7 +8,8 @@
   // ---------- calculadoras ----------
   R.ferramenta = async (p, id) => {
     if (!id || !F.FERR[id]) return `<section class="ferr-lista"><h1>Calculadoras grátis</h1><p class="muted">Ferramentas para tomar decisão com número na mão. De graça.</p>
-      <div class="ferr-cards">${Object.entries(F.FERR).map(([k, f]) => `<a class="card ferr-card" href="#/ferramenta/${k}"><b>${esc(f.curto)}</b><span class="small muted">${esc(f.sobre)}</span></a>`).join('')}</div></section>`;
+      <div class="ferr-cards">${Object.entries(F.FERR).map(([k, f]) => `<a class="card ferr-card" href="#/ferramenta/${k}"><b>${esc(f.curto)}</b><span class="small muted">${esc(f.sobre)}</span></a>`).join('')}</div>
+      <h2>Para a obra</h2><div class="ferr-cards"><a class="card ferr-card" href="/medicao-obra/"><b>Medição de Obra</b><span class="small muted">Mapa colorido do prédio ou das casas, FVS, medição por empreiteiro e planilha do Excel. Os dados ficam só no seu celular.</span></a></div></section>`;
     const f = F.FERR[id]; const b = await book(f.livro).catch(() => null);
     setTimeout(() => F.montar(document.getElementById('ferrbox'), id, b && b.status === 'published' ? x => '#/livro/' + x : null), 0);
     return `<section class="ferr-pag"><h1>${esc(f.titulo)}</h1><p class="muted">${esc(f.sobre)}</p><div class="card" id="ferrbox"></div>
