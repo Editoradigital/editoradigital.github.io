@@ -15,7 +15,40 @@
 .proj-c h2{margin:0;font-size:1.15rem}.proj-c p{margin:0}.proj-c .btn{background:var(--pc);color:#fff;border:0;width:100%}</style>`;
   const card = p => `<section class="card proj-c" style="--pc:${p.cor}"><div class="ph"><span class="pi"><svg viewBox="0 0 24 24">${p.ic}</svg></span><h2>${p.nome}</h2></div>
 <p class="muted">${p.txt}</p><a class="btn" href="${p.url}" target="_blank" rel="noopener">Abrir ${p.nome}</a></section>`;
+  // PDFs de projetos (só o dono): arquivo cifrado no site, chave na tabela projetos_arq (só admin lê).
+  const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const esc = t => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  window.__abrirProjeto = async (id, el) => {
+    const w = window.open('', '_blank');
+    const txt = el ? el.textContent : '';
+    try {
+      if (el) el.textContent = 'Abrindo...';
+      const { data, error } = await window.__sb.from('projetos_arq').select('arquivo,chave').eq('id', id).single();
+      if (error || !data) throw error || new Error('sem acesso');
+      const r = await fetch(data.arquivo + '?t=' + Date.now());
+      const buf = new Uint8Array(await r.arrayBuffer());
+      const key = await crypto.subtle.importKey('raw', b64(data.chave), 'AES-GCM', false, ['decrypt']);
+      const pdf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+      const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+      if (w) w.location.href = url; else location.href = url;
+    } catch (e) {
+      if (w) w.close();
+      alert('Não consegui abrir o PDF. Entre como dono e tente de novo.');
+    } finally { if (el) el.textContent = txt; }
+  };
+  async function listaPdfs() {
+    if (!(typeof isDono === 'function' && isDono()) || !window.__sb) return '';
+    let rows = [];
+    try {
+      const { data } = await window.__sb.from('projetos_arq').select('id,nome,descricao,atualizado_em').order('atualizado_em', { ascending: false });
+      rows = data || [];
+    } catch (e) { rows = []; }
+    const itens = rows.length ? rows.map(r => `<section class="card proj-c" style="--pc:#5b4bc4"><div class="ph"><span class="pi"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 10h9v10M13 14h7"/></svg></span><h2>${esc(r.nome)}</h2></div>
+<p class="muted">${esc(r.descricao)}</p><button class="btn" onclick="__abrirProjeto('${esc(r.id)}',this)">Abrir PDF</button></section>`).join('')
+      : '<p class="muted">Nenhum PDF ainda.</p>';
+    return `<h2 style="margin:22px 0 0">Projetos arquitetônicos (PDF)</h2><p class="muted">Só você vê esta parte.</p><div class="proj-g">${itens}</div>`;
+  }
   R.projetos = async () => `${CSS}<div class="proj"><h1>Meus projetos</h1>
 <p class="muted">Área separada da livraria. Cada projeto abre na página dele, sem mexer na loja.</p>
-<div class="proj-g">${PROJ.map(card).join('')}</div></div>`;
+<div class="proj-g">${PROJ.map(card).join('')}</div>${await listaPdfs()}</div>`;
 })();
