@@ -64,7 +64,7 @@ const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo }) => `<
 <meta property="og:title" content="${esc(ogTitulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
 <meta name="twitter:card" content="summary_large_image">${extra}<style>${CSS}</style></head><body>
 <header><a href="/"><img src="/marca-pena.svg" alt="">Editora <b>Digital</b></a></header>`;
-const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a> · <a href="/academia/">Calorias e IMC</a> · <a href="/#/contato">Fale conosco</a> · <a href="/#/termos">Termos e trocas</a> · <a href="/#/privacidade">Privacidade</a><br>Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer></body></html>`;
+const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a> · <a href="/academia/">Calorias e IMC</a> · <a href="/#/contato">Fale conosco</a> · <a href="/#/termos">Termos e trocas</a> · <a href="/#/privacidade">Privacidade</a><br>Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer><script src="/visita.js" defer></script></body></html>`;
 
 const cartao = b => `<a href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy">${esc(b.title)}<span>${brl(b.price_cents)}</span></a>`;
 
