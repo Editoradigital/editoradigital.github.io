@@ -50,5 +50,5 @@
   }
   R.projetos = async () => `${CSS}<div class="proj"><h1>Meus projetos</h1>
 <p class="muted">Área separada da livraria. Cada projeto abre na página dele, sem mexer na loja.</p>
-<div class="proj-g">${PROJ.map(card).join('')}</div>${await listaPdfs()}</div>`;
+<div class="proj-g">${PROJ.map(card).join('')}${(typeof isDono === 'function' && isDono()) ? card({ id: 'rv', nome: 'Projeto padrão prefeitura', txt: 'Rio Verde: questionário, foto do rascunho e pré-projeto na hora.', url: '#/projetos/rv', cor: '#c0392b', ic: '<path d="M3 21V9l9-6 9 6v12z"/><path d="M9 21v-6h6v6"/>' }).replace(' target="_blank" rel="noopener"', '') : ''}</div>${await listaPdfs()}</div>`;
 })();

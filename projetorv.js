@@ -1,0 +1,504 @@
+// Projeto padrão Prefeitura de Rio Verde (só o dono): questionário, foto/câmera do rascunho,
+// conferência dos índices e folha A1 de pré-projeto (implantação, situação, quadros e carimbo) em PDF e DXF.
+// O desenho completo (planta, cortes, fachada) é feito pelo Claude a partir do pedido salvo.
+(function () {
+  'use strict';
+  const sb = () => window.__sb;
+  const dono = () => typeof isDono === 'function' && isDono();
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const br = (v, n = 2) => isFinite(v) ? v.toFixed(n).replace('.', ',') : '-';
+  const aviso = t => { if (typeof toast === 'function') toast(t); else alert(t); };
+
+  // ---------- regras de Rio Verde (LC 5.478/2008, Tabela I, zonas residenciais) ----------
+  // Conferir na SUDERV a zona do lote (Certidão de Uso do Solo). Valores editáveis no formulário.
+  const RV = { to: 70, ca: 1, perm: 20, recF: 3.0, recL: 1.5, recFundo: 1.5, recarga: 200, beiral: 1.2 };
+  const ZONAS = { 'ZR-I': 'ZR-I', 'ZR-II': 'ZR-II', 'ZR-III': 'ZR-III', outra: 'Outra (conferir)', ns: 'Não sei' };
+  const ST = { rascunho: ['Rascunho', ''], enviado: ['Enviado para o Claude', 'info'], gerando: ['Claude desenhando', 'info'], pronto: ['Projeto pronto', 'ok'], ajuste: ['Precisa de ajuste', 'aviso'] };
+  const AMB = [ // id, nome, padrão, m² por unidade (estimativa)
+    ['sala', 'Sala de estar', 1, 12], ['jantar', 'Sala de jantar', 0, 9], ['cozinha', 'Cozinha', 1, 9], ['quartos', 'Quartos', 2, 9],
+    ['suites', 'Suítes (com banheiro)', 0, 14], ['banheiros', 'Banheiro social', 1, 3.2], ['lavabo', 'Lavabo', 0, 2], ['servico', 'Área de serviço', 1, 4],
+    ['gourmet', 'Área gourmet / varanda', 0, 12], ['escritorio', 'Escritório', 0, 7], ['despensa', 'Despensa', 0, 3]];
+  const TELHA = { fibro: ['Telha fibrocimento com platibanda', 15], metal: ['Telha metálica / sanduíche', 6], ceram: ['Telha cerâmica aparente', 30], laje: ['Laje impermeabilizada', 2] };
+  const RUMO = { N: 0, NE: 45, L: 90, SE: 135, S: 180, SO: 225, O: 270, NO: 315 };
+  const RUMO_TXT = { N: 'Norte', NE: 'Nordeste', L: 'Leste', SE: 'Sudeste', S: 'Sul', SO: 'Sudoeste', O: 'Oeste', NO: 'Noroeste' };
+
+  // ---------- cálculos ----------
+  function lote(d) {
+    const W = num(d.testada), F = num(d.fundo), Le = num(d.lado_esq), Ld = num(d.lado_dir);
+    if (!(W > 0 && F > 0 && Le > 0 && Ld > 0)) return null;
+    const A = [0, 0], B = [W, 0], D = [0, Le];
+    // C: |C-B| = Ld e |C-D| = F (lado esquerdo a 90° da frente)
+    const dx = B[0] - D[0], dy = B[1] - D[1], dist = Math.hypot(dx, dy);
+    let C = null, torto = false;
+    if (dist <= F + Ld && dist >= Math.abs(F - Ld)) {
+      const a = (F * F - Ld * Ld + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, F * F - a * a));
+      const mx = D[0] + a * dx / dist, my = D[1] + a * dy / dist;
+      const c1 = [mx + h * dy / dist, my - h * dx / dist], c2 = [mx - h * dy / dist, my + h * dx / dist];
+      C = (c1[1] > c2[1]) ? c1 : c2;
+    }
+    if (!C || C[1] <= 0) { C = [W, Ld]; torto = true; }
+    const P = [A, B, C, D];
+    let ar = 0; for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; ar += p[0] * q[1] - q[0] * p[1]; }
+    return { P, area: Math.abs(ar) / 2, W, F, Le, Ld, torto };
+  }
+  function recuos(d) {
+    const f = num(d.rec_frente), e = num(d.rec_esq), r = num(d.rec_dir), b = num(d.rec_fundo);
+    return { f: isFinite(f) ? f : RV.recF, e: isFinite(e) ? e : RV.recL, r: isFinite(r) ? r : RV.recL, b: isFinite(b) ? b : RV.recFundo };
+  }
+  function inset(P, ds) { // polígono anti-horário, ds = distância de cada lado (A-B, B-C, C-D, D-A)
+    const L = P.map((p, i) => { const q = P[(i + 1) % P.length]; const ex = q[0] - p[0], ey = q[1] - p[1], n = Math.hypot(ex, ey); const nx = -ey / n, ny = ex / n; return [p[0] + nx * ds[i], p[1] + ny * ds[i], ex, ey]; });
+    return L.map((l, i) => { const m = L[(i + L.length - 1) % L.length]; const den = m[2] * l[3] - m[3] * l[2]; if (Math.abs(den) < 1e-9) return [l[0], l[1]]; const t = ((l[0] - m[0]) * l[3] - (l[1] - m[1]) * l[2]) / den; return [m[0] + m[2] * t, m[1] + m[3] * t]; });
+  }
+  function areaEstimada(d) {
+    const fat = { baixo: 0.9, medio: 1, alto: 1.3 }[d.padrao] || 1;
+    let s = 0; const lista = [];
+    for (const [id, nome, , m2] of AMB) { const q = parseInt(d['a_' + id] || 0, 10) || 0; if (q > 0) { s += q * m2 * fat; lista.push([nome, q]); } }
+    const vagas = parseInt(d.vagas || 0, 10) || 0;
+    if (d.garagem === 'coberta' && vagas) { s += vagas * 15; lista.push(['Garagem coberta (vagas)', vagas]); }
+    else if (d.garagem === 'descoberta' && vagas) lista.push(['Garagem descoberta (vagas)', vagas]);
+    if (d.outros) lista.push([String(d.outros).slice(0, 60), '']);
+    return { area: Math.round(s * 1.22), lista };
+  }
+  function calc(d) {
+    const L = lote(d), rc = recuos(d), est = areaEstimada(d);
+    const areaCasa = num(d.area_casa) > 0 ? num(d.area_casa) : est.area;
+    const pav = d.tipo === 'sobrado' ? 2 : 1;
+    const proj = d.tipo === 'sobrado' ? Math.round(areaCasa * 0.55) : areaCasa;
+    const idx = { to: num(d.i_to) || RV.to, ca: num(d.i_ca) || RV.ca, perm: num(d.i_perm) || RV.perm };
+    const o = { L, rc, est, areaCasa, proj, pav, idx, alertas: [] };
+    if (!L) return o;
+    o.edif = inset(L.P, [rc.f, rc.r, rc.b, rc.e]);
+    const e = o.edif; o.larg = Math.min(e[1][0], e[2][0]) - Math.max(e[0][0], e[3][0]); o.prof = Math.min(e[2][1], e[3][1]) - Math.max(e[0][1], e[1][1]);
+    o.areaEdif = Math.max(0, o.larg) * Math.max(0, o.prof);
+    o.to = proj / L.area * 100; o.ca = areaCasa / L.area;
+    o.permMin = L.area * idx.perm / 100; o.permDisp = L.area - proj - (d.garagem === 'descoberta' ? (parseInt(d.vagas || 0, 10) || 0) * 12.5 : 0) - 1.2 * (L.W); // menos calçadas internas
+    o.recarga = proj / RV.recarga;
+    const al = o.alertas;
+    if (L.torto) al.push('As medidas dos lados não fecham. Desenhei o lote como retângulo: confira frente, fundo e lados.');
+    if (rc.f < RV.recF) al.push(`Recuo de frente ${br(rc.f)} m: o mínimo em zona residencial é ${br(RV.recF)} m.`);
+    for (const [k, nome] of [['e', 'esquerdo'], ['r', 'direito'], ['b', 'fundo']]) if (rc[k] > 0 && rc[k] < RV.recL) al.push(`Recuo ${nome} de ${br(rc[k])} m: com janela precisa de ${br(RV.recL)} m. Na divisa (0) só parede sem abertura.`);
+    if (o.to > idx.to) al.push(`Ocupação de ${br(o.to, 1)}% passa do máximo de ${br(idx.to, 0)}%.`);
+    if (o.ca > idx.ca) al.push(`Aproveitamento ${br(o.ca)} passa de ${br(idx.ca, 1)} (precisa de outorga onerosa).`);
+    if (proj > o.areaEdif + 0.5) al.push(`A casa (${br(proj, 0)} m² de projeção) não cabe dentro dos recuos (${br(o.areaEdif, 0)} m²). Pense em sobrado ou recuos menores.`);
+    if (o.permDisp < o.permMin) al.push(`Sobra pouca área permeável (precisa de ${br(o.permMin, 1)} m²). A caixa de recarga pode complementar (art. 124 da Lei 5.318/2007).`);
+    if (L.area < 200) al.push('Lote pequeno: confira o lote mínimo do loteamento.');
+    return o;
+  }
+
+  // ---------- desenho (primitivas em mm de papel; y para cima) ----------
+  function Desenho() { this.e = []; }
+  Desenho.prototype = {
+    L(x1, y1, x2, y2, o = {}) { this.e.push({ t: 'L', a: [x1, y1, x2, y2], w: o.w || 0.25, ly: o.ly || '0', dash: o.dash, cor: o.cor }); },
+    P(p, o = {}) { this.e.push({ t: 'P', p, c: o.c !== false, w: o.w || 0.25, ly: o.ly || '0', dash: o.dash, fill: o.fill, cor: o.cor }); },
+    C(x, y, r, o = {}) { this.e.push({ t: 'C', x, y, r, w: o.w || 0.25, ly: o.ly || '0', fill: o.fill, cor: o.cor }); },
+    T(x, y, s, h = 2.5, o = {}) { if (s === '' || s == null) return; this.e.push({ t: 'T', x, y, s: String(s), h, al: o.al || 'l', b: o.b, r: o.r || 0, ly: o.ly || 'TEXTO', cor: o.cor }); },
+    R(x, y, w, h, o) { this.P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], o); },
+    hach(p, ang, passo, o = {}) { // linhas de hachura recortadas no polígono
+      const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+      const proj = p.map(q => q[0] * nx + q[1] * ny), mn = Math.min(...proj), mx = Math.max(...proj);
+      for (let k = mn + passo / 2; k < mx; k += passo) {
+        const xs = [];
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i], b = p[(i + 1) % p.length], pa = a[0] * nx + a[1] * ny - k, pb = b[0] * nx + b[1] * ny - k;
+          if ((pa < 0) !== (pb < 0)) { const t = pa / (pa - pb); xs.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+        }
+        xs.sort((u, v) => (u[0] * ca + u[1] * sa) - (v[0] * ca + v[1] * sa));
+        for (let i = 0; i + 1 < xs.length; i += 2) this.L(xs[i][0], xs[i][1], xs[i + 1][0], xs[i + 1][1], { w: o.w || 0.13, ly: o.ly || 'HACH', cor: o.cor });
+      }
+    },
+    cota(x1, y1, x2, y2, off, txt, o = {}) {
+      const dx = x2 - x1, dy = y2 - y1, n = Math.hypot(dx, dy); if (n < 1) return;
+      const nx = -dy / n * off, ny = dx / n * off, a = [x1 + nx, y1 + ny], b = [x2 + nx, y2 + ny];
+      this.L(x1, y1, a[0] + nx * 0.15, a[1] + ny * 0.15, { w: 0.13, ly: 'COTA' }); this.L(x2, y2, b[0] + nx * 0.15, b[1] + ny * 0.15, { w: 0.13, ly: 'COTA' });
+      this.L(a[0], a[1], b[0], b[1], { w: 0.18, ly: 'COTA' });
+      for (const p of [a, b]) this.L(p[0] - 1.1, p[1] - 1.1, p[0] + 1.1, p[1] + 1.1, { w: 0.35, ly: 'COTA' });
+      let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang <= -90) ang += 180;
+      const s = Math.sign(off) || 1, ux = -Math.sin(ang * Math.PI / 180) * 1.2 * s, uy = Math.cos(ang * Math.PI / 180) * 1.2 * s;
+      this.T((a[0] + b[0]) / 2 + (s > 0 ? ux : 0), (a[1] + b[1]) / 2 + (s > 0 ? uy : 0), txt, o.h || 2.2, { al: 'c', r: ang, ly: 'COTA' });
+    },
+    tabela(x, yt, cols, rows, o = {}) { // cols = [larguras], rows = [[...]]; primeira linha cabeçalho
+      const rh = o.rh || 5, W = cols.reduce((a, b) => a + b, 0);
+      if (o.titulo) { this.R(x, yt - 6, W, 6, { w: 0.35, ly: 'CARIMBO', fill: '#e8e8e8' }); this.T(x + W / 2, yt - 4.3, o.titulo, 2.8, { al: 'c', b: 1 }); yt -= 6; }
+      rows.forEach((r, i) => {
+        const y = yt - (i + 1) * rh; this.R(x, y, W, rh, { w: 0.18, ly: 'CARIMBO', fill: i === 0 && o.cab !== false ? '#f2f2f2' : null });
+        let cx = x; r.forEach((c, j) => { if (j) this.L(cx, y, cx, y + rh, { w: 0.13, ly: 'CARIMBO' }); const al = j === 0 ? 'l' : 'c'; this.T(al === 'l' ? cx + 1.2 : cx + cols[j] / 2, y + rh / 2 - 1.0, c, o.h || 2.2, { al, b: i === 0 && o.cab !== false }); cx += cols[j]; });
+      });
+      return yt - rows.length * rh;
+    }
+  };
+
+  function folha(d, o) {
+    const D = new Desenho(), W = 841, H = 594;
+    D.R(0, 0, W, H, { w: 0.1, ly: 'MOLDURA', cor: '#bbbbbb' });
+    D.R(25, 10, W - 35, H - 20, { w: 0.7, ly: 'MOLDURA' });
+    const cx0 = 646, cx1 = 831; // coluna do carimbo
+    D.L(cx0, 10, cx0, H - 10, { w: 0.5, ly: 'MOLDURA' });
+    const L = o.L; let esc = 100;
+    // ---------------- implantação
+    const area = { x: 35, y: 175, w: 600, h: 400 };
+    if (L) {
+      const calc = num(d.calcada) > 0 ? num(d.calcada) : 2.5;
+      const bx = Math.max(...L.P.map(p => p[0])), by = Math.max(...L.P.map(p => p[1]));
+      const lw = bx + 9, lh = by + calc + 9; // margem para textos e cotas (m)
+      esc = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500].find(s => lw * 1000 / s <= area.w && lh * 1000 / s <= area.h) || 500;
+      const k = 1000 / esc, ox = area.x + (area.w - bx * k) / 2, oy = area.y + (calc + 4.5) * k + (area.h - lh * k) / 2;
+      const T = p => [ox + p[0] * k, oy + p[1] * k];
+      const P = L.P.map(T);
+      // calçada (só na largura do lote) e rua
+      const c0 = T([0, -calc]), c1 = T([L.W, 0]);
+      D.R(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1], { w: 0.25, ly: 'CALCADA', fill: '#f4f1ea' });
+      D.L(c0[0], c0[1], c1[0], c0[1], { w: 0.5, ly: 'CALCADA' }); D.L(c0[0], c0[1] - 0.15 * k, c1[0], c0[1] - 0.15 * k, { w: 0.18, ly: 'CALCADA' });
+      D.T((c0[0] + c1[0]) / 2, c0[1] + (c1[1] - c0[1]) * 0.62, `PASSEIO PÚBLICO ${br(calc)} m  i = 2% a 5%`, 2.2, { al: 'c', ly: 'CALCADA' });
+      D.T((c0[0] + c1[0]) / 2, c0[1] - 0.15 * k - 6, String(d.rua || 'RUA').toUpperCase(), 3.5, { al: 'c', b: 1 });
+      const ladoGar = d.lado_garagem === 'dir' ? 'dir' : 'esq';
+      const tx = ladoGar === 'dir' ? Math.min(1.2, L.W * 0.2) : L.W - Math.min(1.2, L.W * 0.2), arv = T([tx, -calc + 0.55]);
+      if (d.arvore !== 'nao') arvore(D, arv[0], arv[1], 0.9 * k);
+      if (d.garagem && d.garagem !== 'nao') { const gx = ladoGar === 'dir' ? L.W - 3.6 : 0.6, g0 = T([gx, -calc]), g1 = T([gx + 3.0, -calc + 0.5]); D.R(g0[0], g0[1], g1[0] - g0[0], g1[1] - g0[1], { w: 0.18, ly: 'CALCADA', dash: [1.5, 1] }); D.T((g0[0] + g1[0]) / 2, g1[1] + 1.5, 'REBAIXO DO MEIO-FIO', 1.6, { al: 'c', ly: 'CALCADA' }); }
+      // lote
+      D.P(P, { w: 0.7, ly: 'LOTE' });
+      // recuos
+      const E = o.edif.map(T);
+      D.P(E, { w: 0.25, ly: 'RECUO', dash: [3, 1.5], cor: '#c0392b' });
+      // mancha da edificação
+      if (o.proj > 0 && o.larg > 0) {
+        const largM = Math.min(o.larg, Math.max(5, Math.sqrt(o.proj * 0.85))), profM = Math.min(o.prof, o.proj / largM);
+        const x0 = ladoGar === 'dir' ? Math.max(o.edif[0][0], o.edif[3][0]) : Math.min(o.edif[1][0], o.edif[2][0]) - largM, y0 = Math.max(o.edif[0][1], o.edif[1][1]);
+        const m = [[x0, y0], [x0 + largM, y0], [x0 + largM, y0 + profM], [x0, y0 + profM]].map(T); o.fundoCasa = y0 + profM;
+        D.P(m, { w: 0.5, ly: 'EDIF', fill: '#ececec' }); D.hach(m, Math.PI / 4, 2.2, { ly: 'HACH', cor: '#9a9a9a' });
+        const mc = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2];
+        D.R(mc[0] - 30, mc[1] - 6, 60, 12, { w: 0.13, ly: 'TEXTO', fill: '#ffffff' });
+        D.T(mc[0], mc[1] + 1.2, 'PROJEÇÃO DA EDIFICAÇÃO', 2.5, { al: 'c', b: 1 }); D.T(mc[0], mc[1] - 3, `cerca de ${br(o.proj, 1)} m² (a definir)`, 2.2, { al: 'c' });
+      }
+      // área permeável indicativa no fundo (atrás da casa)
+      const fy = (o.fundoCasa || Math.min(o.edif[2][1], o.edif[3][1])) + 1.0;
+      if (Math.min(L.Le, L.Ld) - fy > 1.5) {
+        const pp = inset(L.P, [fy, 0.3, 0.3, 0.3]).map(T); D.P(pp, { w: 0.13, ly: 'PERM', dash: [1, 1], cor: '#2e8b57' });
+        const dentro = (x, y) => { let c = false; for (let i = 0, j = pp.length - 1; i < pp.length; j = i++) { const a = pp[i], b = pp[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+        const xs = pp.map(q => q[0]), ys = pp.map(q => q[1]);
+        for (let gx = Math.min(...xs) + 4; gx < Math.max(...xs) - 2; gx += 7) for (let gy = Math.min(...ys) + 4; gy < Math.max(...ys) - 2; gy += 7) if (dentro(gx, gy) && dentro(gx + 1, gy + 1) && dentro(gx - 1, gy - 1)) { D.L(gx - 0.9, gy, gx + 0.9, gy, { w: 0.13, ly: 'PERM', cor: '#2e8b57' }); D.L(gx, gy - 0.9, gx, gy + 0.9, { w: 0.13, ly: 'PERM', cor: '#2e8b57' }); }
+        const pc = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; D.R(pc[0] - 17, pc[1] - 3, 34, 6, { w: 0.01, fill: '#ffffff', cor: '#ffffff' }); D.T(pc[0], pc[1] - 1, 'ÁREA PERMEÁVEL', 2.2, { al: 'c', cor: '#2e8b57' });
+      }
+      // confrontantes (vistos da rua, de frente para o lote)
+      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const ml = mid(P[3], P[0]), mr = mid(P[1], P[2]), mb = mid(P[2], P[3]);
+      D.T(ml[0] - 18, ml[1], `LADO ESQUERDO: ${String(d.conf_esq || '-').toUpperCase()}`, 2.6, { al: 'c', r: 90, b: 1 });
+      D.T(mr[0] + 19, mr[1], `LADO DIREITO: ${String(d.conf_dir || '-').toUpperCase()}`, 2.6, { al: 'c', r: -90, b: 1 });
+      D.T(mb[0], mb[1] + 11, `FUNDO: ${String(d.conf_fundo || '-').toUpperCase()}`, 2.6, { al: 'c', b: 1 });
+      // cotas do lote e recuos
+      D.cota(P[0][0], P[0][1], P[1][0], P[1][1], -(calc * k + 12), `${br(L.W)}`);
+      D.cota(P[2][0], P[2][1], P[3][0], P[3][1], -6, `${br(L.F)}`);
+      D.cota(P[3][0], P[3][1], P[0][0], P[0][1], -6, `${br(L.Le)}`);
+      D.cota(P[1][0], P[1][1], P[2][0], P[2][1], -6, `${br(L.Ld)}`);
+      const rc = o.rc, xm = (E[0][0] + E[1][0]) / 2;
+      D.cota(xm, P[0][1], xm, E[0][1], 0.01, `${br(rc.f)}`, { h: 2 });
+      D.T(E[0][0] + 1.5, E[0][1] + 2, 'LIMITE DOS RECUOS', 1.8, { cor: '#c0392b' });
+      // norte
+      norte(D, area.x + area.w - 18, area.y + area.h - 22, RUMO[d.rumo] ?? 180);
+      D.C(area.x + 14, area.y + area.h - 8, 6, { w: 0.35 }); D.T(area.x + 14, area.y + area.h - 9.2, '1', 3.5, { al: 'c', b: 1 });
+      D.T(area.x + 23, area.y + area.h - 7.5, 'PLANTA DE IMPLANTAÇÃO / LOCAÇÃO', 3.8, { b: 1 });
+      D.T(area.x + 23, area.y + area.h - 12, `ESCALA 1:${esc}`, 2.6);
+    } else {
+      D.T(area.x + area.w / 2, area.y + area.h / 2, 'Preencha as medidas do lote para desenhar a implantação.', 5, { al: 'c' });
+    }
+    // ---------------- quadros embaixo
+    const rows = [['Ambiente', 'Qtde']].concat(o.est.lista.length ? o.est.lista.map(([n, q]) => [n, String(q)]) : [['(sem ambientes marcados)', '']]);
+    D.tabela(35, 165, [70, 16], rows.slice(0, 14), { titulo: 'PROGRAMA DE NECESSIDADES', rh: 4.6 });
+    const tl = TELHA[d.telhado] || TELHA.fibro, incl = num(d.inclinacao) || tl[1];
+    D.tabela(130, 165, [62, 42], [['Item', 'Definição'], ['Tipo', d.tipo === 'sobrado' ? 'Sobrado (2 pav.)' : 'Térrea'], ['Padrão', { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }[d.padrao] || 'Médio'], ['Cobertura', tl[0].replace('Telha ', '')], ['Inclinação', `${br(incl, 0)}%`], ['Pé-direito', `${br(num(d.pe_direito) || 2.8)} m`], ['Garagem', d.garagem === 'coberta' ? `Coberta, ${d.vagas || 1} vaga(s)` : d.garagem === 'descoberta' ? `Descoberta, ${d.vagas || 1} vaga(s)` : 'Não'], ['Lado da garagem', d.lado_garagem === 'dir' ? 'Direito' : 'Esquerdo'], ['Área de serviço', d.servico_tipo === 'descoberta' ? 'Descoberta' : 'Coberta']], { titulo: 'DEFINIÇÕES DO PROJETO', rh: 4.6 });
+    const notas = ['Declividade transversal do passeio: mínimo 2%, máximo 5%.', 'Revestimento do passeio antiderrapante e sem degraus.', 'Declividade longitudinal acompanhando a topografia da rua.', 'Rampa de veículo só na faixa do meio-fio.', 'Não haverá desnível entre os passeios vizinhos.', 'Passeio somente na largura do lote (IN 01/2021).', 'Árvore de pequeno porte, sem atrapalhar a passagem.'];
+    D.tabela(240, 165, [140], [['NOTAS DO PASSEIO PÚBLICO']].concat(notas.map(n => [n])), { rh: 4.6, h: 2.1 });
+    const gerais = ['Pré-projeto gerado do questionário. Planta, cortes e fachada', 'vêm no projeto completo.', 'Índices pela LC 5.478/2008 (zonas residenciais).', 'Conferir a zona na Certidão de Uso do Solo.', 'Beiral até 1,20 m não entra na taxa de ocupação.', 'Caixa de recarga: 1 m³ para cada 200 m² cobertos.', 'Medidas em metros. Conferir no local.'];
+    D.tabela(390, 165, [125], [['NOTAS GERAIS']].concat(gerais.map(n => [n])), { rh: 4.6, h: 2.1 });
+    if (o.alertas.length) { D.tabela(390, 120, [245], [['PONTOS PARA CONFERIR']].concat(o.alertas.slice(0, 6).map(a => [a.length > 120 ? a.slice(0, 118) + '…' : a])), { rh: 4.6, h: 1.9 }); }
+    else D.tabela(520, 165, [115], [['CONFERÊNCIA'], ['Índices de Rio Verde atendidos.']], { rh: 4.6 });
+    // ---------------- carimbo (coluna direita)
+    const x = cx0, w = cx1 - cx0; let y = H - 10;
+    const caixa = (h, titulo, linhas, opt = {}) => { y -= h; D.R(x, y, w, h, { w: 0.35, ly: 'CARIMBO' }); if (titulo) D.T(x + 2, y + h - 3.6, titulo, 2, { cor: '#555555' }); (linhas || []).forEach((t, i) => D.T(opt.c ? x + w / 2 : x + 2, y + h - 8.5 - i * (opt.lh || 4.6), t, opt.h || 2.8, { b: opt.b, al: opt.c ? 'c' : 'l' })); };
+    caixa(22, '', ['PROJETO ARQUITETÔNICO', 'PRÉ-PROJETO - IMPLANTAÇÃO E ÍNDICES'], { c: 1, b: 1, h: 3.6, lh: 6 });
+    caixa(16, 'OBRA', [d.tipo === 'sobrado' ? 'RESIDÊNCIA UNIFAMILIAR - SOBRADO' : 'RESIDÊNCIA UNIFAMILIAR TÉRREA'], { b: 1 });
+    caixa(20, 'PROPRIETÁRIO(S)', [String(d.proprietario || '').toUpperCase(), d.cpf ? 'CPF: ' + d.cpf : 'CPF:']);
+    const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd. ' + d.quadra : '', d.lote ? 'Lt. ' + d.lote : ''].filter(Boolean).join(', ');
+    caixa(20, 'ENDEREÇO', [end.toUpperCase().slice(0, 70), [d.bairro, 'RIO VERDE - GO'].filter(Boolean).join(' - ').toUpperCase()]);
+    // situação sem escala
+    y -= 92; D.R(x, y, w, 92, { w: 0.35, ly: 'CARIMBO' }); D.T(x + 2, y + 88.4, 'PLANTA DE SITUAÇÃO (SEM ESCALA)', 2, { cor: '#555555' });
+    situacao(D, x + w / 2, y + 46, d, L);
+    const ar = o.L ? [['Área do terreno', `${br(L.area)} m²`], ['Área a construir (estimada)', `${br(o.areaCasa)} m²`], ['Projeção da edificação', `${br(o.proj)} m²`], ['Área permeável mínima', `${br(o.permMin)} m²`], ['Caixa de recarga', `${br(o.recarga)} m³`], ['Taxa de ocupação', `${br(o.to, 1)}%`], ['Coef. de aproveitamento', br(o.ca)]] : [['Área do terreno', '-']];
+    y = D.tabela(x, y, [118, 67], [['QUADRO DE ÁREAS', '']].concat(ar), { rh: 5 });
+    const zona = ZONAS[d.zona] || 'Não informada';
+    y = D.tabela(x, y, [60, 40, 40, 45], [['Índice (' + zona + ')', 'Permitido', 'Projeto', 'Situação'],
+      ['Ocupação', `${br(o.idx.to, 0)}%`, o.L ? `${br(o.to, 1)}%` : '-', o.L ? (o.to <= o.idx.to ? 'OK' : 'VER') : '-'],
+      ['Aproveitamento', br(o.idx.ca, 1), o.L ? br(o.ca) : '-', o.L ? (o.ca <= o.idx.ca ? 'OK' : 'VER') : '-'],
+      ['Permeabilidade', `${br(o.idx.perm, 0)}%`, o.L ? `${br(Math.max(0, o.permDisp) / L.area * 100, 1)}%` : '-', o.L ? (o.permDisp >= o.permMin ? 'OK' : 'VER') : '-'],
+      ['Recuo frontal', `${br(RV.recF)} m`, `${br(o.rc.f)} m`, o.rc.f >= RV.recF ? 'OK' : 'VER']], { rh: 5 });
+    const resp = d.resp || {};
+    caixa(30, 'RESPONSÁVEL TÉCNICO', [String(resp.nome || '').toUpperCase(), resp.reg ? resp.reg : 'CREA:', 'ART nº:', '______________________________  (assinatura)'], { h: 2.4, lh: 4.6 });
+    caixa(16, 'PROPRIETÁRIO', ['', '______________________________  (assinatura)'], { h: 2.4 });
+    const hoje = new Date(), dt = `${String(hoje.getDate()).padStart(2, '0')}/${String(hoje.getMonth() + 1).padStart(2, '0')}/${hoje.getFullYear()}`;
+    y -= 14; D.R(x, y, w, 14, { w: 0.35, ly: 'CARIMBO' }); [[0, 'ESCALA', o.L ? `1:${esc}` : '-'], [46, 'DATA', dt], [92, 'FOLHA', '01/01'], [138, 'FORMATO', 'A1']].forEach(([dx, a, b]) => { if (dx) D.L(x + dx, y, x + dx, y + 14, { w: 0.18, ly: 'CARIMBO' }); D.T(x + dx + 2, y + 10, a, 2, { cor: '#555555' }); D.T(x + dx + 2, y + 3.5, b, 3, { b: 1 }); });
+    D.R(x, 10, w, y - 10, { w: 0.35, ly: 'CARIMBO' }); D.T(x + 2, y - 3.6, 'APROVAÇÃO DA PREFEITURA', 2, { cor: '#555555' });
+    return { D, esc };
+  }
+  function arvore(D, cx, cy, r) {
+    const p = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, rr = r * (i % 2 ? 0.86 : 1); p.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+    D.P(p, { w: 0.25, ly: 'ARVORE', fill: '#d8ecd2', cor: '#2e7d32' }); D.C(cx, cy, r * 0.12, { w: 0.25, ly: 'ARVORE', cor: '#5d4037' });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; D.L(cx + Math.cos(a) * r * 0.15, cy + Math.sin(a) * r * 0.15, cx + Math.cos(a) * r * 0.6, cy + Math.sin(a) * r * 0.6, { w: 0.13, ly: 'ARVORE', cor: '#2e7d32' }); }
+  }
+  function norte(D, cx, cy, rumo) {
+    const a = (-90 + rumo) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux, r = 9;
+    D.C(cx, cy, r, { w: 0.25 });
+    D.P([[cx + ux * r, cy + uy * r], [cx + vx * 3.2, cy + vy * 3.2], [cx, cy]], { w: 0.25, fill: '#222222' });
+    D.P([[cx + ux * r, cy + uy * r], [cx - vx * 3.2, cy - vy * 3.2], [cx, cy]], { w: 0.25 });
+    D.T(cx + ux * (r + 3.5), cy + uy * (r + 3.5) - 1.4, 'N', 3.2, { al: 'c', b: 1 });
+  }
+  function situacao(D, cx, cy, d, L) {
+    const w = 40, h = L ? Math.min(52, Math.max(30, w * (Math.max(L.Le, L.Ld) / L.W))) : 50, x0 = cx - w / 2, y0 = cy - h / 2 + 4;
+    const nb = (x, ttl) => { D.R(x, y0, w * 0.7, h, { w: 0.18, ly: 'CARIMBO' }); D.T(x + w * 0.35, y0 + h / 2, String(ttl || '').toUpperCase().slice(0, 14), 1.8, { al: 'c', r: 90 }); };
+    nb(x0 - w * 0.7, d.conf_esq); nb(x0 + w, d.conf_dir);
+    D.R(x0 - w * 0.7, y0 + h, w * 2.4, 12, { w: 0.18, ly: 'CARIMBO' }); D.T(cx, y0 + h + 5, String(d.conf_fundo || '').toUpperCase().slice(0, 30), 1.8, { al: 'c' });
+    const lp = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
+    D.P(lp, { w: 0.5, ly: 'CARIMBO', fill: '#eeeeee' }); D.hach(lp, Math.PI / 4, 2, { ly: 'HACH', cor: '#888888' });
+    D.R(cx - 15, y0 + h / 2 - 7, 30, 14, { w: 0.13, fill: '#ffffff' });
+    D.T(cx, y0 + h / 2 + 2.6, `LOTE ${String(d.lote || '-').toUpperCase()}`, 2.2, { al: 'c', b: 1 }); D.T(cx, y0 + h / 2 - 1.2, `QUADRA ${String(d.quadra || '-').toUpperCase()}`, 2, { al: 'c' }); if (L) D.T(cx, y0 + h / 2 - 4.8, `${br(L.area)} m²`, 2, { al: 'c' });
+    if (L) { D.T(cx, y0 - 3, `${br(L.W)}`, 1.8, { al: 'c' }); D.T(x0 - 1.5, y0 + h / 2, `${br(L.Le)}`, 1.8, { al: 'c', r: 90 }); }
+    D.L(x0 - w * 0.9, y0 - 6, x0 + w * 1.9, y0 - 6, { w: 0.25, ly: 'CARIMBO' }); D.L(x0 - w * 0.9, y0 - 14, x0 + w * 1.9, y0 - 14, { w: 0.25, ly: 'CARIMBO' });
+    D.T(cx, y0 - 11.3, String(d.rua || 'RUA').toUpperCase().slice(0, 40), 2.2, { al: 'c', b: 1 });
+    if (d.esquina === 'sim' && d.rua2) { D.T(x0 + w * 1.85, y0 + h / 2, String(d.rua2).toUpperCase().slice(0, 30), 2, { al: 'c', r: 90, b: 1 }); }
+    norte(D, cx - 76, cy + 30, RUMO[d.rumo] ?? 180);
+  }
+
+  // ---------- saídas ----------
+  const FONTE = 0.72; // altura da maiúscula / corpo
+  function svg(D) {
+    const H = 594, o = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 841 594" style="background:#fff;width:100%;height:auto;display:block" font-family="Helvetica,Arial,sans-serif">`];
+    const da = e => e.dash ? ` stroke-dasharray="${e.dash.join(' ')}"` : '';
+    for (const e of D.e) {
+      const st = e.cor || '#111111';
+      if (e.t === 'L') o.push(`<line x1="${e.a[0].toFixed(2)}" y1="${(H - e.a[1]).toFixed(2)}" x2="${e.a[2].toFixed(2)}" y2="${(H - e.a[3]).toFixed(2)}" stroke="${st}" stroke-width="${e.w}"${da(e)}/>`);
+      else if (e.t === 'P') o.push(`<${e.c ? 'polygon' : 'polyline'} points="${e.p.map(p => p[0].toFixed(2) + ',' + (H - p[1]).toFixed(2)).join(' ')}" fill="${e.fill || 'none'}" stroke="${st}" stroke-width="${e.w}"${da(e)}/>`);
+      else if (e.t === 'C') o.push(`<circle cx="${e.x.toFixed(2)}" cy="${(H - e.y).toFixed(2)}" r="${e.r.toFixed(2)}" fill="${e.fill || 'none'}" stroke="${st}" stroke-width="${e.w}"/>`);
+      else if (e.t === 'T') o.push(`<text x="${e.x.toFixed(2)}" y="${(H - e.y).toFixed(2)}" font-size="${(e.h / FONTE).toFixed(2)}" fill="${e.cor || '#111111'}" text-anchor="${{ l: 'start', c: 'middle', r: 'end' }[e.al]}"${e.b ? ' font-weight="bold"' : ''}${e.r ? ` transform="rotate(${-e.r} ${e.x.toFixed(2)} ${(H - e.y).toFixed(2)})"` : ''}>${esc(e.s)}</text>`);
+    }
+    o.push('</svg>'); return o.join('');
+  }
+  let jspdfP = null;
+  const carregarJsPdf = () => jspdfP ||= new Promise((ok, err) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = 'vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jspdfP = null; err(new Error('Não consegui carregar o gerador de PDF.')); }; document.head.appendChild(s); });
+  async function pdf(D, titulo) {
+    const { jsPDF } = await carregarJsPdf();
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a1' }), H = 594;
+    doc.setProperties({ title: titulo, creator: 'Editora Digital' });
+    const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    for (const e of D.e) {
+      const st = rgb(e.cor || '#111111'); doc.setDrawColor(...st); doc.setLineWidth(e.w || 0.25);
+      doc.setLineDashPattern(e.dash || [], 0);
+      if (e.t === 'L') doc.line(e.a[0], H - e.a[1], e.a[2], H - e.a[3]);
+      else if (e.t === 'P') {
+        const p = e.p.map(q => [q[0], H - q[1]]), dl = p.slice(1).map((q, i) => [q[0] - p[i][0], q[1] - p[i][1]]);
+        if (e.fill) doc.setFillColor(...rgb(e.fill));
+        doc.lines(dl, p[0][0], p[0][1], [1, 1], e.fill ? 'FD' : 'S', e.c);
+      } else if (e.t === 'C') { if (e.fill) doc.setFillColor(...rgb(e.fill)); doc.circle(e.x, H - e.y, e.r, e.fill ? 'FD' : 'S'); }
+      else if (e.t === 'T') {
+        doc.setFont('helvetica', e.b ? 'bold' : 'normal'); doc.setFontSize(e.h / FONTE * 2.8346); doc.setTextColor(...rgb(e.cor || '#111111'));
+        const opt = { angle: e.r || 0 }; if (e.al !== 'l') opt.align = e.al === 'c' ? 'center' : 'right';
+        if (e.r && e.al !== 'l') { // jsPDF não alinha texto girado: desloca na mão
+          const wd = doc.getTextWidth(e.s) * (e.al === 'c' ? 0.5 : 1), a = e.r * Math.PI / 180;
+          doc.text(e.s, e.x - Math.cos(a) * wd, H - e.y + Math.sin(a) * wd, { angle: e.r });
+        } else doc.text(e.s, e.x, H - e.y, opt);
+      }
+    }
+    doc.setLineDashPattern([], 0);
+    return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
+  }
+  function dxf(D, esc) {
+    const k = esc / 1000; // folha em mm vira metros: a implantação fica em tamanho real
+    const lay = [...new Set(D.e.map(e => e.ly || '0'))];
+    const cores = { LOTE: 7, RECUO: 1, EDIF: 8, HACH: 9, CALCADA: 33, ARVORE: 3, PERM: 3, COTA: 4, TEXTO: 7, CARIMBO: 7, MOLDURA: 7 };
+    const u = s => String(s).replace(/[^\x20-\x7e]/g, c => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
+    const o = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
+      '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LTYPE', '70', '2', '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
+      '0', 'LTYPE', '2', 'TRACO', '70', '0', '3', '__ __ __', '72', '65', '73', '2', '40', (0.45 * esc / 100).toFixed(3), '49', (0.3 * esc / 100).toFixed(3), '49', (-0.15 * esc / 100).toFixed(3), '0', 'ENDTAB',
+      '0', 'TABLE', '2', 'LAYER', '70', String(lay.length)];
+    for (const l of lay) o.push('0', 'LAYER', '2', l, '70', '0', '62', String(cores[l] || 7), '6', 'CONTINUOUS');
+    o.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
+    const f = v => (v * k).toFixed(4);
+    for (const e of D.e) {
+      const base = ['8', e.ly || '0']; if (e.dash) base.push('6', 'TRACO');
+      if (e.t === 'L') o.push('0', 'LINE', ...base, '10', f(e.a[0]), '20', f(e.a[1]), '30', '0', '11', f(e.a[2]), '21', f(e.a[3]), '31', '0');
+      else if (e.t === 'P') { o.push('0', 'POLYLINE', ...base, '66', '1', '10', '0', '20', '0', '30', '0', '70', e.c ? '1' : '0'); for (const p of e.p) o.push('0', 'VERTEX', '8', e.ly || '0', '10', f(p[0]), '20', f(p[1]), '30', '0'); o.push('0', 'SEQEND', '8', e.ly || '0'); }
+      else if (e.t === 'C') o.push('0', 'CIRCLE', ...base, '10', f(e.x), '20', f(e.y), '30', '0', '40', f(e.r));
+      else if (e.t === 'T') { const al = { l: 0, c: 1, r: 2 }[e.al]; o.push('0', 'TEXT', ...base, '10', f(e.x), '20', f(e.y), '30', '0', '40', f(e.h), '1', u(e.s)); if (e.r) o.push('50', String(e.r)); if (al) o.push('72', String(al), '11', f(e.x), '21', f(e.y), '31', '0'); }
+    }
+    o.push('0', 'ENDSEC', '0', 'EOF');
+    return new Blob([o.join('\r\n')], { type: 'application/dxf' });
+  }
+  function baixar(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  const nomeArq = d => ('PRE_PROJETO_' + [d.proprietario, 'QD' + (d.quadra || ''), 'LT' + (d.lote || '')].join('_')).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_]+/g, '_').toUpperCase().slice(0, 60);
+
+  // ---------- fotos do rascunho ----------
+  async function comprimir(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => err(new Error('Não consegui abrir a foto.')); i.src = url; });
+      const m = 1800, s = Math.min(1, m / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.78, out = c.toDataURL('image/jpeg', q); while (out.length > 1500000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  // ---------- telas ----------
+  const CSS = `<style>.rv h1{margin:0 0 4px}.rv fieldset{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;margin:14px 0}.rv legend{font-weight:700;padding:0 6px}
+.rv .g2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv label{display:flex;flex-direction:column;gap:4px;font-size:.88rem}.rv label small{color:var(--muted)}
+.rv input,.rv select,.rv textarea{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;width:100%;box-sizing:border-box}
+.rv .amb{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv .amb label{flex-direction:row;align-items:center;justify-content:space-between}.rv .amb input{width:64px}
+.rv .fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rv .fotos figure{margin:0;position:relative}.rv .fotos img{width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd)}
+.rv .fotos button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:#000a;color:#fff;cursor:pointer}
+.rv .bts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px}.rv .alerta{background:#fff4e5;color:#7a4a00;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.88rem}
+.rv .okk{background:#e8f6ec;color:#185c2c;border-radius:10px;padding:8px 10px;font-size:.88rem}.rv .prev{border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden;margin-top:10px}
+.rv .num{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.rv .num div{background:var(--card2,#f6f6f8);border-radius:10px;padding:8px}.rv .num b{display:block;font-size:1.05rem}
+.rv .lista .card{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}.rv .st{font-size:.78rem;padding:3px 8px;border-radius:99px;background:#eee;color:#333;white-space:nowrap}
+.rv .st.info{background:#e6f0ff;color:#174a9c}.rv .st.ok{background:#e3f6e8;color:#17663a}.rv .st.aviso{background:#fff1dc;color:#8a5200}.rv .dica{font-size:.85rem;color:var(--muted)}</style>`;
+  const selo = s => { const [t, c] = ST[s] || [s, '']; return `<span class="st ${c}">${t}</span>`; };
+
+  async function telaLista() {
+    let rows = [];
+    try { const { data } = await sb().from('projetos_pedidos').select('id,titulo,status,atualizado_em').order('atualizado_em', { ascending: false }).limit(60); rows = data || []; } catch { rows = []; }
+    const it = rows.map(r => `<a class="card" href="#/projetos/rv/${r.id}"><div><b>${esc(r.titulo || 'Sem nome')}</b><div class="muted" style="font-size:.82rem">${new Date(r.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div></div>${selo(r.status)}</a>`).join('');
+    return `${CSS}<div class="rv"><h1>Projeto padrão prefeitura</h1><p class="muted">Rio Verde - GO. Só você vê esta área.</p>
+<a class="btn buy" href="#/projetos/rv/novo">+ Novo projeto</a><div class="lista">${it || '<p class="muted">Nenhum projeto ainda.</p>'}</div></div>`;
+  }
+
+  const CAMPOS = ['proprietario', 'cpf', 'rua', 'numero', 'quadra', 'lote', 'bairro', 'zona', 'esquina', 'rua2', 'rumo', 'testada', 'fundo', 'lado_esq', 'lado_dir', 'medidas_no_rascunho', 'conf_esq', 'conf_dir', 'conf_fundo', 'calcada', 'arvore',
+    'tipo', 'padrao', 'area_casa', 'rec_frente', 'rec_esq', 'rec_dir', 'rec_fundo', 'garagem', 'vagas', 'lado_garagem', 'servico_tipo', 'telhado', 'inclinacao', 'cai_para', 'pe_direito', 'outros', 'obs', 'i_to', 'i_ca', 'i_perm', ...AMB.map(a => 'a_' + a[0])];
+  const inp = (n, rot, d, o = {}) => `<label>${rot}${o.dica ? ` <small>${o.dica}</small>` : ''}<input name="${n}" value="${esc(d[n] ?? o.v ?? '')}" ${o.num ? 'inputmode="decimal"' : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></label>`;
+  const sel = (n, rot, d, ops, v) => `<label>${rot}<select name="${n}">${Object.entries(ops).map(([k, t]) => `<option value="${k}"${(d[n] ?? v) === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+
+  async function telaForm(id) {
+    let p = { id: null, status: 'rascunho', dados: {}, obs: '' }, fotos = [], arq = null;
+    if (id && id !== 'novo') {
+      const { data, error } = await sb().from('projetos_pedidos').select('*').eq('id', id).single();
+      if (error || !data) return `<p class="empty">Projeto não encontrado.</p>`;
+      p = data;
+      const fr = await sb().from('projetos_fotos').select('id,img').eq('pedido_id', id).order('criado_em'); fotos = fr.data || [];
+      if (p.projeto_id) { const ar = await sb().from('projetos_arq').select('id,nome,dxf').eq('id', p.projeto_id).maybeSingle(); arq = ar.data; }
+    }
+    const d = p.dados || {}; let resp = {}; try { resp = JSON.parse(localStorage.getItem('rv_resp') || '{}'); } catch { }
+    const travado = ['enviado', 'gerando'].includes(p.status);
+    setTimeout(() => iniciar(p.id), 30);
+    return `${CSS}<form class="rv" id="frv" data-id="${esc(p.id || '')}" autocomplete="off"><h1>${p.id ? esc(p.titulo || 'Projeto') : 'Novo projeto'}</h1>
+<p class="muted">Padrão Prefeitura de Rio Verde - GO. ${selo(p.status)}</p>
+${p.status === 'pronto' && arq ? `<div class="okk"><b>Projeto completo pronto.</b><div class="bts"><button type="button" class="btn buy" onclick="__abrirProjeto('${esc(arq.id)}',this)">Abrir projeto (PDF)</button>${arq.dxf ? `<button type="button" class="btn" data-rvdxf="${esc(arq.id)}">Baixar DXF</button>` : ''}</div></div>` : ''}
+${p.status === 'ajuste' && p.obs ? `<div class="alerta"><b>O Claude pediu:</b> ${esc(p.obs)}</div>` : ''}
+${travado ? '<div class="alerta">Enviado para o Claude desenhar. Para mudar algo, toque em "Voltar para rascunho" no fim da página.</div>' : ''}
+<fieldset><legend>Rascunho à mão (opcional)</legend><p class="dica">Tire a foto do papel de cima, com boa luz. Pode mandar até 4 fotos.</p>
+<div class="bts"><label class="btn" style="flex-direction:row;position:relative">Tirar foto<input type="file" accept="image/*" capture="environment" data-rvfoto style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label><label class="btn ghost" style="flex-direction:row;position:relative">Escolher da galeria<input type="file" accept="image/*" multiple data-rvfoto style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label></div>
+<div class="fotos" id="rvfotos">${fotos.map(f => `<figure><img src="${f.img}" alt="Rascunho"><button type="button" data-rvdelfoto="${f.id}" aria-label="Apagar foto">×</button></figure>`).join('')}</div></fieldset>
+<fieldset><legend>Proprietário</legend><div class="g2">${inp('proprietario', 'Nome do proprietário', d)}${inp('cpf', 'CPF', d, { dica: '(opcional)' })}</div></fieldset>
+<fieldset><legend>Endereço do lote</legend><div class="g2"><label>Cidade<select name="cidade" disabled><option>Rio Verde - GO</option></select></label>${inp('rua', 'Rua', d, { ph: 'Rua ...' })}${inp('numero', 'Número', d, { dica: '(se tiver)' })}${inp('quadra', 'Quadra', d)}${inp('lote', 'Lote', d)}${inp('bairro', 'Bairro / loteamento', d)}
+${sel('zona', 'Zona (Certidão de Uso do Solo)', d, ZONAS, 'ns')}${sel('esquina', 'Lote de esquina?', d, { nao: 'Não', sim: 'Sim' }, 'nao')}${inp('rua2', 'Rua da lateral (se esquina)', d)}
+${sel('rumo', 'A frente do lote fica virada para', d, RUMO_TXT, 'S')}</div></fieldset>
+<fieldset><legend>Medidas do lote (m)</legend><p class="dica">Sempre olhando da rua, de frente para o lote.</p><div class="g2">${inp('testada', 'Frente (testada)', d, { num: 1, ph: '10,00' })}${inp('fundo', 'Fundo', d, { num: 1, ph: '10,00' })}${inp('lado_esq', 'Lado esquerdo', d, { num: 1, ph: '25,00' })}${inp('lado_dir', 'Lado direito', d, { num: 1, ph: '25,00' })}</div>
+<label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" name="medidas_no_rascunho" style="width:auto"${d.medidas_no_rascunho ? ' checked' : ''}> As medidas estão no rascunho</label></fieldset>
+<fieldset><legend>Confrontantes</legend><p class="dica">Quem é o vizinho, olhando da rua de frente para a casa. Ex.: Lote 17, Rua X, Área verde.</p><div class="g2">${inp('conf_esq', 'Lado esquerdo', d, { ph: 'Lote 17' })}${inp('conf_dir', 'Lado direito', d, { ph: 'Lote 19' })}${inp('conf_fundo', 'Fundo', d, { ph: 'Lote 08' })}</div></fieldset>
+<fieldset><legend>Casa</legend><div class="g2">${sel('tipo', 'Tipo', d, { terrea: 'Térrea', sobrado: 'Sobrado' }, 'terrea')}${sel('padrao', 'Padrão', d, { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }, 'medio')}${inp('area_casa', 'Área da casa (m²)', d, { num: 1, dica: '(vazio = eu estimo)' })}${inp('pe_direito', 'Pé-direito (m)', d, { num: 1, v: '2,80' })}
+${sel('telhado', 'Cobertura', d, Object.fromEntries(Object.entries(TELHA).map(([k, v]) => [k, v[0]])), 'fibro')}${inp('inclinacao', 'Inclinação (%)', d, { num: 1, dica: '(vazio = padrão)' })}${sel('cai_para', 'Água do telhado cai para', d, { frente: 'Frente', fundo: 'Fundo', esq: 'Lado esquerdo', dir: 'Lado direito' }, 'fundo')}</div></fieldset>
+<fieldset><legend>Recuos (m)</legend><p class="dica">Rio Verde: frente 3,00. Lados e fundo 1,50 com janela, ou 0 (na divisa) com parede sem abertura.</p><div class="g2">${inp('rec_frente', 'Frente', d, { num: 1, v: '3,00' })}${inp('rec_esq', 'Lado esquerdo', d, { num: 1, v: '1,50' })}${inp('rec_dir', 'Lado direito', d, { num: 1, v: '1,50' })}${inp('rec_fundo', 'Fundo', d, { num: 1, v: '1,50' })}</div></fieldset>
+<fieldset><legend>Ambientes</legend><div class="amb">${AMB.map(([k, n, pad]) => `<label>${n}<input name="a_${k}" inputmode="numeric" value="${esc(d['a_' + k] ?? pad)}"></label>`).join('')}</div>
+<div class="g2" style="margin-top:10px">${sel('garagem', 'Garagem', d, { coberta: 'Coberta', descoberta: 'Descoberta', nao: 'Não tem' }, 'descoberta')}${inp('vagas', 'Vagas', d, { num: 1, v: '1' })}${sel('lado_garagem', 'Lado da garagem', d, { esq: 'Esquerdo', dir: 'Direito' }, 'esq')}${sel('servico_tipo', 'Área de serviço', d, { coberta: 'Coberta', descoberta: 'Descoberta' }, 'coberta')}</div>
+<label style="margin-top:10px">Outros ambientes ou pedidos<textarea name="outros" rows="2" placeholder="Ex.: closet na suíte, churrasqueira">${esc(d.outros || '')}</textarea></label></fieldset>
+<fieldset><legend>Calçada</legend><div class="g2">${inp('calcada', 'Largura do passeio (m)', d, { num: 1, v: '2,50' })}${sel('arvore', 'Árvore na calçada', d, { sim: 'Sim, pequeno porte', nao: 'Não' }, 'sim')}</div></fieldset>
+<fieldset><legend>Responsável técnico</legend><p class="dica">Fica guardado só neste aparelho e sai no carimbo.</p><div class="g2"><label>Nome<input name="resp_nome" value="${esc(resp.nome || '')}"></label><label>CREA<input name="resp_reg" value="${esc(resp.reg || '')}" placeholder="CREA-GO ..."></label></div></fieldset>
+<fieldset><legend>Índices (zona residencial)</legend><p class="dica">Padrão da LC 5.478/2008. Mude só se a certidão disser outro valor.</p><div class="g2">${inp('i_to', 'Ocupação máx. (%)', d, { num: 1, v: String(RV.to) })}${inp('i_ca', 'Aproveitamento', d, { num: 1, v: String(RV.ca) })}${inp('i_perm', 'Permeável mín. (%)', d, { num: 1, v: String(RV.perm) })}</div></fieldset>
+<label>Observações para o Claude<textarea name="obs" rows="3" placeholder="Ex.: cozinha americana, suíte no fundo">${esc(d.obs || '')}</textarea></label>
+<fieldset><legend>Conferência automática</legend><div id="rvconf"></div><div class="prev" id="rvprev"></div></fieldset>
+<div class="bts"><button type="button" class="btn" data-rvsalvar>Salvar</button><button type="button" class="btn" data-rvpdf>Baixar pré-projeto (PDF)</button><button type="button" class="btn" data-rvdxfpre>Baixar pré-projeto (DXF)</button>
+${travado ? '<button type="button" class="btn ghost" data-rvvoltar>Voltar para rascunho</button>' : '<button type="button" class="btn buy" data-rvenviar>Enviar para o Claude desenhar</button>'}${p.id ? '<button type="button" class="btn ghost" data-rvapagar>Apagar projeto</button>' : ''}</div>
+<p class="dica">O pré-projeto sai na hora, aqui no celular. Planta, cortes, fachada e 3D: toque em Enviar e me peça no chat "desenha o projeto de Rio Verde".</p></form>`;
+  }
+
+  function lerForm(f) {
+    const d = {};
+    for (const n of CAMPOS) { const el = f.elements[n]; if (!el) continue; d[n] = el.type === 'checkbox' ? el.checked : el.value.trim(); }
+    d.resp = { nome: f.elements.resp_nome.value.trim(), reg: f.elements.resp_reg.value.trim() };
+    return d;
+  }
+  function titulo(d) { return [d.proprietario || 'Sem nome', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : ''].filter(Boolean).join(' · '); }
+  function atualizar(f) {
+    const d = lerForm(f), o = calc(d);
+    const box = document.getElementById('rvconf'), pv = document.getElementById('rvprev'); if (!box) return;
+    if (!o.L) { box.innerHTML = '<p class="dica">Preencha frente, fundo e lados do lote para conferir.</p>'; pv.innerHTML = ''; return; }
+    box.innerHTML = `<div class="num"><div>Terreno<b>${br(o.L.area)} m²</b></div><div>Casa (estimada)<b>${br(o.areaCasa, 0)} m²</b></div><div>Ocupação<b>${br(o.to, 1)}%</b></div><div>Permeável mín.<b>${br(o.permMin, 1)} m²</b></div><div>Caixa de recarga<b>${br(o.recarga)} m³</b></div><div>Cabe nos recuos<b>${br(o.areaEdif, 0)} m²</b></div></div>
+${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).join('') : '<div class="okk" style="margin-top:8px">Dentro dos índices de Rio Verde.</div>'}`;
+    pv.innerHTML = svg(folha(d, o).D);
+  }
+  async function salvar(f, status) {
+    const d = lerForm(f); localStorage.setItem('rv_resp', JSON.stringify(d.resp)); const dados = { ...d }; delete dados.resp;
+    const row = { titulo: titulo(d), dados, atualizado_em: new Date().toISOString() }; if (status) row.status = status;
+    let id = f.dataset.id;
+    if (id) { const { error } = await sb().from('projetos_pedidos').update(row).eq('id', id); if (error) throw new Error('Não consegui salvar. Entre como dono e tente de novo.'); }
+    else { const { data, error } = await sb().from('projetos_pedidos').insert(row).select('id').single(); if (error) throw new Error('Não consegui salvar. Entre como dono e tente de novo.'); id = data.id; f.dataset.id = id; history.replaceState(null, '', '#/projetos/rv/' + id); }
+    return id;
+  }
+  function faltando(d, temFoto) {
+    const f = [];
+    for (const [k, n] of [['proprietario', 'proprietário'], ['rua', 'rua'], ['quadra', 'quadra'], ['lote', 'lote'], ['bairro', 'bairro'], ['conf_esq', 'confrontante esquerdo'], ['conf_dir', 'confrontante direito'], ['conf_fundo', 'confrontante do fundo']]) if (!d[k]) f.push(n);
+    if (!lote(d) && !(d.medidas_no_rascunho && temFoto)) f.push('medidas do lote');
+    return f;
+  }
+  let tAtual = 0;
+  function iniciar() { const f = document.getElementById('frv'); if (f) atualizar(f); }
+  document.addEventListener('input', ev => { const f = ev.target.closest && ev.target.closest('#frv'); if (!f) return; clearTimeout(tAtual); tAtual = setTimeout(() => atualizar(f), 250); });
+  document.addEventListener('change', async ev => {
+    const inpF = ev.target.closest && ev.target.closest('[data-rvfoto]'); if (!inpF) return;
+    const f = document.getElementById('frv'); const files = [...(inpF.files || [])]; inpF.value = ''; if (!files.length) return;
+    try {
+      const atuais = document.querySelectorAll('#rvfotos figure').length; if (atuais + files.length > 4) throw new Error('Até 4 fotos por projeto.');
+      aviso('Enviando a foto…');
+      const id = await salvar(f);
+      for (const file of files) {
+        const img = await comprimir(file);
+        const { data, error } = await sb().from('projetos_fotos').insert({ pedido_id: id, img, nome: file.name.slice(0, 80) }).select('id').single();
+        if (error) throw new Error('Não consegui guardar a foto.');
+        document.getElementById('rvfotos').insertAdjacentHTML('beforeend', `<figure><img src="${img}" alt="Rascunho"><button type="button" data-rvdelfoto="${data.id}" aria-label="Apagar foto">×</button></figure>`);
+      }
+      aviso('Foto guardada.');
+    } catch (e) { aviso(e.message); }
+  });
+  document.addEventListener('click', async ev => {
+    const t = ev.target.closest && ev.target.closest('[data-rvsalvar],[data-rvpdf],[data-rvdxfpre],[data-rvenviar],[data-rvvoltar],[data-rvapagar],[data-rvdelfoto],[data-rvdxf]'); if (!t) return;
+    const f = document.getElementById('frv'); if (!dono()) { location.hash = '#/entrar'; return; }
+    const txt = t.textContent;
+    try {
+      if (t.dataset.rvdxf != null) { t.textContent = 'Baixando…'; await baixarDxfPronto(t.dataset.rvdxf); return; }
+      if (t.dataset.rvdelfoto) { if (!confirm('Apagar esta foto?')) return; const { error } = await sb().from('projetos_fotos').delete().eq('id', t.dataset.rvdelfoto); if (error) throw new Error('Não consegui apagar.'); t.closest('figure').remove(); return; }
+      const d = lerForm(f), o = calc(d);
+      if (t.hasAttribute('data-rvsalvar')) { t.textContent = 'Salvando…'; await salvar(f); aviso('Salvo.'); }
+      else if (t.hasAttribute('data-rvpdf')) { if (!o.L) throw new Error('Preencha as medidas do lote.'); t.textContent = 'Gerando PDF…'; const { D } = folha(d, o); baixar(await pdf(D, titulo(d)), nomeArq(d) + '.pdf'); salvar(f).catch(() => { }); }
+      else if (t.hasAttribute('data-rvdxfpre')) { if (!o.L) throw new Error('Preencha as medidas do lote.'); const { D, esc } = folha(d, o); baixar(dxf(D, esc), nomeArq(d) + '.dxf'); aviso(`DXF em metros: a implantação está em tamanho real (folha na escala 1:${esc}).`); }
+      else if (t.hasAttribute('data-rvenviar')) {
+        const fl = faltando(d, document.querySelectorAll('#rvfotos figure').length > 0);
+        if (fl.length) throw new Error('Falta preencher: ' + fl.join(', ') + '.');
+        t.textContent = 'Enviando…'; await salvar(f, 'enviado'); aviso('Enviado. Me peça no chat: desenha o projeto de Rio Verde.'); render && render();
+      }
+      else if (t.hasAttribute('data-rvvoltar')) { await salvar(f, 'rascunho'); render && render(); }
+      else if (t.hasAttribute('data-rvapagar')) { if (!confirm('Apagar este projeto e as fotos?')) return; const { error } = await sb().from('projetos_pedidos').delete().eq('id', f.dataset.id); if (error) throw new Error('Não consegui apagar.'); location.hash = '#/projetos/rv'; }
+    } catch (e) { aviso(e.message); } finally { if (t.isConnected) t.textContent = txt; }
+  });
+  async function baixarDxfPronto(id) {
+    const { data, error } = await sb().from('projetos_arq').select('dxf,chave,nome').eq('id', id).single(); if (error || !data?.dxf) throw new Error('DXF não encontrado.');
+    const r = await fetch(data.dxf + '?t=' + Date.now()); const buf = new Uint8Array(await r.arrayBuffer());
+    const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(data.chave), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']);
+    const out = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    baixar(new Blob([out], { type: 'application/dxf' }), (data.nome || 'PROJETO').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase() + '.dxf');
+  }
+
+  // rotas: #/projetos/rv e #/projetos/rv/<id|novo>
+  const base = R.projetos;
+  R.projetos = async (qs, a, b) => {
+    if (a !== 'rv') return base(qs, a, b);
+    if (!dono()) { location.hash = '#/entrar'; return ''; }
+    return b ? telaForm(b) : telaLista();
+  };
+  window.__rv = { calc, folha, svg, dxf, lote, pdf };
+})();
