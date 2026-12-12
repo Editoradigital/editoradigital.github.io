@@ -36,35 +36,54 @@ if (!r.ok) throw new Error('Supabase respondeu ' + r.status);
 const livros = (await r.json()).filter(b => okId(b.id) && b.title);
 if (!livros.length) throw new Error('nenhum livro publicado: nada foi alterado');
 
-const CSS = `*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f6fa;color:#14161f;line-height:1.55}
-a{color:inherit}header{background:linear-gradient(120deg,#0b0f2a,#2a1260 55%,#0f3b55);padding:14px 18px}header a{color:#fff;text-decoration:none;font-weight:800;font-size:1.25rem;letter-spacing:.2px;display:inline-flex;gap:10px;align-items:center}
-header img{width:34px;height:34px}header b{background:linear-gradient(90deg,#6ff3ff,#c86bff);-webkit-background-clip:text;background-clip:text;color:transparent}
-main{max-width:860px;margin:0 auto;padding:18px}.topo{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:18px;align-items:start}
-.topo img{width:100%;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);aspect-ratio:2/3;object-fit:cover;background:#ddd}
-.cat{display:inline-block;background:#ece6ff;color:#5b3fc0;font-weight:700;font-size:.78rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
-h1{font-size:1.6rem;line-height:1.2;margin:8px 0 4px}.sub{color:#555;margin:0 0 10px}.meta{color:#666;font-size:.88rem}
-.preco{font-size:1.7rem;font-weight:800;margin:10px 0}.preco s{font-size:1rem;color:#888;font-weight:500;margin-right:8px}
-.bts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid #d5d8e3;background:#fff}
-.bt.comprar{background:#ffc400;border-color:#ffc400;color:#111}.bt.zap{background:#1fa855;border-color:#1fa855;color:#fff}
-.desc{background:#fff;border-radius:14px;padding:16px 18px;margin-top:16px;white-space:pre-line}h2{font-size:1.15rem;margin:22px 0 10px}
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}.grade a{text-decoration:none;background:#fff;border-radius:12px;padding:8px;font-size:.86rem;font-weight:600}
-.grade img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px;background:#ddd}.grade span{display:block;color:#1f8a62;font-weight:800}
-article{background:#fff;border-radius:16px;padding:20px 20px 8px;font-size:1.04rem}article h2{font-size:1.22rem;margin:26px 0 8px}article ul{padding-left:20px}article li{margin:4px 0}
-.dica{background:#fff8d6;border-left:4px solid #ffc400;padding:12px 14px;border-radius:10px;margin:14px 0}.tag{display:inline-block;background:#e0f7fb;color:#0e7490;font-weight:700;font-size:.76rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
-.livrobox{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center;background:#f3f0ff;border-radius:14px;padding:12px;margin:14px 0;text-decoration:none}.livrobox img{width:90px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.livrobox b{display:block}.livrobox span{color:#1f8a62;font-weight:800}.livrobox em{font-style:normal;display:inline-block;margin-top:6px;background:#ffc400;color:#111;font-weight:800;padding:6px 12px;border-radius:10px;font-size:.88rem}
-.posts{display:grid;gap:14px}.posts a{display:block;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none}.posts b{display:block;font-size:1.08rem;margin:6px 0 4px}.posts small{color:#666}nav.mini{font-size:.86rem;margin-bottom:8px}nav.mini a{color:#5b3fc0}
-.box{background:#fff;border-radius:14px;padding:12px 18px}.box ul{margin:6px 0;padding-left:20px}.box li{margin:5px 0}.box p{margin:6px 0}.garante{color:#1f8a62;font-weight:700}
-footer{text-align:center;color:#777;font-size:.82rem;padding:26px 12px}@media(max-width:560px){.topo{grid-template-columns:1fr}.topo img{max-width:220px;margin:0 auto;display:block}h1{font-size:1.4rem}}
-@media(prefers-color-scheme:dark){body{background:#0f1117;color:#e9eaf0}.box{background:#1a1d27}.garante{color:#5fd3a0}article,.posts a{background:#1a1d27}.posts small{color:#a7abb8}.dica{background:#2a2614}.livrobox{background:#221d3a}.tag{background:#0f3340;color:#7fe3f5}nav.mini a{color:#cbbcff}.desc,.grade a,.bt{background:#1a1d27;border-color:#2c3040;color:#e9eaf0}.bt.comprar{background:#ffc400;color:#111}.bt.zap{background:#1fa855;color:#fff}.sub,.meta{color:#a7abb8}.cat{background:#2a2350;color:#cbbcff}}`;
+const CSS = `.sp main{max-width:860px;margin:0 auto;padding:18px;line-height:1.55}main a{color:inherit}
+.sp .topo{display:grid;grid-template-columns:minmax(130px,220px) 1fr;gap:18px;align-items:start}
+.sp .topo img{width:100%;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);aspect-ratio:2/3;object-fit:cover;background:var(--surface2)}
+.scat{display:inline-block;background:#ece6ff;color:#5b3fc0;font-weight:700;font-size:.78rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.sp main h1{font-size:1.6rem;line-height:1.2;margin:8px 0 4px;letter-spacing:-.01em}.sp .sub{color:var(--muted);margin:0 0 10px}.sp .meta{color:var(--muted);font-size:.88rem}
+.sp .preco{font-size:1.7rem;font-weight:800;margin:10px 0}.sp .preco s{font-size:1rem;color:var(--muted);font-weight:500;margin-right:8px}
+.sp .bts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.sp main .bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.sp main .bt.comprar{background:#ffc400;border-color:#ffc400;color:#111}.sp main .bt.zap{background:#1fa855;border-color:#1fa855;color:#fff}
+.sp .desc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px;white-space:pre-line}.sp main h2{font-size:1.15rem;margin:22px 0 10px;letter-spacing:-.01em}
+.sp .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}.sp .grade a{text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:.86rem;font-weight:600;color:var(--ink)}
+.sp .grade img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px;background:var(--surface2)}.sp .grade span{display:block;color:#1f8a62;font-weight:800}
+.sp article{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 20px 8px;font-size:1.04rem}.sp article h2{font-size:1.22rem;margin:26px 0 8px}.sp article ul{padding-left:20px}.sp article li{margin:4px 0}
+.sp .dica{background:#fff8d6;border-left:4px solid #ffc400;padding:12px 14px;border-radius:10px;margin:14px 0}.stag{display:inline-block;background:#e0f7fb;color:#0e7490;font-weight:700;font-size:.76rem;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.sp .livrobox{display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center;background:#f3f0ff;border-radius:14px;padding:12px;margin:14px 0;text-decoration:none}.sp .livrobox img{width:90px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.sp .livrobox b{display:block}.sp .livrobox span{color:#1f8a62;font-weight:800}.sp .livrobox em{font-style:normal;display:inline-block;margin-top:6px;background:#ffc400;color:#111;font-weight:800;padding:6px 12px;border-radius:10px;font-size:.88rem}
+.sp .posts{display:grid;gap:14px}.sp .posts a{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-decoration:none;color:var(--ink)}.sp .posts b{display:block;font-size:1.08rem;margin:6px 0 4px}.sp .posts small{color:var(--muted)}.sp nav.mini{font-size:.86rem;margin-bottom:8px}.sp nav.mini a{color:#5b3fc0}
+.sp .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 18px}.sp .box ul{margin:6px 0;padding-left:20px}.sp .box li{margin:5px 0}.sp .box p{margin:6px 0}.sp .garante{color:#1f8a62;font-weight:700}
+@media(max-width:560px){.sp .topo{grid-template-columns:1fr}.sp .topo img{max-width:220px;margin:0 auto;display:block}.sp main h1{font-size:1.4rem}}
+[data-theme=dark] .scat{background:#2a2350;color:#cbbcff}[data-theme=dark] .stag{background:#0f3340;color:#7fe3f5}[data-theme=dark] .sp .dica{background:#2a2614}[data-theme=dark] .sp .livrobox{background:#221d3a}
+[data-theme=dark] .sp nav.mini a{color:#cbbcff}[data-theme=dark] .sp .garante,[data-theme=dark] .sp .grade span,[data-theme=dark] .sp .livrobox span{color:#5fd3a0}`;
 
-const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+// mesmo topo e rodapé da loja (index.html): quem chega pelo Google vê o site completo
+const VER = (readFileSync(join(RAIZ, 'index.html'), 'utf8').match(/app\.css\?v=(\d+)/) || [, '1'])[1];
+const IC_CASA = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>';
+const IC_MENU = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+const RISCO = '<svg class="risco" viewBox="0 0 220 16" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#6ff3ff" stop-opacity=".2"/><stop offset=".15" stop-color="#22c7ff"/><stop offset=".6" stop-color="#8a5bff"/><stop offset=".92" stop-color="#ff4fd8"/><stop offset="1" stop-color="#fff"/></linearGradient><filter id="rgl" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#rgl)"><path d="M2,6 C30,13 55,2 90,8 S165,13 214,7" stroke="url(#rg)" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="90" cy="8" r="2.2" fill="#6ff3ff"/><circle cx="150" cy="10.6" r="2" fill="#a78bfa"/><circle cx="214" cy="7" r="3.2" fill="#fff"/></g></svg>';
+const CARRINHO = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/></svg>';
+const LUPA = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
+// aba: 'todos', 'academia' ou 'medicao' marca a aba ativa como na loja
+const topo = aba => {
+  const abas = [['/#/publicar', 'Publique seu livro', 'bt-publicar so-cel'], ['/#/', `${IC_CASA} Início`, ''], ['/#/catalogo', `${IC_MENU} Todos`, aba === 'todos' ? 'on' : ''], ['/#/academia', 'Academia', aba === 'academia' ? 'on' : ''], ['/medicao-obra/', 'Medição de Obra', ''], ['/#/catalogo?cat=infantil', 'Infantil', ''],
+    ...Object.entries(CATS).filter(([k]) => k !== 'infantil').map(([k, n]) => [`/#/catalogo?cat=${k}`, n, ''])];
+  return `<div class="simbar">Compra segura pelo Mercado Pago.</div>
+<header class="top"><div class="hline"></div><div class="wrap tr1"><a href="/" class="logo"><span class="mark"><img src="/marca-pena.svg" alt="Editora Digital"></span><span class="lg">Editora<b>Digital</b></span>${RISCO}</a>
+<form class="sbar" id="busca" role="search" action="/"><select id="bcat" aria-label="Categoria"><option value="">Todos</option>${Object.entries(CATS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><input id="bq" placeholder="Pesquisar e-books e livros" aria-label="Pesquisar"><button class="lupa" aria-label="Pesquisar">${LUPA}</button></form>
+<nav class="acts"><a href="/#/publicar" class="bt-publicar hide-s">Publique seu livro</a><a id="conta" href="/#/entrar"><small>Olá, faça login</small><b>Conta</b></a><a href="/#/conta" class="hide-s"><small>Meus</small><b>Pedidos</b></a><a href="/#/carrinho" class="cart" aria-label="Carrinho">${CARRINHO}<span id="qtd" class="qtd">0</span><b>Carrinho</b></a><button class="icon-btn" id="tema" aria-label="Tema claro ou escuro">☾</button></nav></div>
+<div class="tr2"><div class="wrap strip" id="strip">${abas.map(([h, t, c]) => `<a href="${h}"${c ? ` class="${c}"` : ''}>${t}</a>`).join('')}</div></div></header>`;
+};
+const cabeca = ({ titulo, desc, url, img, extra = '', ogTitulo = titulo, aba = '' }) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titulo)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><meta name="robots" content="index,follow">
 <link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="product"><meta property="og:site_name" content="Editora Digital"><meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="${esc(ogTitulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image">${extra}<style>${CSS}</style></head><body>
-<header><a href="/"><img src="/marca-pena.svg" alt="">Editora <b>Digital</b></a></header>`;
-const rodape = `<footer><a href="/livros/">Livros</a> · <a href="/blog/">Blog</a> · <a href="/ferramentas/">Calculadoras</a> · <a href="/academia/">Calorias e IMC</a> · <a href="/medicao-obra/">Medição de Obra</a> · <a href="/#/contato">Fale conosco</a> · <a href="/#/termos">Termos e trocas</a> · <a href="/#/privacidade">Privacidade</a><br>Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</footer><script src="/visita.js" defer></script></body></html>`;
+<meta name="twitter:card" content="summary_large_image"><script>try{var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/globals.css?v=${VER}"><link rel="stylesheet" href="/app.css?v=${VER}">${extra}<style>${CSS}</style></head><body class="sp">
+${topo(aba)}`;
+const rodape = `<footer class="ftr2"><div class="wrap">
+<nav class="ftr-links"><a href="/#/publicar"><b>Publique seu livro</b></a><a href="/livros/">Todos os livros</a><a href="/blog/">Blog</a><a href="/ferramentas/">Calculadoras grátis</a><a href="/academia/">Calorias e IMC</a><a href="/medicao-obra/">Medição de Obra</a><a href="/#/contato">Fale conosco</a><a href="/#/termos">Termos e trocas</a><a href="/#/privacidade">Privacidade</a><a href="/#/conta">Minha conta</a></nav>
+<p class="ftr-legal">Editora Digital · CNPJ 66.439.729/0001-77 · Compra segura pelo Mercado Pago · Acesso liberado na sua conta assim que o pagamento é confirmado.</p></div></footer><script src="/topo.js?v=${VER}" defer></script><script src="/visita.js" defer></script></body></html>`;
 
 const cartao = b => `<a href="/livro/${b.id}/"><img src="${esc(capa(b))}" alt="Capa de ${esc(b.title)}" loading="lazy">${esc(b.title)}<span>${brl(b.price_cents)}</span></a>`;
 
@@ -108,7 +127,7 @@ for (const b of livros) {
   const recebe = [`E-book em PDF${b.pages ? ` com ${b.pages} páginas` : ''}, para ler no site ou baixar`, 'Ouça o livro em voz alta no leitor do site', ...bonus.map(x => `Bônus: ${x.nome}`), 'Liberado na sua conta assim que o Pix ou o cartão for aprovado'];
   const html = cabeca({ titulo, desc, url, img: capa(b), ogTitulo: `${b.title} | E-book em PDF por ${brl(b.price_cents)}`, extra: `<meta property="og:image:alt" content="Capa do e-book ${esc(b.title)}"><meta property="product:price:amount" content="${(b.price_cents / 100).toFixed(2)}"><meta property="product:price:currency" content="BRL"><script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }) + `
 <main><div class="topo"><img src="${esc(capa(b))}" alt="Capa do e-book ${esc(b.title)}"><div>
-<span class="cat">${esc(cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
+<span class="scat">${esc(cat)}</span><h1>${esc(b.title)}</h1>${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
 <div class="meta">E-book em PDF${b.pages ? ` · ${b.pages} páginas` : ''} · ${esc(b.author || 'Editora Digital')}</div>
 <div class="preco">${promo ? `<s>${brl(promo)}</s>` : ''}${brl(b.price_cents)}</div>
 <div class="bts"><a class="bt comprar" href="/#/comprar/${b.id}">Comprar agora</a><a class="bt zap" href="${esc(zap)}" target="_blank" rel="noopener">Compartilhar no WhatsApp</a></div>
@@ -126,7 +145,7 @@ ${ap ? `<h2>O que você vai aprender</h2><div class="box"><p><b>Para quem é:</b
 
 // catálogo estático (ajuda o Google a achar todos os livros)
 const porCat = Object.entries(CATS).map(([k, n]) => [n, livros.filter(b => b.cat === k)]).filter(([, l]) => l.length);
-const cat = cabeca({ titulo: 'Todos os e-books | Editora Digital', desc: 'Catálogo completo de e-books em PDF da Editora Digital: negócios, finanças, agronegócio, carreira, saúde, idiomas e livros infantis.', url: `${SITE}/livros/`, img: `${SITE}/og-editora.jpg` }) +
+const cat = cabeca({ titulo: 'Todos os e-books | Editora Digital', desc: 'Catálogo completo de e-books em PDF da Editora Digital: negócios, finanças, agronegócio, carreira, saúde, idiomas e livros infantis.', url: `${SITE}/livros/`, img: `${SITE}/og-editora.jpg`, aba: 'todos' }) +
   `<main><h1>Todos os e-books</h1>${porCat.map(([n, l]) => `<h2>${esc(n)}</h2><div class="grade">${l.map(cartao).join('')}</div>`).join('')}<p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape;
 mkdirSync(join(RAIZ, 'livros'), { recursive: true });
 grava(join(RAIZ, 'livros', 'index.html'), cat, `${SITE}/livros/`);
@@ -155,11 +174,11 @@ if (AC) {
   const livrosAc = AC.LIVROS.map(id => livros.find(b => b.id === id)).filter(Boolean);
   const blocoLivros = livrosAc.length ? `<h2>Leituras sobre o assunto</h2><div class="grade">${livrosAc.map(cartao).join('')}</div>` : '';
   const avisoFonte = `<p class="acd-aviso">${esc(AC.AVISO)}</p><p class="meta">Calorias e nutrientes por 100 g: ${esc(AC.FONTE)}. As medidas caseiras (colher, unidade, fatia) são aproximadas. Faixas do IMC: Organização Mundial da Saúde (OMS).</p>`;
-  const estilo = `<style>${AC.CSS}.acd-cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:14px 0}.acd-cards a{display:grid;gap:4px;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none;border:2px solid #1f8a52}.acd-cards b{font-size:1.1rem}
-.acd-tabela{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:.92rem}.acd-tabela th,.acd-tabela td{text-align:left;padding:9px 10px;border-bottom:1px solid #e6e8ef}.acd-tabela td:not(:first-child),.acd-tabela th:not(:first-child){text-align:right;white-space:nowrap}.acd-tabela a{color:#5b3fc0}
-.acd-grande{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.acd-grande div{flex:1;min-width:150px;background:#fff;border-radius:14px;padding:14px 16px}.acd-grande b{display:block;font-size:2rem;line-height:1.15}.acd-grande span{color:#666;font-size:.88rem}
-.acd-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.acd-links a{background:#fff;border-radius:999px;padding:7px 12px;text-decoration:none;font-size:.88rem;font-weight:600}
-@media(prefers-color-scheme:dark){.acd-cards a,.acd-tabela,.acd-grande div,.acd-links a{background:#1a1d27}.acd-tabela th,.acd-tabela td{border-color:#2c3040}.acd-tabela a{color:#cbbcff}.acd-grande span{color:#a7abb8}}</style>`;
+  const estilo = `<style>${AC.CSS}.acd-cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:14px 0}.acd-cards a{display:grid;gap:4px;background:var(--surface);color:var(--ink);border-radius:14px;padding:16px 18px;text-decoration:none;border:2px solid #1f8a52}.acd-cards b{font-size:1.1rem}
+.acd-tabela{width:100%;border-collapse:collapse;background:var(--surface);border-radius:12px;overflow:hidden;font-size:.92rem}.acd-tabela th,.acd-tabela td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}.acd-tabela td:not(:first-child),.acd-tabela th:not(:first-child){text-align:right;white-space:nowrap}.acd-tabela a{color:#5b3fc0}
+.acd-grande{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.acd-grande div{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.acd-grande b{display:block;font-size:2rem;line-height:1.15}.acd-grande span{color:var(--muted);font-size:.88rem}
+.acd-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.acd-links a{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 12px;text-decoration:none;font-size:.88rem;font-weight:600}
+[data-theme=dark] .acd-tabela a{color:#cbbcff}</style>`;
   const ogw = h => h.replace('<meta property="og:type" content="product">', '<meta property="og:type" content="website">');
   const migalha = (itens) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: itens.map(([nome, u], i) => ({ '@type': 'ListItem', position: i + 1, name: nome, item: u })) }).replace(/</g, '\\u003c')}</script>`;
   const tabela = lista => `<div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>Alimento</th><th>kcal em 100 g</th><th>Proteína</th><th>Medida caseira</th></tr></thead><tbody>${lista.map(a => `<tr><td><a href="/academia/calorias/${a[0]}/">${esc(a[1])}</a></td><td>${a[3]}</td><td>${nf(a[4])} g</td><td>${a[9] ? `${kp(a)} kcal (${esc(a[8])})` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
@@ -169,7 +188,7 @@ if (AC) {
 
   // hub com a tabela completa
   let url = `${SITE}/academia/`;
-  grava(join(RAIZ, 'academia', 'index.html'), ogw(cabeca({ titulo: 'Tabela de calorias dos alimentos e cálculo do IMC grátis | Editora Digital', desc: `Calorias de ${AC.ALIMENTOS.length} alimentos do dia a dia pela tabela TACO, calculadora de calorias do dia e cálculo do IMC pelas faixas da OMS. Grátis, para quem treina.`, url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', url]]) })) +
+  grava(join(RAIZ, 'academia', 'index.html'), ogw(cabeca({ titulo: 'Tabela de calorias dos alimentos e cálculo do IMC grátis | Editora Digital', desc: `Calorias de ${AC.ALIMENTOS.length} alimentos do dia a dia pela tabela TACO, calculadora de calorias do dia e cálculo do IMC pelas faixas da OMS. Grátis, para quem treina.`, url, img: `${SITE}/og-editora.jpg`, aba: 'academia', extra: estilo + migalha([['Início', SITE + '/'], ['Academia', url]]) })) +
     `<main><nav class="mini"><a href="/">Início</a> › Academia</nav><h1>Calorias dos alimentos e IMC</h1><p class="sub">Para quem treina e quer saber quanto está comendo. Grátis, direto no celular.</p>
 <div class="acd-cards"><a href="/academia/calorias/"><b>Calculadora de calorias do dia</b><span>Escolha os alimentos e as quantidades e veja o total de calorias, proteína, carboidrato e gordura.</span></a><a href="/academia/imc/"><b>Calcular IMC</b><span>Digite peso e altura e veja se está abaixo, no normal ou acima pela tabela da OMS.</span></a></div>
 <h2>Tabela de calorias dos alimentos</h2><p>Valores por 100 g do alimento, da tabela TACO da Unicamp. Toque no nome para ver todos os nutrientes.</p>
@@ -180,7 +199,7 @@ ${avisoFonte}${blocoLivros}<p style="margin-top:22px"><a class="bt comprar" href
   // calculadora de calorias
   url = `${SITE}/academia/calorias/`;
   const populares = ['ovo-cozido', 'peito-de-frango-grelhado', 'arroz-branco-cozido', 'feijao-carioca-cozido', 'banana-prata', 'batata-doce-cozida', 'pao-frances', 'aveia-em-flocos', 'patinho-grelhado', 'tapioca-com-manteiga', 'cuscuz-de-milho', 'atum-em-lata'].map(s => AC.porSlug[s]).filter(Boolean);
-  grava(join(RAIZ, 'academia', 'calorias', 'index.html'), ogw(cabeca({ titulo: 'Calculadora de calorias dos alimentos grátis (tabela TACO) | Editora Digital', desc: 'Some as calorias do que você comeu no dia: escolha os alimentos e as quantidades e veja calorias, proteína, carboidrato e gordura. Dados da tabela TACO. Grátis.', url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calculadora de calorias', url]]) })) +
+  grava(join(RAIZ, 'academia', 'calorias', 'index.html'), ogw(cabeca({ titulo: 'Calculadora de calorias dos alimentos grátis (tabela TACO) | Editora Digital', desc: 'Some as calorias do que você comeu no dia: escolha os alimentos e as quantidades e veja calorias, proteína, carboidrato e gordura. Dados da tabela TACO. Grátis.', url, img: `${SITE}/og-editora.jpg`, aba: 'academia', extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calculadora de calorias', url]]) })) +
     `<main style="max-width:980px"><nav class="mini"><a href="/academia/">Academia</a> › Calorias</nav><h1>Calculadora de calorias do dia</h1><p class="sub">Busque o alimento, toque em + e ajuste a quantidade em gramas ou em medida caseira. O total aparece na hora.</p>
 <div id="acdbox"><noscript>Ative o JavaScript para usar a calculadora. A <a href="/academia/">tabela de calorias</a> funciona sem ele.</noscript></div>
 ${avisoFonte}<h2>Mais buscados</h2><div class="acd-links">${populares.map(a => `<a href="/academia/calorias/${a[0]}/">Calorias: ${esc(a[1])}</a>`).join('')}</div>
@@ -192,7 +211,7 @@ ${script(`var q=new URLSearchParams(location.search).get('add');A.montarCalorias
   url = `${SITE}/academia/imc/`;
   mkdirSync(join(RAIZ, 'academia', 'imc'), { recursive: true });
   const faixas = [['Menor que 18,5', 'Abaixo do peso'], ['18,5 a 24,9', 'Peso normal'], ['25 a 29,9', 'Sobrepeso'], ['30 a 34,9', 'Obesidade grau I'], ['35 a 39,9', 'Obesidade grau II'], ['40 ou mais', 'Obesidade grau III']];
-  grava(join(RAIZ, 'academia', 'imc', 'index.html'), ogw(cabeca({ titulo: 'Calcular IMC grátis: tabela da OMS e peso ideal para a sua altura | Editora Digital', desc: 'Calcule o seu IMC com peso e altura e veja se está abaixo, no peso normal ou acima pela tabela da OMS, com a faixa de peso para a sua altura. Grátis.', url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calcular IMC', url]]) })) +
+  grava(join(RAIZ, 'academia', 'imc', 'index.html'), ogw(cabeca({ titulo: 'Calcular IMC grátis: tabela da OMS e peso ideal para a sua altura | Editora Digital', desc: 'Calcule o seu IMC com peso e altura e veja se está abaixo, no peso normal ou acima pela tabela da OMS, com a faixa de peso para a sua altura. Grátis.', url, img: `${SITE}/og-editora.jpg`, aba: 'academia', extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calcular IMC', url]]) })) +
     `<main><nav class="mini"><a href="/academia/">Academia</a> › IMC</nav><h1>Calcular IMC</h1><p class="sub">Digite o seu peso e a sua altura. O resultado mostra o número do IMC e a faixa da OMS.</p>
 <div id="acdbox"><noscript>Ative o JavaScript para calcular. A conta está explicada logo abaixo.</noscript></div>
 <h2>Tabela do IMC (OMS, adultos)</h2><div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>IMC</th><th style="text-align:left">Faixa</th></tr></thead><tbody>${faixas.map(([a, b]) => `<tr><td style="text-align:left">${a}</td><td style="text-align:left">${b}</td></tr>`).join('')}</tbody></table></div>
@@ -210,7 +229,7 @@ ${script(`A.montarImc(document.getElementById('acdbox'),{semTabela:true});`)}` +
     const desc = `${a[1]} tem ${a[3]} kcal em 100 g${a[9] ? ` (cerca de ${kp(a)} kcal por ${a[8]})` : ''}, com ${nf(a[4])} g de proteína, ${nf(a[5])} g de carboidrato e ${nf(a[6])} g de gordura, pela tabela TACO.`;
     const linha = (rot, v, un) => `<tr><td>${rot}</td><td>${nf(v)} ${un}</td>${a[9] ? `<td>${nf(v * a[9] / 100)} ${un}</td>` : ''}</tr>`;
     const parecidos = AC.ALIMENTOS.filter(x => x[2] === a[2] && x[0] !== a[0]);
-    const html = ogw(cabeca({ titulo, desc, url, img: `${SITE}/og-editora.jpg`, extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calorias dos alimentos', SITE + '/academia/calorias/'], [a[1], url]]) })) +
+    const html = ogw(cabeca({ titulo, desc, url, img: `${SITE}/og-editora.jpg`, aba: 'academia', extra: estilo + migalha([['Início', SITE + '/'], ['Academia', SITE + '/academia/'], ['Calorias dos alimentos', SITE + '/academia/calorias/'], [a[1], url]]) })) +
       `<main><nav class="mini"><a href="/academia/">Academia</a> › <a href="/academia/calorias/">Calorias</a> › ${esc(gNome[a[2]])}</nav><h1>Calorias: ${esc(a[1])}</h1>
 <div class="acd-grande"><div><b>${a[3]} kcal</b><span>em 100 g</span></div>${a[9] ? `<div><b>${kp(a)} kcal</b><span>${esc(p)}, medida aproximada</span></div>` : ''}</div>
 <div style="overflow-x:auto"><table class="acd-tabela"><thead><tr><th>Nutriente</th><th>100 g</th>${a[9] ? `<th>${esc(p)}</th>` : ''}</tr></thead><tbody>
@@ -249,14 +268,14 @@ for (const a of ARTIGOS) {
     author: { '@type': 'Organization', name: 'Editora Digital', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'Editora Digital', logo: { '@type': 'ImageObject', url: SITE + '/apple-touch-icon.png' } } };
   const outros = [...ARTIGOS.filter(x => x.slug !== a.slug && x.tag === a.tag), ...ARTIGOS.filter(x => x.tag !== a.tag)].slice(0, 4);
   const html = cabeca({ titulo: `${a.titulo} | Blog Editora Digital`, desc: a.desc, url, img, extra: `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` }).replace('<meta property="og:type" content="product">', '<meta property="og:type" content="article">') +
-    `<main><nav class="mini"><a href="/blog/">Blog</a> › ${esc(a.tag)}</nav><span class="tag">${esc(a.tag)}</span><h1>${esc(a.titulo)}</h1><p class="meta">Editora Digital · ${dataBR(a.data)}</p>
+    `<main><nav class="mini"><a href="/blog/">Blog</a> › ${esc(a.tag)}</nav><span class="stag">${esc(a.tag)}</span><h1>${esc(a.titulo)}</h1><p class="meta">Editora Digital · ${dataBR(a.data)}</p>
 <article>${corpoHtml(a.corpo)}</article>
-<h2>Leia também</h2><div class="posts">${outros.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
+<h2>Leia também</h2><div class="posts">${outros.map(x => `<a href="/blog/${x.slug}/"><span class="stag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
 <p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a> <a class="bt" href="/livros/">Ver todos os livros</a></p></main>` + rodape;
   mkdirSync(join(RAIZ, 'blog', a.slug), { recursive: true }); grava(join(RAIZ, 'blog', a.slug, 'index.html'), html, url, a.atualizado || a.data);
 }
 grava(join(RAIZ, 'blog', 'index.html'), cabeca({ titulo: 'Blog da Editora Digital: e-books, renda extra, negócios e carreira', desc: 'Artigos práticos sobre como criar e vender e-books, renda extra, preço de venda, pequenos negócios e carreira.', url: `${SITE}/blog/`, img: `${SITE}/og-editora.jpg` }) +
-  `<main><h1>Blog da Editora Digital</h1><p class="sub">Guias práticos e gratuitos para ganhar dinheiro, organizar o negócio e crescer na carreira.</p><div class="posts">${ARTIGOS.map(x => `<a href="/blog/${x.slug}/"><span class="tag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
+  `<main><h1>Blog da Editora Digital</h1><p class="sub">Guias práticos e gratuitos para ganhar dinheiro, organizar o negócio e crescer na carreira.</p><div class="posts">${ARTIGOS.map(x => `<a href="/blog/${x.slug}/"><span class="stag">${esc(x.tag)}</span><b>${esc(x.titulo)}</b><small>${esc(x.desc)}</small></a>`).join('')}</div>
 <p style="margin-top:22px"><a class="bt comprar" href="/">Abrir a loja</a></p></main>` + rodape, `${SITE}/blog/`);
 
 const L = u => mod[u] || antes[u] || hoje;
