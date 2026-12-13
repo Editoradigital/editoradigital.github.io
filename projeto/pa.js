@@ -53,17 +53,26 @@
 
   // ---------- norma de Rio Verde (Lei 5.478/2008, Tabela I; Código de Obras; LC 294/2023) ----------
   function regras(L) {
-    const r = [
+    // lote estreito (5 x 25 até 6,99 de frente): modelo do projeto aprovado em Rio Verde
+    const prof = L.fr ? L.area / L.fr : 0, estreito = L.fr >= 4.99 && L.fr < 7;
+    const calc = ['Calçada 2,50 m', 'Ipê-mirim junto ao meio-fio, rampa do carro só na linha do meio-fio e faixa livre para cadeirante.'];
+    const r = estreito ? [
+      ['Casa no fundo', 'Encosta no fundo e num lado, com parede sem janela. A garagem fica na frente.'],
+      ['1,50 m', 'Só do lado das janelas. É a faixa por onde entram luz e ar.'],
+      [br(L.area * 0.7, 0) + ' m²', 'Área máxima no chão (70% do lote).'],
+      [br(L.area * 0.2, 0) + ' m²', 'De grama ou terra (20% do lote). A garagem com placas e grama conta.'],
+      ['Caixa de recarga', 'Guarda a água da chuva. Fica na frente, ao lado da garagem.'],
+      calc
+    ] : [
       ['3,00 m', 'Recuo da frente: a casa fica 3 m para dentro do lote.'],
       ['1,50 m', 'Dos vizinhos, na parede com janela. Sem janela pode encostar.'],
       [br(L.area * 0.7, 0) + ' m²', 'Área máxima no chão (70% do lote).'],
       [br(L.area * 0.2, 0) + ' m²', 'De grama ou terra (20% do lote), para a chuva entrar.'],
       ['Caixa de recarga', 'Guarda a água da chuva. Já vai no projeto.'],
-      ['Calçada 2,50 m', 'Com árvore, lixeira e 1,20 m livre para cadeirante.']
+      calc
     ];
     const av = [];
-    if (L.fr < 10 || L.area < 360) av.push('Lote menor que o padrão da lei (10 m de frente e 360 m²). É comum em loteamentos; o engenheiro confere na certidão de uso do solo.');
-    if (L.fr < 7) av.push(`Lote estreito: sem janela nas laterais, a casa pode encostar nos dois vizinhos e usar os ${br(L.fr)} m de largura. Só o lado que tiver janela virada para o vizinho precisa afastar 1,50 m.`);
+    if (L.fr && (L.fr < 4.99 || prof < 24.99)) av.push('Lote abaixo do mínimo de 5 x 25 m. O engenheiro confere na certidão de uso do solo antes de desenhar.');
     return { r, av };
   }
 
@@ -394,12 +403,14 @@ ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div c
   }
 
   // exemplo aberto: o que o cliente recebe na hora (lote 12 x 30)
-  rotas.exemplo = async () => {
-    const d = { testada: 12, fundo: 12, lado_esq: 30, lado_dir: 30, area_lote: 360, proprietario: 'Seu nome', rua: 'Rua do seu lote', quadra: '10', lote: '05', bairro: 'Seu bairro', conf_esq: 'Lote 04', conf_dir: 'Lote 06', conf_fundo: 'Lote 12', calcada: 2.5, tipo: 'terrea' };
+  rotas.exemplo = async b => {
+    const Lx = (b && lerTerreno(decodeURIComponent(b))) || { fr: 12, fu: 12, e: 30, d: 30, area: 360 };
+    const d = { testada: Lx.fr, fundo: Lx.fu, lado_esq: Lx.e, lado_dir: Lx.d, area_lote: Lx.area, garagem: 'descoberta', proprietario: 'Seu nome', rua: 'Rua do seu lote', quadra: '10', lote: '05', bairro: 'Seu bairro', conf_esq: 'Lote 04', conf_dir: 'Lote 06', conf_fundo: 'Lote 12', calcada: 2.5, tipo: 'terrea' };
     _pos.push(() => preProjeto(d));
     return `<div class="form-top"><h1>Exemplo de pré-projeto</h1><a href="#/">Voltar</a></div>
 <p class="mut" style="margin:0 0 12px">É isto que aparece na hora em que você envia o rascunho, já com as medidas do seu lote. Toque na folha para ampliar.</p>
 <section class="cx"><div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto de exemplo</figcaption></figure></div></section>
+${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O que a lei de Rio Verde pede <small>${br(Lx.fr)} x ${br(Lx.e)} m · ${br(Lx.area)} m²</small></h3><div class="regras">${r.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>`; })()}
 <a class="bt bt-p bt-w" href="#/novo">Começar meu projeto</a>`;
   };
 

@@ -62,13 +62,22 @@
     return { area: Math.round(s * 1.22), lista };
   }
   function calc(d) {
-    const L = lote(d), rc = recuos(d), est = areaEstimada(d);
+    const L = lote(d), est = areaEstimada(d); let rc = recuos(d);
     const areaCasa = num(d.area_casa) > 0 ? num(d.area_casa) : est.area;
     const pav = d.tipo === 'sobrado' ? 2 : 1;
     const proj = d.tipo === 'sobrado' ? Math.round(areaCasa * 0.55) : areaCasa;
     const idx = { to: num(d.i_to) || RV.to, ca: num(d.i_ca) || RV.ca, perm: num(d.i_perm) || RV.perm };
     const o = { L, rc, est, areaCasa, proj, pav, idx, alertas: [] };
     if (!L) return o;
+    // lote estreito (5 x 25 até 6 x 30): modelo do projeto aprovado em Rio Verde.
+    // Casa no fundo, encostada no fundo e numa lateral (parede sem janela = muro);
+    // 1,50 m só do lado das janelas; garagem descoberta no recuo da frente.
+    const prof = Math.min(L.Le, L.Ld), temRec = ['rec_frente', 'rec_esq', 'rec_dir', 'rec_fundo'].some(k => isFinite(num(d[k])));
+    o.estreito = L.W >= 4.99 && L.W < 7 && prof >= 20;
+    if (o.estreito && !temRec) {
+      o.ladoJanela = d.lado_janela === 'dir' ? 'dir' : 'esq';
+      rc = { f: RV.recF, e: o.ladoJanela === 'esq' ? RV.recL : 0, r: o.ladoJanela === 'dir' ? RV.recL : 0, b: 0 }; o.rc = rc;
+    }
     o.edif = inset(L.P, [rc.f, rc.r, rc.b, rc.e]);
     const e = o.edif; o.larg = Math.min(e[1][0], e[2][0]) - Math.max(e[0][0], e[3][0]); o.prof = Math.min(e[2][1], e[3][1]) - Math.max(e[0][1], e[1][1]);
     o.areaEdif = Math.max(0, o.larg) * Math.max(0, o.prof);
@@ -83,7 +92,10 @@
     if (o.ca > idx.ca) al.push(`Aproveitamento ${br(o.ca)} passa de ${br(idx.ca, 1)} (precisa de outorga onerosa).`);
     if (proj > o.areaEdif + 0.5) al.push(`A casa (${br(proj, 0)} m² de projeção) não cabe dentro dos recuos (${br(o.areaEdif, 0)} m²). Pense em sobrado ou recuos menores.`);
     if (o.permDisp < o.permMin) al.push(`Sobra pouca área permeável (precisa de ${br(o.permMin, 1)} m²). A caixa de recarga pode complementar (art. 124 da Lei 5.318/2007).`);
-    if (L.area < 200) al.push('Lote pequeno: confira o lote mínimo do loteamento.');
+    if (L.W < 4.99) al.push(`Frente de ${br(L.W)} m: o lote mínimo é 5 x 25 m.`);
+    if (o.estreito && prof < 25) al.push(`Lote de ${br(L.W)} x ${br(prof)} m: o lote mínimo é 5 x 25 m.`);
+    if (o.estreito && o.larg > 0) { const pc = Math.min(o.prof, proj / o.larg), frente = prof - pc; if (frente < 4.99) al.push(`Sobram ${br(frente)} m na frente: o carro precisa de 5,00 m. Diminua a casa ou pense em sobrado.`); }
+    if (L.area < 200 && !o.estreito) al.push('Lote pequeno: confira o lote mínimo do loteamento.');
     return o;
   }
 
@@ -146,16 +158,41 @@
       const k = 1000 / esc, ox = area.x + (area.w - bx * k) / 2, oy = area.y + (calc + 4.5) * k + (area.h - lh * k) / 2;
       const T = p => [ox + p[0] * k, oy + p[1] * k];
       const P = L.P.map(T);
-      // calçada (só na largura do lote) e rua
+      // calçada padrão de Rio Verde (modelo do projeto aprovado): só na largura do lote,
+      // acesso do carro só na linha do meio-fio, Ipê-mirim em canteiro junto ao meio-fio, faixa livre
       const c0 = T([0, -calc]), c1 = T([L.W, 0]);
-      D.R(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1], { w: 0.25, ly: 'CALCADA', fill: '#f4f1ea' });
+      D.R(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1], { w: 0.25, ly: 'CALCADA', fill: '#dcdcdc' });
       D.L(c0[0], c0[1], c1[0], c0[1], { w: 0.5, ly: 'CALCADA' }); D.L(c0[0], c0[1] - 0.15 * k, c1[0], c0[1] - 0.15 * k, { w: 0.18, ly: 'CALCADA' });
-      D.T((c0[0] + c1[0]) / 2, c0[1] + (c1[1] - c0[1]) * 0.62, `PASSEIO PÚBLICO ${br(calc)} m  i = 2% a 5%`, 2.2, { al: 'c', ly: 'CALCADA' });
+      for (const xx of [0, L.W]) { const q = T([xx, -calc - 0.15]), q2 = T([xx, 0]); D.L(q[0], q[1], q2[0], q2[1], { w: 0.35, ly: 'LOTE' }); }
       D.T((c0[0] + c1[0]) / 2, c0[1] - 0.15 * k - 6, String(d.rua || 'RUA').toUpperCase(), 3.5, { al: 'c', b: 1 });
-      const ladoGar = d.lado_garagem === 'dir' ? 'dir' : 'esq';
-      const tx = ladoGar === 'dir' ? Math.min(1.2, L.W * 0.2) : L.W - Math.min(1.2, L.W * 0.2), arv = T([tx, -calc + 0.55]);
-      if (d.arvore !== 'nao') arvore(D, arv[0], arv[1], 0.9 * k);
-      if (d.garagem && d.garagem !== 'nao') { const gx = ladoGar === 'dir' ? L.W - 3.6 : 0.6, g0 = T([gx, -calc]), g1 = T([gx + 3.0, -calc + 0.5]); D.R(g0[0], g0[1], g1[0] - g0[0], g1[1] - g0[1], { w: 0.18, ly: 'CALCADA', dash: [1.5, 1] }); D.T((g0[0] + g1[0]) / 2, g1[1] + 1.5, 'REBAIXO DO MEIO-FIO', 1.6, { al: 'c', ly: 'CALCADA' }); }
+      const ladoGar = o.estreito && o.ladoJanela ? (o.ladoJanela === 'esq' ? 'dir' : 'esq') : (d.lado_garagem === 'dir' ? 'dir' : 'esq');
+      const temGar = d.garagem !== 'nao', can = L.W < 6 ? 0.70 : 0.80, faixaS = Math.max(0.5, can + 0.05);
+      // acesso p/ carro: rampa só na linha do meio-fio (0,50 m), com seta
+      let ax0 = 0, ax1 = 0;
+      if (temGar) {
+        const aw = Math.max(2.4, Math.min(3.0, L.W - can - 0.9)); ax0 = ladoGar === 'dir' ? L.W - 0.30 - aw : 0.30; ax1 = ax0 + aw;
+        const tr = [[ax0 - 0.2, -calc], [ax1 + 0.2, -calc], [ax1, -calc + 0.5], [ax0, -calc + 0.5]].map(T);
+        D.P(tr, { w: 0.25, ly: 'CALCADA', fill: '#ffffff' }); D.hach(tr, Math.PI / 4, 1.2, { ly: 'CALCADA', cor: '#777777' });
+        const am = (ax0 + ax1) / 2, s0 = T([am, -calc - 0.10]), s1 = T([am, -calc + 1.75]);
+        D.L(s0[0], s0[1], s1[0], s1[1], { w: 0.5, ly: 'CALCADA' }); D.P([[s1[0], s1[1] + 2.6], [s1[0] - 1.3, s1[1]], [s1[0] + 1.3, s1[1]]], { w: 0.2, ly: 'CALCADA', fill: '#111111' });
+        const tt = T([am, -calc + 1.15]); D.R(tt[0] - 10.5, tt[1] - 1.6, 21, 3.8, { w: 0.01, ly: 'CALCADA', fill: '#dcdcdc', cor: '#dcdcdc' }); D.T(tt[0], tt[1] - 0.6, 'ACESSO P/ CARRO', 1.8, { al: 'c', b: 1, ly: 'CALCADA' });
+      }
+      // Ipê-mirim (pequeno porte) em canteiro junto ao meio-fio, do lado oposto ao acesso
+      if (d.arvore !== 'nao') {
+        const kx = ladoGar === 'dir' ? 0.30 : L.W - 0.30 - can, q0 = T([kx, -calc + 0.05]), q1 = T([kx + can, -calc + 0.05 + can]);
+        D.R(q0[0], q0[1], q1[0] - q0[0], q1[1] - q0[1], { w: 0.3, ly: 'ARVORE', fill: '#c8e6c0', cor: '#2e7d32' });
+        const ac = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; arvore(D, ac[0], ac[1], 0.62 * k);
+        const lx = ladoGar === 'dir' ? c0[0] - 14 : c1[0] + 14, ly = c0[1] + 1.4 * k;
+        D.L(ac[0], ac[1], lx + (ladoGar === 'dir' ? 1 : -1), ly, { w: 0.18, ly: 'TEXTO' });
+        D.T(lx, ly - 0.8, 'IPÊ MIRIM', 2.4, { al: ladoGar === 'dir' ? 'r' : 'l', b: 1 });
+        D.T(lx, ly - 4.0, 'canteiro ' + br(can) + ' x ' + br(can), 1.8, { al: ladoGar === 'dir' ? 'r' : 'l' });
+      }
+      // faixa livre (cadeirante) e rótulo da calçada, fora do lote para não cobrir o desenho
+      const fl = calc - faixaS, sx = ladoGar === 'dir' ? c1[0] + 4 : c0[0] - 4, al2 = ladoGar === 'dir' ? 'l' : 'r';
+      D.T(sx, c0[1] + 0.62 * calc * k, `CALÇADA ${br(calc)} m`, 2.4, { al: al2, b: 1, ly: 'CALCADA' });
+      D.T(sx, c0[1] + 0.62 * calc * k - 3.4, `faixa livre ${br(fl)} m`, 1.9, { al: al2, ly: 'CALCADA' });
+      D.T(sx, c0[1] + 0.62 * calc * k - 6.4, 'i = 2% a 5%', 1.9, { al: al2, ly: 'CALCADA' });
+      o.calcada = { largura: calc, acesso: temGar ? [ax0, ax1] : null, canteiro: can, faixaLivre: fl };
       // lote
       D.P(P, { w: 0.7, ly: 'LOTE' });
       // recuos
@@ -163,13 +200,21 @@
       D.P(E, { w: 0.25, ly: 'RECUO', dash: [3, 1.5], cor: '#c0392b' });
       // mancha da edificação
       if (o.proj > 0 && o.larg > 0) {
-        const largM = Math.min(o.larg, Math.max(5, Math.sqrt(o.proj * 0.85))), profM = Math.min(o.prof, o.proj / largM);
-        const x0 = ladoGar === 'dir' ? Math.max(o.edif[0][0], o.edif[3][0]) : Math.min(o.edif[1][0], o.edif[2][0]) - largM, y0 = Math.max(o.edif[0][1], o.edif[1][1]);
+        const est = o.estreito && o.ladoJanela;
+        const largM = est ? o.larg : Math.min(o.larg, Math.max(5, Math.sqrt(o.proj * 0.85))), profM = Math.min(o.prof, o.proj / largM);
+        const x0 = est ? Math.max(o.edif[0][0], o.edif[3][0]) : ladoGar === 'dir' ? Math.max(o.edif[0][0], o.edif[3][0]) : Math.min(o.edif[1][0], o.edif[2][0]) - largM;
+        const y0 = est ? Math.min(o.edif[2][1], o.edif[3][1]) - profM : Math.max(o.edif[0][1], o.edif[1][1]);
+        if (est) modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d);
         const m = [[x0, y0], [x0 + largM, y0], [x0 + largM, y0 + profM], [x0, y0 + profM]].map(T); o.fundoCasa = y0 + profM;
         D.P(m, { w: 0.5, ly: 'EDIF', fill: '#ececec' }); D.hach(m, Math.PI / 4, 2.2, { ly: 'HACH', cor: '#9a9a9a' });
         const mc = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2];
-        D.R(mc[0] - 30, mc[1] - 6, 60, 12, { w: 0.13, ly: 'TEXTO', fill: '#ffffff' });
-        D.T(mc[0], mc[1] + 1.2, 'PROJEÇÃO DA EDIFICAÇÃO', 2.5, { al: 'c', b: 1 }); D.T(mc[0], mc[1] - 3, `cerca de ${br(o.proj, 1)} m² (a definir)`, 2.2, { al: 'c' });
+        if (Math.abs(m[1][0] - m[0][0]) >= 64) {
+          D.R(mc[0] - 30, mc[1] - 6, 60, 12, { w: 0.13, ly: 'TEXTO', fill: '#ffffff' });
+          D.T(mc[0], mc[1] + 1.2, 'PROJEÇÃO DA EDIFICAÇÃO', 2.5, { al: 'c', b: 1 }); D.T(mc[0], mc[1] - 3, `cerca de ${br(o.proj, 1)} m² (a definir)`, 2.2, { al: 'c' });
+        } else { // casa estreita: rótulo em pé
+          D.R(mc[0] - 6, mc[1] - 30, 12, 60, { w: 0.13, ly: 'TEXTO', fill: '#ffffff' });
+          D.T(mc[0] - 1.2, mc[1], 'PROJEÇÃO DA EDIFICAÇÃO', 2.5, { al: 'c', b: 1, r: 90 }); D.T(mc[0] + 3, mc[1], `cerca de ${br(o.proj, 1)} m² (a definir)`, 2.2, { al: 'c', r: 90 });
+        }
       }
       // área permeável indicativa no fundo (atrás da casa)
       const fy = (o.fundoCasa || Math.min(o.edif[2][1], o.edif[3][1])) + 1.0;
@@ -207,7 +252,7 @@
     D.tabela(35, 165, [70, 16], rows.slice(0, 14), { titulo: 'PROGRAMA DE NECESSIDADES', rh: 4.6 });
     const tl = TELHA[d.telhado] || TELHA.fibro, incl = num(d.inclinacao) || tl[1];
     D.tabela(130, 165, [62, 42], [['Item', 'Definição'], ['Tipo', d.tipo === 'sobrado' ? 'Sobrado (2 pav.)' : 'Térrea'], ['Padrão', { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }[d.padrao] || 'Médio'], ['Cobertura', tl[0].replace('Telha ', '')], ['Inclinação', `${br(incl, 0)}%`], ['Pé-direito', `${br(num(d.pe_direito) || 2.8)} m`], ['Garagem', d.garagem === 'coberta' ? `Coberta, ${d.vagas || 1} vaga(s)` : d.garagem === 'descoberta' ? `Descoberta, ${d.vagas || 1} vaga(s)` : 'Não'], ['Lado da garagem', d.lado_garagem === 'dir' ? 'Direito' : 'Esquerdo'], ['Área de serviço', d.servico_tipo === 'descoberta' ? 'Descoberta' : 'Coberta']], { titulo: 'DEFINIÇÕES DO PROJETO', rh: 4.6 });
-    const notas = ['Declividade transversal do passeio: mínimo 2%, máximo 5%.', 'Revestimento do passeio antiderrapante e sem degraus.', 'Declividade longitudinal acompanhando a topografia da rua.', 'Rampa de veículo só na faixa do meio-fio.', 'Não haverá desnível entre os passeios vizinhos.', 'Passeio somente na largura do lote (IN 01/2021).', 'Árvore de pequeno porte, sem atrapalhar a passagem.'];
+    const notas = ['Não é permitido ter rampas na calçada, apenas na linha do meio-fio.', 'Declividade longitudinal acompanhando a topografia da rua.', 'Declividade transversal: mínimo 2% e máximo 5%.', 'Pavimentação antiderrapante, sem degraus.', 'Calçada só na largura do lote, sem desnível com os vizinhos.', 'Faixa livre de no mínimo 1,20 m para cadeirante (NBR 9050).', 'Plantio da árvore (Ipê-mirim) conforme IN nº 001/2021.'];
     D.tabela(240, 165, [140], [['NOTAS DO PASSEIO PÚBLICO']].concat(notas.map(n => [n])), { rh: 4.6, h: 2.1 });
     const gerais = ['Pré-projeto gerado do questionário. Planta, cortes e fachada', 'vêm no projeto completo.', 'Índices pela LC 5.478/2008 (zonas residenciais).', 'Conferir a zona na Certidão de Uso do Solo.', 'Beiral até 1,20 m não entra na taxa de ocupação.', 'Caixa de recarga: 1 m³ para cada 200 m² cobertos.', 'Medidas em metros. Conferir no local.'];
     D.tabela(390, 165, [125], [['NOTAS GERAIS']].concat(gerais.map(n => [n])), { rh: 4.6, h: 2.1 });
@@ -239,6 +284,24 @@
     y -= 14; D.R(x, y, w, 14, { w: 0.35, ly: 'CARIMBO' }); [[0, 'ESCALA', o.L ? `1:${esc}` : '-'], [46, 'DATA', dt], [92, 'FOLHA', '01/01'], [138, 'FORMATO', 'A1']].forEach(([dx, a, b]) => { if (dx) D.L(x + dx, y, x + dx, y + 14, { w: 0.18, ly: 'CARIMBO' }); D.T(x + dx + 2, y + 10, a, 2, { cor: '#555555' }); D.T(x + dx + 2, y + 3.5, b, 3, { b: 1 }); });
     D.R(x, 10, w, y - 10, { w: 0.35, ly: 'CARIMBO' }); D.T(x + 2, y - 3.6, 'APROVAÇÃO DA PREFEITURA', 2, { cor: '#555555' });
     return { D, esc };
+  }
+  function modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d) {
+    // faixa de 1,50 m das janelas (lado oposto à parede encostada)
+    const jan = o.ladoJanela, fx0 = jan === 'esq' ? 0 : L.W - RV.recL, fx1 = fx0 + RV.recL;
+    const f0 = T([fx0, y0]), f1 = T([fx1, y0 + profM]);
+    D.R(f0[0], f0[1], f1[0] - f0[0], f1[1] - f0[1], { w: 0.18, ly: 'RECUO', dash: [1.5, 1], cor: '#2e8b57' });
+    D.T((f0[0] + f1[0]) / 2, (f0[1] + f1[1]) / 2, `FAIXA ${br(RV.recL)} m - JANELAS`, 1.9, { al: 'c', r: 90, b: 1, cor: '#2e8b57' });
+    const wx = jan === 'esq' ? L.W : 0, w0 = T([wx, y0]), w1 = T([wx, y0 + profM]);
+    D.T(w0[0] + (jan === 'esq' ? 3.2 : -3.2), (w0[1] + w1[1]) / 2, 'ENCOSTA NA DIVISA (PAREDE SEM JANELA)', 1.8, { al: 'c', r: jan === 'esq' ? -90 : 90 });
+    // garagem descoberta no recuo da frente (placas de concreto com grama = área permeável)
+    if (d.garagem !== 'nao' && y0 >= 4.99) {
+      const gw = Math.min(2.6, L.W - 0.6), gx = jan === 'esq' ? L.W - 0.3 - gw : 0.3, g0 = T([gx, 0.15]), g1 = T([gx + gw, 0.15 + Math.min(5.0, y0 - 0.15)]);
+      D.R(g0[0], g0[1], g1[0] - g0[0], g1[1] - g0[1], { w: 0.25, ly: 'GARAGEM', dash: [2, 1] });
+      const gc = [(g0[0] + g1[0]) / 2, (g0[1] + g1[1]) / 2];
+      D.T(gc[0], gc[1] + 1.5, 'GARAGEM', 2.2, { al: 'c', b: 1 }); D.T(gc[0], gc[1] - 1.8, 'DESCOBERTA', 2.0, { al: 'c' }); D.T(gc[0], gc[1] - 4.8, 'placas + grama', 1.7, { al: 'c', cor: '#2e8b57' });
+      const cx = jan === 'esq' ? 0.25 : L.W - 1.25, cy = 0.6;
+      if (L.W - gw - 0.6 >= 1.2) { const c0 = T([cx, cy]), c1 = T([cx + 1.0, cy + 1.0]); D.R(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1], { w: 0.25, ly: 'RECARGA', fill: '#e3f2fd' }); D.L(c0[0], c0[1], c1[0], c1[1], { w: 0.13, ly: 'RECARGA' }); D.L(c0[0], c1[1], c1[0], c0[1], { w: 0.13, ly: 'RECARGA' }); D.T(c1[0] + (jan === 'esq' ? 1.2 : -11.5), (c0[1] + c1[1]) / 2 - 0.7, 'CX. RECARGA', 1.6, { b: 1 }); }
+    }
   }
   function arvore(D, cx, cy, r) {
     const p = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, rr = r * (i % 2 ? 0.86 : 1); p.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
