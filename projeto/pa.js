@@ -151,7 +151,8 @@ ${c.whatsapp ? `<p class="peq" style="margin:14px 0 0"><a target="_blank" rel="n
     return { fr, fu, e, d, area: ((fr + fu) / 2) * ((e + d) / 2) };
   }
   const endTxt = o => [o.rua, o.numero ? 'nº ' + o.numero : '', o.quadra ? 'Qd ' + o.quadra : '', o.lote ? 'Lt ' + o.lote : '', o.bairro].filter(Boolean).join(', ');
-  const terTxt = L => L ? `${br(L.fr)} x ${br(L.e)} m · ${br(L.area, 0)} m²` : '';
+  const mt = n => Number.isInteger(n) ? String(n) : br(n);
+  const terTxt = L => L ? `${mt(L.fr)} x ${mt(L.e)} m · ${br(L.area, 0)} m²` : '';
   function faltaCad(o) {
     const nome = String(o.nome || '').trim().replace(/\s+/g, ' ');
     if (nome.length < 5 || nome.split(' ').length < 2) return ['nome', 'Digite o nome completo do proprietário.'];
