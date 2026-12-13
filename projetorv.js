@@ -181,7 +181,7 @@
       if (d.arvore !== 'nao') {
         const kx = ladoGar === 'dir' ? 0.30 : L.W - 0.30 - can, q0 = T([kx, -calc + 0.05]), q1 = T([kx + can, -calc + 0.05 + can]);
         D.R(q0[0], q0[1], q1[0] - q0[0], q1[1] - q0[1], { w: 0.3, ly: 'ARVORE', fill: '#c8e6c0', cor: '#2e7d32' });
-        const ac = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; arvore(D, ac[0], ac[1], 0.62 * k);
+        const ac = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; arvore(D, ac[0], ac[1], 0.5 * can * k);
         const lx = ladoGar === 'dir' ? c0[0] - 14 : c1[0] + 14, ly = c0[1] + 1.4 * k;
         D.L(ac[0], ac[1], lx + (ladoGar === 'dir' ? 1 : -1), ly, { w: 0.18, ly: 'TEXTO' });
         D.T(lx, ly - 0.8, 'IPÊ MIRIM', 2.4, { al: ladoGar === 'dir' ? 'r' : 'l', b: 1 });
@@ -197,14 +197,14 @@
       D.P(P, { w: 0.7, ly: 'LOTE' });
       // recuos
       const E = o.edif.map(T);
-      D.P(E, { w: 0.25, ly: 'RECUO', dash: [3, 1.5], cor: '#c0392b' });
+      if (!(o.estreito && o.ladoJanela)) D.P(E, { w: 0.25, ly: 'RECUO', dash: [3, 1.5], cor: '#c0392b' });
       // mancha da edificação
       if (o.proj > 0 && o.larg > 0) {
         const est = o.estreito && o.ladoJanela;
         const largM = est ? o.larg : Math.min(o.larg, Math.max(5, Math.sqrt(o.proj * 0.85))), profM = Math.min(o.prof, o.proj / largM);
         const x0 = est ? Math.max(o.edif[0][0], o.edif[3][0]) : ladoGar === 'dir' ? Math.max(o.edif[0][0], o.edif[3][0]) : Math.min(o.edif[1][0], o.edif[2][0]) - largM;
         const y0 = est ? Math.min(o.edif[2][1], o.edif[3][1]) - profM : Math.max(o.edif[0][1], o.edif[1][1]);
-        if (est) modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d);
+        if (est) { modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d); o.casaY0 = y0; o.casaX = [x0, x0 + largM]; }
         const m = [[x0, y0], [x0 + largM, y0], [x0 + largM, y0 + profM], [x0, y0 + profM]].map(T); o.fundoCasa = y0 + profM;
         D.P(m, { w: 0.5, ly: 'EDIF', fill: '#ececec' }); D.hach(m, Math.PI / 4, 2.2, { ly: 'HACH', cor: '#9a9a9a' });
         const mc = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2];
@@ -237,8 +237,13 @@
       D.cota(P[3][0], P[3][1], P[0][0], P[0][1], -6, `${br(L.Le)}`);
       D.cota(P[1][0], P[1][1], P[2][0], P[2][1], -6, `${br(L.Ld)}`);
       const rc = o.rc, xm = (E[0][0] + E[1][0]) / 2;
-      D.cota(xm, P[0][1], xm, E[0][1], 0.01, `${br(rc.f)}`, { h: 2 });
-      D.T(E[0][0] + 1.5, E[0][1] + 2, 'LIMITE DOS RECUOS', 1.8, { cor: '#c0392b' });
+      if (o.casaY0 != null) { // modelo estreito: cota da frente até a casa (garagem no recuo)
+        const xc = T([o.casaX[0] + 0.4, 0])[0], yc = T([0, o.casaY0])[1];
+        D.cota(xc, P[0][1], xc, yc, 0.01, `${br(o.casaY0)}`, { h: 2 });
+      } else {
+        D.cota(xm, P[0][1], xm, E[0][1], 0.01, `${br(rc.f)}`, { h: 2 });
+        D.T(E[0][0] + 1.5, E[0][1] + 2, 'LIMITE DOS RECUOS', 1.8, { cor: '#c0392b' });
+      }
       // norte
       norte(D, area.x + area.w - 18, area.y + area.h - 22, RUMO[d.rumo] ?? 180);
       D.C(area.x + 14, area.y + area.h - 8, 6, { w: 0.35 }); D.T(area.x + 14, area.y + area.h - 9.2, '1', 3.5, { al: 'c', b: 1 });
@@ -292,7 +297,7 @@
     D.R(f0[0], f0[1], f1[0] - f0[0], f1[1] - f0[1], { w: 0.18, ly: 'RECUO', dash: [1.5, 1], cor: '#2e8b57' });
     D.T((f0[0] + f1[0]) / 2, (f0[1] + f1[1]) / 2, `FAIXA ${br(RV.recL)} m - JANELAS`, 1.9, { al: 'c', r: 90, b: 1, cor: '#2e8b57' });
     const wx = jan === 'esq' ? L.W : 0, w0 = T([wx, y0]), w1 = T([wx, y0 + profM]);
-    D.T(w0[0] + (jan === 'esq' ? 3.2 : -3.2), (w0[1] + w1[1]) / 2, 'ENCOSTA NA DIVISA (PAREDE SEM JANELA)', 1.8, { al: 'c', r: jan === 'esq' ? -90 : 90 });
+    D.T(w0[0] + (jan === 'esq' ? 12.5 : -12.5), (w0[1] + w1[1]) / 2, 'ENCOSTA NA DIVISA (PAREDE SEM JANELA)', 1.8, { al: 'c', r: jan === 'esq' ? -90 : 90 });
     // garagem descoberta no recuo da frente (placas de concreto com grama = área permeável)
     if (d.garagem !== 'nao' && y0 >= 4.99) {
       const gw = Math.min(2.6, L.W - 0.6), gx = jan === 'esq' ? L.W - 0.3 - gw : 0.3, g0 = T([gx, 0.15]), g1 = T([gx + gw, 0.15 + Math.min(5.0, y0 - 0.15)]);
