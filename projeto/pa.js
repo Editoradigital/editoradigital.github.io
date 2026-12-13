@@ -366,6 +366,12 @@ ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div c
       const dd = { ...d, cpf: cpfMask(d.cpf), calcada: d.calcada || 2.5 };
       const { D } = rv.folha(dd, rv.calc(dd)), svg = rv.svg(D);
       box.querySelector('.peq')?.remove(); box.insertAdjacentHTML('afterbegin', svg); box.dataset.svg = '1';
+      const L = dd.testada && dd.lado_esq ? rv.lote(dd) : null;
+      if (L) { // recorte da implantação, maior, antes da folha inteira
+        const fig = document.createElement('figure'); fig.dataset.svg = '1';
+        fig.innerHTML = svg.replace('viewBox="0 0 841 594"', 'viewBox="35 12 600 410"') + '<figcaption>Implantação do seu lote</figcaption>';
+        box.parentNode.insertBefore(fig, box);
+      }
     } catch { const q = box.querySelector('.peq'); if (q) q.textContent = 'Não consegui montar o pré-projeto agora. Atualize a página.'; }
   }
 
