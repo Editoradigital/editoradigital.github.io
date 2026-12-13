@@ -468,7 +468,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   // ---------- cliques ----------
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
-    if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     const t = ev.target.closest && ev.target.closest('[data-ir],[data-tam],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {

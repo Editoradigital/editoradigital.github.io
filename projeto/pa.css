@@ -120,5 +120,5 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px 40px;min-height:70vh;outli
 html,body{overflow-x:clip}
 
 .linha{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:0}.linha li{position:relative;padding:0 0 14px 26px;display:grid;gap:2px}.linha li::before{content:"";position:absolute;left:5px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--line);box-shadow:0 0 0 3px var(--sf)}.linha li::after{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:var(--line)}.linha li:last-child::after{content:none}.linha li.ok::before{background:var(--ok)}.linha li.av::before{background:var(--acc)}.linha b{font-size:.95rem}.linha span{color:var(--mut);font-size:.9rem}
-.prev.pre figure{cursor:zoom-in}.prev.pre svg{display:block;width:100%;height:auto}.zoom.zsvg{overflow:auto;place-items:start center}.zoom.zsvg svg{width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px}
+.prev.pre figure{cursor:zoom-in}.prev.pre svg{display:block;width:100%;height:auto}.zoom.zsvg{overflow:auto;display:block;place-items:unset}.zoom.zsvg svg{width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px}
 .alerta{margin:10px 0 0}
