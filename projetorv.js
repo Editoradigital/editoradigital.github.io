@@ -58,6 +58,7 @@
     if (d.garagem === 'coberta' && vagas) { s += vagas * 15; lista.push(['Garagem coberta (vagas)', vagas]); }
     else if (d.garagem === 'descoberta' && vagas) lista.push(['Garagem descoberta (vagas)', vagas]);
     if (d.outros) lista.push([String(d.outros).slice(0, 60), '']);
+    if (!s) s = ({ baixo: 55, medio: 70, alto: 110 }[d.padrao] || 70) / 1.22;
     return { area: Math.round(s * 1.22), lista };
   }
   function calc(d) {
@@ -202,7 +203,7 @@
       D.T(area.x + area.w / 2, area.y + area.h / 2, 'Preencha as medidas do lote para desenhar a implantação.', 5, { al: 'c' });
     }
     // ---------------- quadros embaixo
-    const rows = [['Ambiente', 'Qtde']].concat(o.est.lista.length ? o.est.lista.map(([n, q]) => [n, String(q)]) : [['(sem ambientes marcados)', '']]);
+    const rows = [['Ambiente', 'Qtde']].concat(o.est.lista.length ? o.est.lista.map(([n, q]) => [n, String(q)]) : [['Conforme rascunho e observações', '']]);
     D.tabela(35, 165, [70, 16], rows.slice(0, 14), { titulo: 'PROGRAMA DE NECESSIDADES', rh: 4.6 });
     const tl = TELHA[d.telhado] || TELHA.fibro, incl = num(d.inclinacao) || tl[1];
     D.tabela(130, 165, [62, 42], [['Item', 'Definição'], ['Tipo', d.tipo === 'sobrado' ? 'Sobrado (2 pav.)' : 'Térrea'], ['Padrão', { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }[d.padrao] || 'Médio'], ['Cobertura', tl[0].replace('Telha ', '')], ['Inclinação', `${br(incl, 0)}%`], ['Pé-direito', `${br(num(d.pe_direito) || 2.8)} m`], ['Garagem', d.garagem === 'coberta' ? `Coberta, ${d.vagas || 1} vaga(s)` : d.garagem === 'descoberta' ? `Descoberta, ${d.vagas || 1} vaga(s)` : 'Não'], ['Lado da garagem', d.lado_garagem === 'dir' ? 'Direito' : 'Esquerdo'], ['Área de serviço', d.servico_tipo === 'descoberta' ? 'Descoberta' : 'Coberta']], { titulo: 'DEFINIÇÕES DO PROJETO', rh: 4.6 });
@@ -358,6 +359,9 @@
 .rv .okk{background:#e8f6ec;color:#185c2c;border-radius:10px;padding:8px 10px;font-size:.88rem}.rv .prev{border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden;margin-top:10px}
 .rv .num{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.rv .num div{background:var(--card2,#f6f6f8);border-radius:10px;padding:8px}.rv .num b{display:block;font-size:1.05rem}
 .rv .lista .card{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}.rv .st{font-size:.78rem;padding:3px 8px;border-radius:99px;background:#eee;color:#333;white-space:nowrap}
+.rv .lt{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:center;margin-top:8px}.rv .ld{display:flex;flex-direction:column;gap:4px}.rv .ld b{font-size:.85rem}.rv .ld label{font-size:.78rem}.rv .ld input{padding:7px 8px}
+.rv .lt .c{border:2px solid currentColor;border-radius:6px;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.85rem;padding:6px}.rv .rua{grid-column:1/4;text-align:center;font-size:.8rem;font-weight:700;letter-spacing:.04em;padding:6px;border-top:3px solid #888;color:var(--muted)}
+.rv .ck{flex-direction:row!important;align-items:center;gap:8px;margin-top:10px}.rv .ck input{width:auto}.rv details.aj{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;margin:14px 0}.rv details.aj summary{font-weight:700;cursor:pointer}
 .rv .st.info{background:#e6f0ff;color:#174a9c}.rv .st.ok{background:#e3f6e8;color:#17663a}.rv .st.aviso{background:#fff1dc;color:#8a5200}.rv .dica{font-size:.85rem;color:var(--muted)}</style>`;
   const selo = s => { const [t, c] = ST[s] || [s, '']; return `<span class="st ${c}">${t}</span>`; };
 
@@ -392,26 +396,25 @@ ${p.id ? `<p><a class="btn ghost" href="#/projetos/rvcompra/${esc(p.id)}">Ver te
 ${p.status === 'pronto' && arq ? `<div class="okk"><b>Projeto completo pronto.</b><div class="bts"><button type="button" class="btn buy" onclick="__abrirProjeto('${esc(arq.id)}',this)">Abrir projeto (PDF)</button>${arq.dxf ? `<button type="button" class="btn" data-rvdxf="${esc(arq.id)}">Baixar DXF</button>` : ''}</div></div>` : ''}
 ${p.status === 'ajuste' && p.obs ? `<div class="alerta"><b>O Claude pediu:</b> ${esc(p.obs)}</div>` : ''}
 ${travado ? '<div class="alerta">Enviado para o Claude desenhar. Para mudar algo, toque em "Voltar para rascunho" no fim da página.</div>' : ''}
-<fieldset><legend>Rascunho à mão (opcional)</legend><p class="dica">Tire a foto do papel de cima, com boa luz. Pode mandar até 4 fotos.</p>
+<fieldset><legend>1. Proprietário e endereço</legend><div class="g2">${inp('proprietario', 'Nome do proprietário', d)}${inp('cpf', 'CPF', d, { dica: '(opcional)' })}${inp('rua', 'Rua', d, { ph: 'Rua ...' })}${inp('numero', 'Número', d, { dica: '(se tiver)' })}${inp('quadra', 'Quadra', d)}${inp('lote', 'Lote', d)}${inp('bairro', 'Bairro / loteamento', d)}</div></fieldset>
+<fieldset><legend>2. Lote</legend><p class="dica">Olhando da rua, de frente para o lote. Em cada lado: a medida e quem é o vizinho.</p>
+<div class="lt"><div></div><div class="ld"><b>Fundo</b>${inp('fundo', 'Medida (m)', d, { num: 1, ph: '10,00' })}${inp('conf_fundo', 'Vizinho', d, { ph: 'Lote 08' })}</div><div></div>
+<div class="ld"><b>Esquerdo</b>${inp('lado_esq', 'Medida (m)', d, { num: 1, ph: '25,00' })}${inp('conf_esq', 'Vizinho', d, { ph: 'Lote 17' })}</div><div class="c" id="rvlt">Terreno</div><div class="ld"><b>Direito</b>${inp('lado_dir', 'Medida (m)', d, { num: 1, ph: '25,00' })}${inp('conf_dir', 'Vizinho', d, { ph: 'Lote 19' })}</div>
+<div></div><div class="ld"><b>Frente</b>${inp('testada', 'Medida (m)', d, { num: 1, ph: '10,00' })}</div><div></div>
+<div class="rua">RUA · calçada padrão de 2,50 m</div></div>
+<label class="ck"><input type="checkbox" name="medidas_no_rascunho"${d.medidas_no_rascunho ? ' checked' : ''}> As medidas estão no rascunho</label></fieldset>
+<fieldset><legend>3. Casa</legend><div class="g2">${sel('tipo', 'Tipo', d, { terrea: 'Térrea', sobrado: 'Sobrado' }, 'terrea')}${sel('padrao', 'Padrão', d, { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }, 'medio')}${inp('area_casa', 'Área da casa (m²)', d, { num: 1, ph: '70' })}${sel('telhado', 'Cobertura', d, Object.fromEntries(Object.entries(TELHA).map(([k, v]) => [k, v[0]])), 'fibro')}${sel('garagem', 'Garagem', d, { descoberta: 'Descoberta', coberta: 'Coberta', nao: 'Não tem' }, 'descoberta')}${sel('lado_garagem', 'Lado da garagem', d, { esq: 'Esquerdo', dir: 'Direito' }, 'esq')}</div>
+<label style="margin-top:10px">Observações <small>(opcional)</small><textarea name="obs" rows="2" placeholder="Ex.: cozinha americana, suíte no fundo">${esc(d.obs || '')}</textarea></label></fieldset>
+<fieldset><legend>4. Rascunho à mão (opcional)</legend><p class="dica">Tire a foto do papel de cima, com boa luz. Pode mandar até 4 fotos.</p>
 <div class="bts"><label class="btn" style="flex-direction:row;position:relative">Tirar foto<input type="file" accept="image/*" capture="environment" data-rvfoto style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label><label class="btn ghost" style="flex-direction:row;position:relative">Escolher da galeria<input type="file" accept="image/*" multiple data-rvfoto style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label></div>
 <div class="fotos" id="rvfotos">${fotos.map(f => `<figure><img src="${f.img}" alt="Rascunho"><button type="button" data-rvdelfoto="${f.id}" aria-label="Apagar foto">×</button></figure>`).join('')}</div></fieldset>
-<fieldset><legend>Proprietário</legend><div class="g2">${inp('proprietario', 'Nome do proprietário', d)}${inp('cpf', 'CPF', d, { dica: '(opcional)' })}</div></fieldset>
-<fieldset><legend>Endereço do lote</legend><div class="g2"><label>Cidade<select name="cidade" disabled><option>Rio Verde - GO</option></select></label>${inp('rua', 'Rua', d, { ph: 'Rua ...' })}${inp('numero', 'Número', d, { dica: '(se tiver)' })}${inp('quadra', 'Quadra', d)}${inp('lote', 'Lote', d)}${inp('bairro', 'Bairro / loteamento', d)}
-${sel('zona', 'Zona (Certidão de Uso do Solo)', d, ZONAS, 'ns')}${sel('esquina', 'Lote de esquina?', d, { nao: 'Não', sim: 'Sim' }, 'nao')}${inp('rua2', 'Rua da lateral (se esquina)', d)}
-${sel('rumo', 'A frente do lote fica virada para', d, RUMO_TXT, 'S')}</div></fieldset>
-<fieldset><legend>Medidas do lote (m)</legend><p class="dica">Sempre olhando da rua, de frente para o lote.</p><div class="g2">${inp('testada', 'Frente (testada)', d, { num: 1, ph: '10,00' })}${inp('fundo', 'Fundo', d, { num: 1, ph: '10,00' })}${inp('lado_esq', 'Lado esquerdo', d, { num: 1, ph: '25,00' })}${inp('lado_dir', 'Lado direito', d, { num: 1, ph: '25,00' })}</div>
-<label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" name="medidas_no_rascunho" style="width:auto"${d.medidas_no_rascunho ? ' checked' : ''}> As medidas estão no rascunho</label></fieldset>
-<fieldset><legend>Confrontantes</legend><p class="dica">Quem é o vizinho, olhando da rua de frente para a casa. Ex.: Lote 17, Rua X, Área verde.</p><div class="g2">${inp('conf_esq', 'Lado esquerdo', d, { ph: 'Lote 17' })}${inp('conf_dir', 'Lado direito', d, { ph: 'Lote 19' })}${inp('conf_fundo', 'Fundo', d, { ph: 'Lote 08' })}</div></fieldset>
-<fieldset><legend>Casa</legend><div class="g2">${sel('tipo', 'Tipo', d, { terrea: 'Térrea', sobrado: 'Sobrado' }, 'terrea')}${sel('padrao', 'Padrão', d, { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }, 'medio')}${inp('area_casa', 'Área da casa (m²)', d, { num: 1, dica: '(vazio = eu estimo)' })}${inp('pe_direito', 'Pé-direito (m)', d, { num: 1, v: '2,80' })}
-${sel('telhado', 'Cobertura', d, Object.fromEntries(Object.entries(TELHA).map(([k, v]) => [k, v[0]])), 'fibro')}${inp('inclinacao', 'Inclinação (%)', d, { num: 1, dica: '(vazio = padrão)' })}${sel('cai_para', 'Água do telhado cai para', d, { frente: 'Frente', fundo: 'Fundo', esq: 'Lado esquerdo', dir: 'Lado direito' }, 'fundo')}</div></fieldset>
-<fieldset><legend>Recuos (m)</legend><p class="dica">Rio Verde: frente 3,00. Lados e fundo 1,50 com janela, ou 0 (na divisa) com parede sem abertura.</p><div class="g2">${inp('rec_frente', 'Frente', d, { num: 1, v: '3,00' })}${inp('rec_esq', 'Lado esquerdo', d, { num: 1, v: '1,50' })}${inp('rec_dir', 'Lado direito', d, { num: 1, v: '1,50' })}${inp('rec_fundo', 'Fundo', d, { num: 1, v: '1,50' })}</div></fieldset>
-<fieldset><legend>Ambientes</legend><div class="amb">${AMB.map(([k, n, pad]) => `<label>${n}<input name="a_${k}" inputmode="numeric" value="${esc(d['a_' + k] ?? pad)}"></label>`).join('')}</div>
-<div class="g2" style="margin-top:10px">${sel('garagem', 'Garagem', d, { coberta: 'Coberta', descoberta: 'Descoberta', nao: 'Não tem' }, 'descoberta')}${inp('vagas', 'Vagas', d, { num: 1, v: '1' })}${sel('lado_garagem', 'Lado da garagem', d, { esq: 'Esquerdo', dir: 'Direito' }, 'esq')}${sel('servico_tipo', 'Área de serviço', d, { coberta: 'Coberta', descoberta: 'Descoberta' }, 'coberta')}</div>
-<label style="margin-top:10px">Outros ambientes ou pedidos<textarea name="outros" rows="2" placeholder="Ex.: closet na suíte, churrasqueira">${esc(d.outros || '')}</textarea></label></fieldset>
-<fieldset><legend>Calçada</legend><div class="g2">${inp('calcada', 'Largura do passeio (m)', d, { num: 1, v: '2,50' })}${sel('arvore', 'Árvore na calçada', d, { sim: 'Sim, pequeno porte', nao: 'Não' }, 'sim')}</div></fieldset>
-<fieldset><legend>Responsável técnico</legend><p class="dica">Fica guardado só neste aparelho e sai no carimbo.</p><div class="g2"><label>Nome<input name="resp_nome" value="${esc(resp.nome || '')}"></label><label>CREA<input name="resp_reg" value="${esc(resp.reg || '')}" placeholder="CREA-GO ..."></label></div></fieldset>
-<fieldset><legend>Índices (zona residencial)</legend><p class="dica">Padrão da LC 5.478/2008. Mude só se a certidão disser outro valor.</p><div class="g2">${inp('i_to', 'Ocupação máx. (%)', d, { num: 1, v: String(RV.to) })}${inp('i_ca', 'Aproveitamento', d, { num: 1, v: String(RV.ca) })}${inp('i_perm', 'Permeável mín. (%)', d, { num: 1, v: String(RV.perm) })}</div></fieldset>
-<label>Observações para o Claude<textarea name="obs" rows="3" placeholder="Ex.: cozinha americana, suíte no fundo">${esc(d.obs || '')}</textarea></label>
+<details class="aj"><summary>Ajustes técnicos <small>(já vem no padrão de Rio Verde)</small></summary>
+<div class="g2" style="margin-top:10px">${sel('zona', 'Zona (Certidão de Uso do Solo)', d, ZONAS, 'ns')}${sel('esquina', 'Lote de esquina?', d, { nao: 'Não', sim: 'Sim' }, 'nao')}${inp('rua2', 'Rua da lateral (se esquina)', d)}${sel('rumo', 'A frente do lote fica virada para', d, RUMO_TXT, 'S')}
+${inp('pe_direito', 'Pé-direito (m)', d, { num: 1, v: '2,80' })}${inp('inclinacao', 'Inclinação do telhado (%)', d, { num: 1, dica: '(vazio = padrão)' })}${sel('cai_para', 'Água do telhado cai para', d, { frente: 'Frente', fundo: 'Fundo', esq: 'Lado esquerdo', dir: 'Lado direito' }, 'fundo')}${inp('vagas', 'Vagas', d, { num: 1, v: '1' })}${sel('servico_tipo', 'Área de serviço', d, { coberta: 'Coberta', descoberta: 'Descoberta' }, 'coberta')}${sel('arvore', 'Árvore na calçada', d, { sim: 'Sim, pequeno porte', nao: 'Não' }, 'sim')}
+${inp('rec_frente', 'Recuo frente (m)', d, { num: 1, v: '3,00' })}${inp('rec_esq', 'Recuo esquerdo (m)', d, { num: 1, v: '1,50' })}${inp('rec_dir', 'Recuo direito (m)', d, { num: 1, v: '1,50' })}${inp('rec_fundo', 'Recuo fundo (m)', d, { num: 1, v: '1,50' })}
+${inp('i_to', 'Ocupação máx. (%)', d, { num: 1, v: String(RV.to) })}${inp('i_ca', 'Aproveitamento', d, { num: 1, v: String(RV.ca) })}${inp('i_perm', 'Permeável mín. (%)', d, { num: 1, v: String(RV.perm) })}
+<label>Responsável técnico<input name="resp_nome" value="${esc(resp.nome || '')}"></label><label>CREA<input name="resp_reg" value="${esc(resp.reg || '')}" placeholder="CREA-GO ..."></label></div>
+<p class="dica">Recuos: lados e fundo 1,50 com janela, ou 0 (na divisa) com parede sem abertura. Responsável técnico fica guardado só neste aparelho.</p></details>
 <fieldset><legend>Conferência automática</legend><div id="rvconf"></div><div class="prev" id="rvprev"></div></fieldset>
 <div class="bts"><button type="button" class="btn" data-rvsalvar>Salvar</button><button type="button" class="btn" data-rvpdf>Baixar pré-projeto (PDF)</button><button type="button" class="btn" data-rvdxfpre>Baixar pré-projeto (DXF)</button>
 ${travado ? '<button type="button" class="btn ghost" data-rvvoltar>Voltar para rascunho</button>' : '<button type="button" class="btn buy" data-rvenviar>Enviar para o Claude desenhar</button>'}${p.id ? '<button type="button" class="btn ghost" data-rvapagar>Apagar projeto</button>' : ''}</div>
@@ -428,6 +431,7 @@ ${travado ? '<button type="button" class="btn ghost" data-rvvoltar>Voltar para r
   function atualizar(f) {
     const d = lerForm(f), o = calc(d);
     const box = document.getElementById('rvconf'), pv = document.getElementById('rvprev'); if (!box) return;
+    const lt = document.getElementById('rvlt'); if (lt) lt.innerHTML = o.L ? `Terreno<br><b>${br(o.L.area)} m²</b>` : 'Terreno';
     if (!o.L) { box.innerHTML = '<p class="dica">Preencha frente, fundo e lados do lote para conferir.</p>'; pv.innerHTML = ''; return; }
     box.innerHTML = `<div class="num"><div>Terreno<b>${br(o.L.area)} m²</b></div><div>Casa (estimada)<b>${br(o.areaCasa, 0)} m²</b></div><div>Ocupação<b>${br(o.to, 1)}%</b></div><div>Permeável mín.<b>${br(o.permMin, 1)} m²</b></div><div>Caixa de recarga<b>${br(o.recarga)} m³</b></div><div>Cabe nos recuos<b>${br(o.areaEdif, 0)} m²</b></div></div>
 ${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).join('') : '<div class="okk" style="margin-top:8px">Dentro dos índices de Rio Verde.</div>'}`;
