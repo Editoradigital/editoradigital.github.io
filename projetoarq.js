@@ -327,16 +327,16 @@ ${p.pago_em ? '' : '<p class="pa-dica">Prévia com marca d\'água e em tamanho m
     if (!dono()) { location.hash = '#/entrar'; return ''; }
     const c = await cfg(true);
     const { data } = await sb().from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
-    const linhas = (data || []).map(p => { const d = p.dados || {}; const z = d.whatsapp ? zapUrl(d.whatsapp, `Olá, ${String(d.proprietario || '').split(' ')[0]}! A prévia do seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronta: https://editoradigital.github.io/#/projeto/p/${p.id}`) : '';
+    const linhas = (data || []).map(p => { const d = p.dados || {}; const z = d.whatsapp ? zapUrl(d.whatsapp, `Olá, ${String(d.proprietario || '').split(' ')[0]}! A prévia do seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronta: https://editoradigital.github.io/projeto/#/p/${p.id}`) : '';
       return `<tr><td><b>${numPed(p.id)}</b><br>${esc(d.proprietario || '')}<br><span class="pa-dica">${new Date(p.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · ${esc(d.lote_txt || '')}</span></td><td>${selo(p)}</td>
-<td><a href="#/projeto/p/${p.id}">Ver como o cliente</a><br><a href="#/projetos/rv/${p.id}">Fotos e dados</a>${z ? `<br><a target="_blank" rel="noopener" href="${esc(z)}">Avisar no WhatsApp</a>` : ''}</td></tr>`; }).join('');
+<td><a href="/projeto/#/p/${p.id}">Ver como o cliente</a><br><a href="#/projetos/rv/${p.id}">Fotos e dados</a>${z ? `<br><a target="_blank" rel="noopener" href="${esc(z)}">Avisar no WhatsApp</a>` : ''}</td></tr>`; }).join('');
     return `${CSS}<div class="pa pa-adm"><h1>Projeto arquitetônico</h1><p class="pa-dica">Pedidos do público. Para desenhar, peça no chat: "desenha o projeto do pedido ${'XXXX'}".</p>
 <form class="card" id="paajuste"><h2>Ajustes</h2>
 <label>Seu WhatsApp (aparece para o cliente tirar dúvidas)<input name="whatsapp" type="tel" inputmode="tel" placeholder="(64) 99999-1234" value="${esc(fmtZap(c.whatsapp))}"></label>
 <label class="lin"><input type="checkbox" name="aberto"${c.aberto ? ' checked' : ''}> Mostrar o botão "Projeto arquitetônico" para o público</label>
 <button class="btn">Salvar ajustes</button></form>
 <section class="card"><h2>Pedidos</h2>${linhas ? `<table>${linhas}</table>` : '<p class="muted">Nenhum pedido ainda.</p>'}</section>
-<p><a href="#/projeto">Ver a página do público</a></p></div>`;
+<p><a href="/projeto/">Ver o site do público</a></p></div>`;
   }
   document.addEventListener('submit', async ev => {
     const f = ev.target; if (f.id !== 'paajuste') return; ev.preventDefault(); if (!dono()) return;
@@ -350,11 +350,12 @@ ${p.pago_em ? '' : '<p class="pa-dica">Prévia com marca d\'água e em tamanho m
     } catch { aviso('Não consegui salvar. Entre como dono e tente de novo.'); btn.disabled = false; }
   });
 
+  // O público usa o site próprio (/projeto/). Aqui fica só o painel do dono.
+  const SITE_PROJ = '/projeto/';
   R.projeto = async (qs, a, b) => {
-    if (a === 'meus') return telaMeus();
-    if (a === 'p' && b) return telaPedido(b);
     if (a === 'admin') return telaAdmin();
-    return telaInicio();
+    location.replace(SITE_PROJ + (a === 'meus' ? '#/meus' : a === 'p' && b ? '#/p/' + b : '#/'));
+    return '<p class="muted" style="padding:30px;text-align:center">Abrindo…</p>';
   };
   window.__paLerLote = lerLote; window.__paRegras = regras;
 })();

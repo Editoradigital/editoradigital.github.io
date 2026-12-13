@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Projeto Arquitetônico | Padrão prefeitura de Rio Verde - GO</title>
+<meta name="description" content="Desenhe sua casa no papel e receba o projeto arquitetônico padrão prefeitura de Rio Verde, conferido pela lei do município. PDF e DWG por R$ 500. Você paga só depois de ver a prévia.">
+<meta name="theme-color" content="#0b1220">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Projeto Arquitetônico padrão prefeitura">
+<meta property="og:description" content="Do seu rascunho a lápis ao projeto pronto para aprovar na Prefeitura de Rio Verde. PDF e DWG. Paga só depois da prévia.">
+<meta property="og:image" content="https://editoradigital.github.io/projeto/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<link rel="icon" href="img/favicon.png"><link rel="apple-touch-icon" href="img/icone-180.png">
+<link rel="stylesheet" href="pa.css?v=1">
+<script>try{var t=localStorage.getItem('paTema');if(t)document.documentElement.dataset.tema=t}catch(e){}</script>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="#/" aria-label="Projeto Arquitetônico, início">
+      <svg viewBox="0 0 40 40" class="marca-ic" aria-hidden="true"><rect width="40" height="40" rx="10" fill="var(--acc)"/><path d="M20 8 31 17v15H9V17z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><path d="M17 32v-8h6v8" fill="#fff"/><path d="M9 17h22" stroke="#fff" stroke-width="1.2" stroke-dasharray="2 2" opacity=".7"/></svg>
+      <span class="marca-tx"><b>Projeto Arquitetônico</b><small>Padrão prefeitura · Rio Verde - GO</small></span>
+    </a>
+    <nav class="nav" aria-label="Menu">
+      <a href="#/" data-nav="como" class="so-desk">Como funciona</a>
+      <a href="#/" data-nav="duvidas" class="so-desk">Dúvidas</a>
+      <a href="#/meus" data-rota="meus">Meus projetos</a>
+      <a href="#/novo" class="bt bt-p bt-sm" data-rota="novo">Começar</a>
+      <button class="tema" id="tema" aria-label="Mudar tema claro ou escuro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg></button>
+    </nav>
+  </div>
+</header>
+<main id="app" tabindex="-1"><div class="carregando">Carregando…</div></main>
+<footer class="rodape">
+  <div class="rodape-in">
+    <div><b>Projeto Arquitetônico</b><p>Projetos residenciais no padrão da Prefeitura de Rio Verde - GO, feitos por engenheiro civil.</p></div>
+    <div class="rodape-l"><a href="#/novo">Começar meu projeto</a><a href="#/meus">Meus projetos</a><a href="#/entrar">Entrar</a><a href="#" id="rodzap" hidden target="_blank" rel="noopener">WhatsApp do engenheiro</a></div>
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="supabase.js"></script>
+<script src="pa.js?v=1"></script>
+</body>
+</html>
