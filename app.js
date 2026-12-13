@@ -170,7 +170,7 @@ const IC = {
 // ---------- layout ----------
 function moldura() {
   $('#bcat').innerHTML = '<option value="">Todos</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
-  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a><a href="/medicao-obra/">Medição de Obra</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
+  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a>${(window.__projAberto || isDono()) ? '<a href="#/projeto">Projeto arquitetônico</a>' : ''}<a href="/medicao-obra/">Medição de Obra</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
   marcarAba(location.hash || '#/');
   const s = sessao();
   $('#conta').innerHTML = s ? `<small>Olá, ${s.role === 'dono' ? 'dono' : 'cliente'}</small><b>Minha conta</b>` : '<small>Olá, faça login</small><b>Conta</b>';
@@ -339,7 +339,7 @@ R.termos = async () => `<section class="card legal"><h1>Termos de compra e troca
 <h2>Atendimento</h2><p>Dúvidas, problemas ou reclamações: ${contatoTxt()}.</p></section>`;
 R.privacidade = async () => `<section class="card legal"><h1>Política de privacidade</h1>
 <p>Respeitamos a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
-<h2>Quais dados coletamos</h2><ul><li>E-mail e senha (a senha é guardada de forma criptografada).</li><li>CPF, para identificar o comprador.</li><li>Para autores: nome que aparece na loja e chave Pix, para pagar a parte das vendas.</li><li>Pedidos, livros comprados e avaliações.</li></ul>
+<h2>Quais dados coletamos</h2><ul><li>E-mail e senha (a senha é guardada de forma criptografada).</li><li>CPF, para identificar o comprador.</li><li>Para autores: nome que aparece na loja e chave Pix, para pagar a parte das vendas.</li><li>Para o projeto arquitetônico: nome e CPF do proprietário, WhatsApp, endereço do lote e a foto do rascunho. Usamos só para fazer o projeto e o carimbo exigido pela prefeitura, e só você e o engenheiro veem.</li><li>Pedidos, livros comprados e avaliações.</li></ul>
 <h2>Para que usamos</h2><p>Para criar sua conta, liberar os livros comprados, prestar atendimento e cumprir obrigações legais. Não vendemos nem compartilhamos seus dados para publicidade.</p>
 <h2>Com quem compartilhamos</h2><p>Mercado Pago (processamento do pagamento) e nossos provedores de hospedagem e banco de dados (GitHub Pages, Netlify e Supabase), apenas para o funcionamento da loja.</p>
 <h2>Crianças</h2><p>O site não coleta dados de crianças. As contas são de adultos responsáveis.</p>
@@ -359,7 +359,7 @@ R.conta = async () => {
   const contato = await getContato();
   const temEnvios = await (window.__autTem ? window.__autTem().catch(() => false) : false);
   const mpc = s.role !== 'dono' && window.__mpPill ? await window.__mpPill('conta').catch(() => '') : '';
-  return `${mpc ? `<div class="mp-topo">${mpc}</div>` : ''}<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}${temEnvios ? '<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
+  return `${mpc ? `<div class="mp-topo">${mpc}</div>` : ''}<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}${temEnvios ? '<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a>' : ''}${window.__projAberto || s.role === 'dono' ? '<a class="btn sm ghost" href="#/projeto/meus">Projeto arquitetônico</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
   ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>${bonusBt(b)}</div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
@@ -608,7 +608,7 @@ function iniciarCarrosseis() {
 function marcarAba(h) {
   const st = document.getElementById('strip'); if (!st) return;
   const cat = (h.match(/[?&]cat=([^&]+)/) || [])[1];
-  const alvo = h === '#/' || h === '#' ? '#/' : h.startsWith('#/catalogo') ? (cat ? '#/catalogo?cat=' + cat : '#/catalogo') : h.startsWith('#/academia') ? '#/academia' : null;
+  const alvo = h === '#/' || h === '#' ? '#/' : h.startsWith('#/catalogo') ? (cat ? '#/catalogo?cat=' + cat : '#/catalogo') : h.startsWith('#/academia') ? '#/academia' : /^#\/projeto(\/|\?|$)/.test(h) ? '#/projeto' : null;
   st.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === alvo));
   const on = st.querySelector('a.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
 }
