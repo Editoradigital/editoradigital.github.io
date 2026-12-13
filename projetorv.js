@@ -388,6 +388,7 @@
     setTimeout(() => iniciar(p.id), 30);
     return `${CSS}<form class="rv" id="frv" data-id="${esc(p.id || '')}" autocomplete="off"><h1>${p.id ? esc(p.titulo || 'Projeto') : 'Novo projeto'}</h1>
 <p class="muted">Padrão Prefeitura de Rio Verde - GO. ${selo(p.status)}</p>
+${p.id ? `<p><a class="btn ghost" href="#/projetos/rvcompra/${esc(p.id)}">Ver tela pós-compra (prévia, só você)</a></p>` : ''}
 ${p.status === 'pronto' && arq ? `<div class="okk"><b>Projeto completo pronto.</b><div class="bts"><button type="button" class="btn buy" onclick="__abrirProjeto('${esc(arq.id)}',this)">Abrir projeto (PDF)</button>${arq.dxf ? `<button type="button" class="btn" data-rvdxf="${esc(arq.id)}">Baixar DXF</button>` : ''}</div></div>` : ''}
 ${p.status === 'ajuste' && p.obs ? `<div class="alerta"><b>O Claude pediu:</b> ${esc(p.obs)}</div>` : ''}
 ${travado ? '<div class="alerta">Enviado para o Claude desenhar. Para mudar algo, toque em "Voltar para rascunho" no fim da página.</div>' : ''}
