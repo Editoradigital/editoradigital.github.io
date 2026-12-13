@@ -108,7 +108,7 @@
 <section class="sec" id="como"><h2>Como funciona</h2><p>Quatro passos, sem sair de casa.</p>
 <div class="passos"><div class="passo"><i>1</i><b>Lote e dados</b><span>Medidas do lote, proprietário e endereço.</span></div>
 <div class="passo"><i>2</i><b>Rascunho</b><span>Desenhe no papel e mande a foto.</span></div>
-<div class="passo"><i>3</i><b>Prévia</b><span>Na hora: o pré-projeto do lote. Depois: as folhas e o 3D, com o que ajustamos.</span></div>
+<div class="passo"><i>3</i><b>Prévia</b><span>Na hora: o <a href="#/exemplo">pré-projeto do lote</a>. Depois: as folhas e o 3D, com o que ajustamos.</span></div>
 <div class="passo"><i>4</i><b>Download</b><span>Gostou? Paga e baixa PDF e DWG.</span></div></div></section>
 <section class="sec"><h2>O que você recebe</h2><p>Tudo no padrão que a prefeitura pede.</p>
 <ul class="recebe">${it.map(t => `<li>${IOK}${t}</li>`).join('')}</ul></section>
@@ -368,6 +368,16 @@ ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div c
       box.querySelector('.peq')?.remove(); box.insertAdjacentHTML('afterbegin', svg); box.dataset.svg = '1';
     } catch { const q = box.querySelector('.peq'); if (q) q.textContent = 'Não consegui montar o pré-projeto agora. Atualize a página.'; }
   }
+
+  // exemplo aberto: o que o cliente recebe na hora (lote 12 x 30)
+  rotas.exemplo = async () => {
+    const d = { testada: 12, fundo: 12, lado_esq: 30, lado_dir: 30, area_lote: 360, proprietario: 'Seu nome', rua: 'Rua do seu lote', quadra: '10', lote: '05', bairro: 'Seu bairro', conf_esq: 'Lote 04', conf_dir: 'Lote 06', conf_fundo: 'Lote 12', calcada: 2.5, tipo: 'terrea' };
+    _pos.push(() => preProjeto(d));
+    return `<div class="form-top"><h1>Exemplo de pré-projeto</h1><a href="#/">Voltar</a></div>
+<p class="mut" style="margin:0 0 12px">É isto que aparece na hora em que você envia o rascunho, já com as medidas do seu lote. Toque na folha para ampliar.</p>
+<section class="cx"><div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto de exemplo</figcaption></figure></div></section>
+<a class="bt bt-p bt-w" href="#/novo">Começar meu projeto</a>`;
+  };
 
   // ---------- pedido ----------
   rotas.p = async id => {
