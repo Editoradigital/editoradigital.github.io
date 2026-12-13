@@ -122,3 +122,33 @@ html,body{overflow-x:clip}
 .linha{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:0}.linha li{position:relative;padding:0 0 14px 26px;display:grid;gap:2px}.linha li::before{content:"";position:absolute;left:5px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--line);box-shadow:0 0 0 3px var(--sf)}.linha li::after{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:var(--line)}.linha li:last-child::after{content:none}.linha li.ok::before{background:var(--ok)}.linha li.av::before{background:var(--acc)}.linha b{font-size:.95rem}.linha span{color:var(--mut);font-size:.9rem}
 .prev.pre figure{cursor:zoom-in}.prev.pre svg{display:block;width:100%;height:auto}.zoom.zsvg{overflow:auto;display:block;place-items:unset}.zoom.zsvg svg{width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px}
 .alerta{margin:10px 0 0}
+/* cadastro no cabeçalho (estilo Medição de Obra) */
+.cad{background:linear-gradient(180deg,#2f6ff0,#1d4ed8);color:#fff;border-radius:0 0 24px 24px;margin:-16px -16px 14px;padding:16px 16px 14px;box-shadow:0 6px 18px rgba(29,78,216,.22)}
+.cad-in{display:flex;align-items:center;gap:12px}
+.cad-logo{width:50px;height:50px;flex:none;border-radius:14px;background:#fff;color:#1d4ed8;border:0;display:grid;place-items:center;position:relative;cursor:pointer;box-shadow:0 2px 8px rgba(10,30,90,.28)}
+.cad-logo>svg{width:28px;height:28px}
+.cad-logo .pen{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:#f97316;color:#fff;border:2px solid #fff;display:grid;place-items:center}.cad-logo .pen svg{width:12px;height:12px}
+.cad-tx{flex:1;min-width:0;background:none;border:0;color:#fff;text-align:left;font:inherit;padding:2px 0;cursor:pointer;text-shadow:0 1px 3px rgba(5,20,70,.45)}
+.cad-tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1.18rem;font-weight:800;line-height:1.2}
+.cad-tx small{display:block;font-size:.86rem;font-weight:700;color:#fff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cad-bts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.cad-b{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 6px;border-radius:16px;border:0;background:#fff;color:#0b1220;font:inherit;cursor:pointer;box-shadow:0 2px 6px rgba(10,30,90,.18);text-align:center}
+.cad-i{width:34px;height:34px;border-radius:50%;background:#eef1f7;color:#334155;display:grid;place-items:center;flex:none}.cad-i svg{width:19px;height:19px}
+.cad-bt{display:flex;flex-direction:column;min-width:0;width:100%}.cad-bt b{font-size:.9rem;font-weight:800}
+.cad-bt small{font-size:.76rem;font-weight:700;color:#334155;line-height:1.25;overflow-wrap:anywhere}
+.cad:not(.ok) .cad-b small{color:#1d4ed8}
+:root[data-tema=escuro] .cad-b{background:#111a2c;color:#fff}:root[data-tema=escuro] .cad-bt small{color:#dbe3f2}:root[data-tema=escuro] .cad-i{background:#24304a;color:#fff}:root[data-tema=escuro] .cad:not(.ok) .cad-b small{color:#9cc0ff}
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .cad-b{background:#111a2c;color:#fff}:root:not([data-tema=claro]) .cad-bt small{color:#dbe3f2}:root:not([data-tema=claro]) .cad-i{background:#24304a;color:#fff}:root:not([data-tema=claro]) .cad:not(.ok) .cad-b small{color:#9cc0ff}}
+@media(min-width:620px){.cad{margin:0 0 14px;border-radius:24px}.cad-b{flex-direction:row;text-align:left;padding:10px 12px}}
+.cx.norma{padding-top:18px}
+/* folha de dados */
+body.trava{overflow:hidden}
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(5,10,25,.55);display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--sf);color:var(--ink);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));animation:sobe .2s ease}
+@keyframes sobe{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+@media(min-width:620px){.sheet{align-items:center}.sh{border-radius:22px}}
+.sh-top{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}.sh-top h2{margin:0;font-size:1.2rem}
+.sh-x{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--sf2);color:var(--ink);font-size:1.4rem;line-height:1;cursor:pointer}
+.sh-sub{font-size:.86rem;font-weight:800;margin:4px 0 8px}
+.campo .dica{font-size:.8rem;color:var(--mut);font-weight:600}
+.campo input[name=terreno]::placeholder{color:#a3acbd;font-weight:600;opacity:1}

@@ -66,19 +66,12 @@
     if (L.fr < 7) av.push(`Lote estreito: a casa encosta de um lado e deixa 1,50 m do lado das janelas. Sobram ${br(L.fr - 1.5)} m de largura para a casa.`);
     return { r, av };
   }
-  function lerLote(f) {
-    const g = n => num(f.elements[n]?.value);
-    let fr = g('testada'), fu = g('fundo'), e = g('lado_esq'), d = g('lado_dir');
-    if (!isFinite(fu)) fu = fr; if (!isFinite(d)) d = e; if (!isFinite(e)) e = d;
-    if (!(fr >= 3 && fr <= 200 && e >= 5 && e <= 400 && fu >= 3 && d >= 5)) return null;
-    const area = ((fr + fu) / 2) * ((e + d) / 2);
-    return { fr, fu, e, d, area };
-  }
 
   // ---------- roteador ----------
   const rotas = {};
   let vigia = null;
   async function render() {
+    if (typeof fecharCad === 'function') fecharCad();
     if (vigia) { clearInterval(vigia); vigia = null; }
     const [a = '', b = ''] = location.hash.replace(/^#\/?/, '').split(/[/?]/);
     document.querySelectorAll('[data-rota]').forEach(el => el.classList.toggle('ativo', el.dataset.rota === a));
@@ -126,102 +119,114 @@
 ${c.whatsapp ? `<p class="peq" style="margin:14px 0 0"><a target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, 'Olá! Tenho uma dúvida sobre o projeto arquitetônico.'))}">Prefere conversar antes? Chame no WhatsApp</a></p>` : ''}</section>`;
   };
 
-  // ---------- formulário ----------
+  // ---------- formulário: cadastro no cabeçalho (estilo Medição de Obra) ----------
   let FOTOS = [];
-  const RASCUNHO_KEY = 'paRascunho';
+  const CAD_KEY = 'paCadastro', CPF_KEY = 'paCadCpf', OBS_KEY = 'paObs';
+  const CAMPOS = ['nome', 'cpf', 'zap', 'terreno', 'cidade', 'rua', 'numero', 'quadra', 'lote', 'bairro', 'conf_fundo', 'conf_esq', 'conf_dir'];
   const campo = (rot, nome, extra = '') => `<label class="campo"><span>${rot}</span><input name="${nome}" ${extra}></label>`;
-  const lado = (cls, rot, med, viz, vph) => `<div class="lado ${cls}"><b>${rot}</b><div class="med"><input class="inp" name="${med}" inputmode="decimal" placeholder="0,00" aria-label="${rot}: medida em metros" autocomplete="off"></div>${viz ? `<input class="inp viz" name="${viz}" placeholder="${vph}" aria-label="${rot}: vizinho" autocomplete="off">` : ''}</div>`;
+  function lerCad() {
+    let o = {}; try { o = JSON.parse(localStorage.getItem(CAD_KEY) || '{}') || {}; } catch { }
+    try { o.cpf = sessionStorage.getItem(CPF_KEY) || ''; } catch { }
+    if (!o.cidade) o.cidade = 'Rio Verde - GO';
+    return o;
+  }
+  function gravarCad(o) {
+    const { cpf, ...resto } = o; // CPF só nesta aba, não fica salvo no aparelho
+    try { localStorage.setItem(CAD_KEY, JSON.stringify(resto)); sessionStorage.setItem(CPF_KEY, cpf || ''); } catch { }
+  }
+  // terreno escrito do jeito da pessoa: "9x30", "12,5 x 30", "frente 10 fundo 12 lados 30 e 32"
+  function lerTerreno(txt) {
+    const t = String(txt || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+    const n = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    const pega = re => { const m = t.match(re); return m ? +m[1] : NaN; };
+    let fr = pega(/frente\D{0,12}?(\d+(?:\.\d+)?)/), fu = pega(/fundo\D{0,12}?(\d+(?:\.\d+)?)/), e = pega(/esquerd\D{0,12}?(\d+(?:\.\d+)?)/), d = pega(/direit\D{0,12}?(\d+(?:\.\d+)?)/);
+    const ls = t.match(/lados?\D{0,12}?(\d+(?:\.\d+)?)(?:\D{1,6}(\d+(?:\.\d+)?))?/);
+    if (ls) { if (!isFinite(e)) e = +ls[1]; if (!isFinite(d)) d = +(ls[2] || ls[1]); }
+    if (!isFinite(fr)) {
+      if (n.length === 2) { fr = n[0]; e = n[1]; }
+      else if (n.length === 4) { [fr, fu, e, d] = n; }
+    }
+    if (!isFinite(fu)) fu = fr; if (!isFinite(d)) d = e; if (!isFinite(e)) e = d;
+    if (!(fr >= 3 && fr <= 200 && e >= 5 && e <= 400 && fu >= 3 && fu <= 200 && d >= 5 && d <= 400)) return null;
+    return { fr, fu, e, d, area: ((fr + fu) / 2) * ((e + d) / 2) };
+  }
+  const endTxt = o => [o.rua, o.numero ? 'nº ' + o.numero : '', o.quadra ? 'Qd ' + o.quadra : '', o.lote ? 'Lt ' + o.lote : '', o.bairro].filter(Boolean).join(', ');
+  const terTxt = L => L ? `${br(L.fr)} x ${br(L.e)} m · ${br(L.area, 0)} m²` : '';
+  function faltaCad(o) {
+    const nome = String(o.nome || '').trim().replace(/\s+/g, ' ');
+    if (nome.length < 5 || nome.split(' ').length < 2) return ['nome', 'Digite o nome completo do proprietário.'];
+    if (!cpfOk(o.cpf)) return ['cpf', 'CPF inválido. Confira os números.'];
+    if (!normZap(o.zap)) return ['zap', 'WhatsApp inválido. Use DDD + número.'];
+    if (!String(o.terreno || '').trim()) return ['terreno', 'Escreva a medida do terreno. Ex.: 9x30'];
+    if (!/\d/.test(o.terreno)) return ['terreno', 'Escreva a medida do terreno em metros. Ex.: 9x30'];
+    for (const [k, r] of [['rua', 'a rua'], ['quadra', 'a quadra'], ['lote', 'o número do lote']]) if (!String(o[k] || '').trim()) return [k, 'Digite ' + r + '.'];
+    return null;
+  }
+  const ICASA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3.5 21 11M5 9.5V20h14V9.5M10 20v-5.5h4V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ILAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+  const ITER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h3M4 14h3M9 4v3M14 4v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>';
+  const IPIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
+  const IFONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3h3l1.6 4.2-2 1.4a11 11 0 0 0 6.2 6.2l1.4-2L21 14.4v3A2.6 2.6 0 0 1 18.4 20 15.4 15.4 0 0 1 4 5.6 2.6 2.6 0 0 1 6.6 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  function cabCad() {
+    const o = lerCad(), L = lerTerreno(o.terreno), cheio = !faltaCad(o), tem = !!String(o.nome || '').trim();
+    const sub = tem ? (endTxt(o) || 'Falta o endereço') : 'Nome, CPF, WhatsApp, endereço e terreno';
+    const bt = (campoAlvo, ic, rot, val) => `<button type="button" class="cad-b" data-cad="${campoAlvo}"><span class="cad-i">${ic}</span><span class="cad-bt"><b>${esc(rot)}</b><small>${esc(val || 'Preencher')}</small></span></button>`;
+    return `<header class="cad${cheio ? ' ok' : ''}"><div class="cad-in">
+<button type="button" class="cad-logo" data-cad="nome" aria-label="Dados do proprietário">${ICASA}<span class="pen">${ILAP}</span></button>
+<button type="button" class="cad-tx" data-cad="nome"><b>${esc(tem ? String(o.nome).trim() : 'Toque aqui e coloque seus dados')}</b><small>${esc(sub)}</small></button>
+</div><div class="cad-bts">${bt('terreno', ITER, 'Terreno', L ? terTxt(L) : String(o.terreno || '').trim())}${bt('quadra', IPIN, 'Lote', [o.quadra ? 'Qd ' + o.quadra : '', o.lote ? 'Lt ' + o.lote : ''].filter(Boolean).join(' · '))}${bt('zap', IFONE, 'WhatsApp', normZap(o.zap) ? fmtZap(normZap(o.zap)) : '')}</div></header>`;
+  }
+  function normaHtml() {
+    const L = lerTerreno(lerCad().terreno); if (!L) return '';
+    const { r, av } = regras(L);
+    return `<section class="cx norma"><h3>O que a lei de Rio Verde pede <small>${br(L.area)} m²</small></h3><div class="regras">${r.map(([v, d]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(d)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>`;
+  }
+  function telaCad() { const c = $('#cadbox'); if (c) c.innerHTML = cabCad(); const n = $('#normabox'); if (n) n.innerHTML = normaHtml(); }
+  function abrirCad(foco) {
+    const o = lerCad();
+    const v = k => `value="${esc(o[k] || '')}"`;
+    const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'cadsheet';
+    sh.innerHTML = `<form class="sh" id="cadform" novalidate autocomplete="on"><div class="sh-top"><h2>Seus dados</h2><button type="button" class="sh-x" data-fecha aria-label="Fechar">×</button></div>
+${campo('Nome completo', 'nome', 'autocomplete="name" placeholder="Como vai no carimbo" ' + v('nome'))}
+<div class="g2 q">${campo('CPF', 'cpf', 'inputmode="numeric" placeholder="000.000.000-00" maxlength="14" ' + v('cpf'))}${campo('WhatsApp', 'zap', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="(64) 99999-1234" ' + v('zap'))}</div>
+<label class="campo"><span>Terreno (em metros)</span><input name="terreno" placeholder="Ex.: 9x30" autocomplete="off" ${v('terreno')}><small class="dica">Frente x lado. Se o seu é diferente, escreva do seu jeito.</small></label>
+${campo('Cidade', 'cidade', v('cidade'))}
+<div class="g21">${campo('Rua', 'rua', 'placeholder="Rua, avenida…" ' + v('rua'))}${campo('Nº', 'numero', 'inputmode="numeric" placeholder="se tiver" ' + v('numero'))}</div>
+<div class="g3">${campo('Quadra', 'quadra', 'placeholder="Qd" ' + v('quadra'))}${campo('Lote', 'lote', 'placeholder="Lt" ' + v('lote'))}${campo('Bairro', 'bairro', 'placeholder="opcional" ' + v('bairro'))}</div>
+<p class="sh-sub">Vizinhos, olhando da rua para o lote (opcional)</p>
+<div class="g3">${campo('Fundo', 'conf_fundo', 'placeholder="Ex.: Lote 08" ' + v('conf_fundo'))}${campo('Esquerdo', 'conf_esq', 'placeholder="Ex.: Lote 04" ' + v('conf_esq'))}${campo('Direito', 'conf_dir', 'placeholder="Ex.: Lote 06" ' + v('conf_dir'))}</div>
+<p class="mut peq" style="margin:2px 0 12px">Só você e o engenheiro veem. O CPF vai no carimbo, que a prefeitura exige.</p>
+<button class="bt bt-p bt-w">Salvar</button></form>`;
+    document.body.appendChild(sh); document.body.classList.add('trava');
+    sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('[data-fecha]')) fecharCad(); });
+    const el = sh.querySelector(`[name="${foco || 'nome'}"]`); if (el && !el.value) setTimeout(() => el.focus(), 60);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#cadsheet')) fecharCad(); });
+  function fecharCad() { $('#cadsheet')?.remove(); document.body.classList.remove('trava'); }
   rotas.novo = async () => {
-    const u = await eu();
-    _pos.push(() => { restaurar(); atualizaLote(); fotosTela(); });
-    return `<div class="form-top"><h1>Novo projeto</h1><a class="lk" href="#/">Cancelar</a></div>
-<div class="barra" id="barra"><div class="on">1. Lote</div><div>2. Proprietário</div><div>3. Rascunho</div></div>
+    const u = await eu(); let obs = ''; try { obs = sessionStorage.getItem(OBS_KEY) || ''; } catch { }
+    _pos.push(() => { telaCad(); fotosTela(); });
+    return `<div id="cadbox"></div><div id="normabox"></div>
 <form id="paform" novalidate autocomplete="on">
-<section class="cx etapa on" data-et="1"><h2>Medidas do lote</h2><p class="mut peq" style="margin:0 0 10px">Olhando da rua, de frente para o lote. Vizinho: ex. Lote 08.</p>
-<div class="atalhos"><span>Rápido:</span>${['10x25', '12x30', '5x25', '15x30'].map(t => `<button type="button" class="chip" data-tam="${t}">${t.replace('x', ' x ')}</button>`).join('')}</div>
-<div class="lote">
-${lado('f', 'Fundo', 'fundo', 'conf_fundo', 'Vizinho')}
-${lado('e', 'Esquerdo', 'lado_esq', 'conf_esq', 'Vizinho')}
-<div class="terreno" id="terreno"><div><b>Terreno</b><small>digite as medidas</small></div></div>
-${lado('d', 'Direito', 'lado_dir', 'conf_dir', 'Vizinho')}
-<div class="lado r"><b>Rua</b><div class="med"><input class="inp" name="testada" inputmode="decimal" placeholder="0,00" aria-label="Frente na rua: medida em metros" autocomplete="off"></div></div>
-<div class="rua">RUA · calçada 2,50 m</div></div>
-<div id="norma"></div>
-<div class="acoes"><button type="button" class="bt bt-p" data-ir="2">Continuar</button></div></section>
-
-<section class="cx etapa" data-et="2"><h2>Proprietário e endereço</h2>
-${campo('Nome completo', 'nome', 'autocomplete="name" placeholder="Como vai no carimbo"')}
-<div class="g2 q">${campo('CPF', 'cpf', 'inputmode="numeric" placeholder="000.000.000-00" maxlength="14"')}${campo('WhatsApp', 'zap', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="(64) 99999-1234"')}</div>
-${campo('Cidade', 'cidade', 'value="Rio Verde - GO"')}
-<div class="g21">${campo('Rua', 'rua', 'placeholder="Rua, avenida…"')}${campo('Nº', 'numero', 'inputmode="numeric" placeholder="se tiver"')}</div>
-<div class="g3">${campo('Quadra', 'quadra', 'placeholder="Qd"')}${campo('Lote', 'lote', 'placeholder="Lt"')}${campo('Bairro', 'bairro', 'placeholder="opcional"')}</div>
-<p class="mut peq" style="margin:2px 0 0">Seus dados ficam protegidos: só você e o engenheiro veem. O CPF vai no carimbo, que a prefeitura exige.</p>
-<div class="acoes"><button type="button" class="bt bt-volta" data-ir="1">Voltar</button><button type="button" class="bt bt-p" data-ir="3">Continuar</button></div></section>
-
-<section class="cx etapa" data-et="3"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Desenhe a casa no papel, a lápis, e tire uma foto. Veja os modelos:</p>
+<section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Desenhe a casa no papel, a lápis, e tire uma foto. Veja os modelos:</p>
 <div class="mini-mod"><a href="img/rascunho-12x30.jpg" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="">Modelo 12 x 30</a><a href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="">Modelo 5 x 25</a></div>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
-<label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo"></textarea></label>
+<label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
-<div class="acoes"><button type="button" class="bt bt-volta" data-ir="2">Voltar</button><button class="bt bt-p" id="enviar">Enviar meu rascunho</button></div>
+<button class="bt bt-p bt-w" id="enviar">Enviar meu rascunho</button>
 <p class="sim-nao">Assim que enviar, o pré-projeto do seu lote aparece na hora. Você não paga nada agora.</p></section>
 </form>`;
   };
-  function etapa(n) {
-    document.querySelectorAll('.etapa').forEach(s => s.classList.toggle('on', s.dataset.et == n));
-    document.querySelectorAll('#barra div').forEach((d, i) => { d.classList.toggle('on', i + 1 == n); d.classList.toggle('ok', i + 1 < n); });
-    const f = $('#paform'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-  function atualizaLote() {
-    const f = $('#paform'); if (!f) return;
-    const L = lerLote(f), t = $('#terreno'), box = $('#norma');
-    document.querySelectorAll('[data-tam]').forEach(b => { const [a, c] = b.dataset.tam.split('x').map(Number); b.classList.toggle('on', !!L && L.fr === a && L.fu === a && L.e === c && L.d === c); });
-    if (!L) { t.innerHTML = '<div><b>Terreno</b><small>digite as medidas</small></div>'; box.innerHTML = ''; return; }
-    t.innerHTML = `<div><b>${br(L.area)} m²</b><small>${br(L.fr)} x ${br(L.e)} m</small></div>`;
-    const { r, av } = regras(L);
-    box.innerHTML = `<div class="norma"><h3>O que a lei de Rio Verde pede <small>${br(L.area)} m²</small></h3><div class="regras">${r.map(([v, d]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(d)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</div>`;
-  }
-  function validar(n, f) {
-    const g = k => (f.elements[k]?.value || '').trim();
-    const marca = (k, msg) => { const el = f.elements[k]; if (el) { el.closest('.campo')?.classList.add('erro'); el.focus(); } throw new Error(msg); };
-    if (n >= 1) {
-      if (!(num(g('testada')) >= 3)) marca('testada', 'Digite a medida da frente (rua). Ex.: 12,00');
-      if (!(num(g('lado_esq')) >= 5 || num(g('lado_dir')) >= 5)) marca('lado_esq', 'Digite a medida do lado do lote. Ex.: 30,00');
-      if (!lerLote(f)) marca('testada', 'Confira as medidas do lote.');
-    }
-    if (n >= 2) {
-      const nome = g('nome').replace(/\s+/g, ' '); if (nome.length < 5 || nome.split(' ').length < 2) marca('nome', 'Digite o nome completo do proprietário.');
-      if (!cpfOk(g('cpf'))) marca('cpf', 'CPF inválido. Confira os números.');
-      if (!normZap(g('zap'))) marca('zap', 'WhatsApp inválido. Use DDD + número.');
-      for (const [k, r] of [['rua', 'a rua'], ['quadra', 'a quadra'], ['lote', 'o número do lote']]) if (!g(k)) marca(k, 'Digite ' + r + '.');
-    }
-    if (n >= 3 && !FOTOS.length) throw new Error('Mande a foto do rascunho da casa.');
-  }
-  // guarda o que foi digitado (menos fotos, CPF e senha) para não perder se a página recarregar
-  const GUARDA = ['testada', 'fundo', 'lado_esq', 'lado_dir', 'conf_fundo', 'conf_esq', 'conf_dir', 'nome', 'zap', 'cidade', 'rua', 'numero', 'quadra', 'lote', 'bairro', 'obs', 'email'];
-  function guardar() { const f = $('#paform'); if (!f) return; const o = {}; GUARDA.forEach(k => { if (f.elements[k]) o[k] = f.elements[k].value; }); try { sessionStorage.setItem(RASCUNHO_KEY, JSON.stringify(o)); } catch { } }
-  function restaurar() { const f = $('#paform'); if (!f) return; let o; try { o = JSON.parse(sessionStorage.getItem(RASCUNHO_KEY) || 'null'); } catch { } if (!o) return; GUARDA.forEach(k => { if (f.elements[k] && o[k] != null && o[k] !== '') f.elements[k].value = o[k]; }); }
 
   document.addEventListener('input', ev => {
-    const t = ev.target, f = t.form; if (!f || f.id !== 'paform') return;
+    const t = ev.target, f = t.form; if (!f || (f.id !== 'paform' && f.id !== 'cadform')) return;
     t.closest('.campo')?.classList.remove('erro');
     if (t.name === 'cpf') t.value = cpfFmt(t.value);
     if (t.name === 'zap') t.value = zapFmt(t.value);
-    // inteligente: frente copia para o fundo e um lado copia para o outro, até a pessoa mexer neles
-    if (t.name === 'testada' && !f.elements.fundo.dataset.mexeu) f.elements.fundo.value = t.value;
-    if (t.name === 'lado_esq' && !f.elements.lado_dir.dataset.mexeu) f.elements.lado_dir.value = t.value;
-    if (t.name === 'lado_dir' && !f.elements.lado_esq.dataset.mexeu && !f.elements.lado_esq.value) f.elements.lado_esq.value = t.value;
-    if (['fundo', 'lado_dir', 'lado_esq'].includes(t.name)) t.dataset.mexeu = '1';
-    if (['testada', 'fundo', 'lado_esq', 'lado_dir'].includes(t.name)) atualizaLote();
-    guardar();
+    if (t.name === 'obs') { try { sessionStorage.setItem(OBS_KEY, t.value); } catch { } }
   });
-  document.addEventListener('blur', ev => {
-    const t = ev.target; if (!t.form || t.form.id !== 'paform') return;
-    if (['testada', 'fundo', 'lado_esq', 'lado_dir'].includes(t.name)) { const v = num(t.value); if (isFinite(v)) t.value = br(v); }
-  }, true);
   async function comprimir(file) {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir a foto.')); i.src = URL.createObjectURL(file); });
     let lado = 1800, q = 0.82, out = '';
@@ -243,8 +248,19 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
 
   let enviando = false;
   document.addEventListener('submit', async ev => {
-    const f = ev.target; if (f.id !== 'paform') return; ev.preventDefault(); if (enviando) return;
-    try { validar(3, f); } catch (x) { const n = f.querySelector('.erro') ? +f.querySelector('.erro').closest('.etapa').dataset.et : 3; if (n !== 3) etapa(n); return aviso(x.message); }
+    const f = ev.target;
+    if (f.id === 'cadform') {
+      ev.preventDefault();
+      const o = {}; CAMPOS.forEach(k => { o[k] = (f.elements[k]?.value || '').trim(); }); o.nome = o.nome.replace(/\s+/g, ' ');
+      gravarCad(o); telaCad();
+      const falta = faltaCad(o);
+      if (falta) { const el = f.elements[falta[0]]; el?.closest('.campo')?.classList.add('erro'); el?.focus(); return aviso(falta[1]); }
+      fecharCad(); return aviso('Dados salvos.');
+    }
+    if (f.id !== 'paform') return; ev.preventDefault(); if (enviando) return;
+    const o = lerCad(), falta = faltaCad(o);
+    if (falta) { aviso(falta[1]); abrirCad(falta[0]); const el = $('#cadform')?.elements[falta[0]]; el?.closest('.campo')?.classList.add('erro'); return; }
+    if (!FOTOS.length) return aviso('Mande a foto do rascunho da casa.');
     const g = k => (f.elements[k]?.value || '').trim();
     const btn = $('#enviar'); enviando = true; btn.disabled = true; btn.textContent = 'Enviando…';
     try {
@@ -255,16 +271,17 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
         if (senha.length < 6) { f.elements.senha.closest('.campo').classList.add('erro'); throw new Error('A senha precisa ter pelo menos 6 letras ou números.'); }
         u = await entrar(email, senha);
       }
-      const L = lerLote(f), nome = g('nome').replace(/\s+/g, ' '), cidade = g('cidade') || 'Rio Verde - GO';
-      const dados = { origem: 'site-projeto', lote_txt: `${br(L.fr)} x ${br(L.e)} m`, testada: L.fr, fundo: L.fu, lado_esq: L.e, lado_dir: L.d, area_lote: +L.area.toFixed(2),
-        conf_fundo: g('conf_fundo'), conf_esq: g('conf_esq'), conf_dir: g('conf_dir'),
-        proprietario: nome, cpf: dig(g('cpf')), whatsapp: normZap(g('zap')), cidade_uf: cidade, rua: g('rua'), numero: g('numero'), quadra: g('quadra'), lote: g('lote'), bairro: g('bairro'),
+      const L = lerTerreno(o.terreno), nome = o.nome, cidade = o.cidade || 'Rio Verde - GO';
+      const med = L ? { testada: L.fr, fundo: L.fu, lado_esq: L.e, lado_dir: L.d, area_lote: +L.area.toFixed(2) } : {};
+      const dados = { origem: 'site-projeto', lote_txt: o.terreno.slice(0, 120), ...med,
+        conf_fundo: o.conf_fundo, conf_esq: o.conf_esq, conf_dir: o.conf_dir,
+        proprietario: nome, cpf: dig(o.cpf), whatsapp: normZap(o.zap), cidade_uf: cidade, rua: o.rua, numero: o.numero, quadra: o.quadra, lote: o.lote, bairro: o.bairro,
         calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400) };
-      const titulo = `${nome} · Qd ${g('quadra')} Lt ${g('lote')}`.slice(0, 120);
+      const titulo = `${nome} · Qd ${o.quadra} Lt ${o.lote}`.slice(0, 120);
       const { data, error } = await sb.from('projetos_pedidos').insert({ uid: u.id, publico: true, status: 'enviado', titulo, cidade: cidade.replace(/\s*-\s*GO$/i, '').slice(0, 60) || 'Rio Verde', dados }).select('id').single();
       if (error) throw new Error(/limite|5 pedidos|check|policy/i.test(error.message) ? 'Você já enviou muitos pedidos hoje. Tente amanhã ou fale com o engenheiro.' : error.message);
       for (let i = 0; i < FOTOS.length; i++) { const r = await sb.from('projetos_fotos').insert({ pedido_id: data.id, nome: `rascunho-${i + 1}.jpg`, img: FOTOS[i] }); if (r.error) throw r.error; }
-      FOTOS = []; try { sessionStorage.removeItem(RASCUNHO_KEY); } catch { }
+      FOTOS = []; try { sessionStorage.removeItem(OBS_KEY); } catch { }
       aviso('Rascunho enviado!'); location.hash = '#/p/' + data.id;
     } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.textContent = 'Enviar meu rascunho'; }
     finally { enviando = false; }
@@ -469,7 +486,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-ir],[data-tam],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -477,12 +494,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(t.getAttribute('href'))}" alt="Modelo de rascunho ampliado">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    if (t.dataset.ir) { const f = $('#paform'), n = +t.dataset.ir, atual = +f.querySelector('.etapa.on').dataset.et; if (n > atual) { try { validar(atual, f); } catch (x) { return aviso(x.message); } } return etapa(n); }
-    if (t.dataset.tam) {
-      const f = $('#paform'), [a, c] = t.dataset.tam.split('x').map(Number);
-      f.elements.testada.value = br(a); f.elements.fundo.value = br(a); f.elements.lado_esq.value = br(c); f.elements.lado_dir.value = br(c);
-      ['fundo', 'lado_dir', 'lado_esq'].forEach(k => delete f.elements[k].dataset.mexeu); atualizaLote(); guardar(); return;
-    }
+    if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }
     if (t.dataset.pagar) { ev.preventDefault(); return pagar(t.dataset.pagar, t); }
     if (t.dataset.baixa) { ev.preventDefault(); return baixarArq(t.dataset.baixa, t); }
