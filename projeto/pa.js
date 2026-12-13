@@ -63,7 +63,7 @@
     ];
     const av = [];
     if (L.fr < 10 || L.area < 360) av.push('Lote menor que o padrão da lei (10 m de frente e 360 m²). É comum em loteamentos; o engenheiro confere na certidão de uso do solo.');
-    if (L.fr < 7) av.push(`Lote estreito: a casa encosta de um lado e deixa 1,50 m do lado das janelas. Sobram ${br(L.fr - 1.5)} m de largura para a casa.`);
+    if (L.fr < 7) av.push(`Lote estreito: sem janela nas laterais, a casa pode encostar nos dois vizinhos e usar os ${br(L.fr)} m de largura. Só o lado que tiver janela virada para o vizinho precisa afastar 1,50 m.`);
     return { r, av };
   }
 

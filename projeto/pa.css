@@ -16,7 +16,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px 40px;min-height:70vh;outli
 @media(max-width:760px){.so-desk{display:none}.marca-tx small{display:none}}
 .nav a{white-space:nowrap}.nav .meus{display:inline-flex;align-items:center;gap:6px}.nav .meus svg{width:20px;height:20px;flex:none}
 @media(max-width:600px){.nav .meus span{display:none}.nav .meus{padding:8px}.nav{gap:4px}}
-@media(max-width:430px){.marca-tx b{font-size:.92rem}.cab-comecar{display:none}}
+@media(max-width:430px){.marca-tx b{font-size:.92rem}.nav .cab-comecar{display:none}}
 @media(max-width:360px){.marca-tx{display:none}}
 /* botões */
 .bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .08s,background .15s}
@@ -152,3 +152,5 @@ body.trava{overflow:hidden}
 .sh-sub{font-size:.86rem;font-weight:800;margin:4px 0 8px}
 .campo .dica{font-size:.8rem;color:var(--mut);font-weight:600}
 .campo input[name=terreno]::placeholder{color:#a3acbd;font-weight:600;opacity:1}
+
+.marca{flex:1 1 auto}.marca-tx b{overflow:hidden;text-overflow:ellipsis}.nav{flex:none}
