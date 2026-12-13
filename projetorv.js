@@ -283,7 +283,7 @@
     o.push('</svg>'); return o.join('');
   }
   let jspdfP = null;
-  const carregarJsPdf = () => jspdfP ||= new Promise((ok, err) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = 'vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jspdfP = null; err(new Error('Não consegui carregar o gerador de PDF.')); }; document.head.appendChild(s); });
+  const carregarJsPdf = () => jspdfP ||= new Promise((ok, err) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = '/vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jspdfP = null; err(new Error('Não consegui carregar o gerador de PDF.')); }; document.head.appendChild(s); });
   async function pdf(D, titulo) {
     const { jsPDF } = await carregarJsPdf();
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a1' }), H = 594;
@@ -505,11 +505,12 @@ ${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).j
   }
 
   // rotas: #/projetos/rv e #/projetos/rv/<id|novo>
+  window.__rv = { calc, folha, svg, dxf, lote, pdf };
+  if (typeof R === 'undefined') return; // site de projetos (/projeto/) usa só o gerador
   const base = R.projetos;
   R.projetos = async (qs, a, b) => {
     if (a !== 'rv') return base(qs, a, b);
     if (!dono()) { location.hash = '#/entrar'; return ''; }
     return b ? telaForm(b) : telaLista();
   };
-  window.__rv = { calc, folha, svg, dxf, lote, pdf };
 })();

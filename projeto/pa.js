@@ -108,7 +108,7 @@
 <section class="sec" id="como"><h2>Como funciona</h2><p>Quatro passos, sem sair de casa.</p>
 <div class="passos"><div class="passo"><i>1</i><b>Lote e dados</b><span>Medidas do lote, proprietário e endereço.</span></div>
 <div class="passo"><i>2</i><b>Rascunho</b><span>Desenhe no papel e mande a foto.</span></div>
-<div class="passo"><i>3</i><b>Prévia</b><span>Veja o 3D e as folhas, com o que ajustamos.</span></div>
+<div class="passo"><i>3</i><b>Prévia</b><span>Na hora: o pré-projeto do lote. Depois: as folhas e o 3D, com o que ajustamos.</span></div>
 <div class="passo"><i>4</i><b>Download</b><span>Gostou? Paga e baixa PDF e DWG.</span></div></div></section>
 <section class="sec"><h2>O que você recebe</h2><p>Tudo no padrão que a prefeitura pede.</p>
 <ul class="recebe">${it.map(t => `<li>${IOK}${t}</li>`).join('')}</ul></section>
@@ -116,6 +116,7 @@
 <div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="Modelo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
 <a class="modelo" href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="Modelo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div></section>
 <section class="sec faq" id="duvidas"><h2>Dúvidas</h2>
+<details><summary>Quanto tempo demora?</summary><p>O pré-projeto do lote (implantação, situação e índices) sai na hora, assim que você envia. A prévia completa, com planta, cortes, fachada e 3D, fica pronta ${quando(c)}, e avisamos no seu WhatsApp.</p></details>
 <details><summary>Quando eu pago?</summary><p>Só depois de ver a prévia do projeto. Você não paga nada para enviar o rascunho.</p></details>
 <details><summary>O que está incluso nos ${brl(VALOR)}?</summary><p>O desenho do projeto arquitetônico padrão prefeitura, em PDF e DWG. Tirar dúvidas sobre o projeto pelo WhatsApp é grátis.</p></details>
 <details><summary>E a ART e o acompanhamento da obra?</summary><p>Contratar o engenheiro para a ART ou para acompanhar a obra é um orçamento à parte, pelo WhatsApp.</p></details>
@@ -165,7 +166,7 @@ ${campo('Cidade', 'cidade', 'value="Rio Verde - GO"')}
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
 <div class="acoes"><button type="button" class="bt bt-volta" data-ir="2">Voltar</button><button class="bt bt-p" id="enviar">Enviar meu rascunho</button></div>
-<p class="sim-nao">Você não paga nada agora. Paga só se gostar da prévia.</p></section>
+<p class="sim-nao">Assim que enviar, o pré-projeto do seu lote aparece na hora. Você não paga nada agora.</p></section>
 </form>`;
   };
   function etapa(n) {
@@ -342,6 +343,32 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   }
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.prev')) ev.preventDefault(); });
 
+  // ---------- pré-projeto automático (gerador da folha A1: implantação, situação, quadros, índices) ----------
+  const quando = c => c?.prazo ? `em até ${esc(c.prazo)}` : 'assim que ficar pronto';
+  function esperando(p, c, d, msg) {
+    const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) }, rg = L.area ? regras(L) : { r: [], av: [] };
+    const passos = [
+      ['ok', 'Agora', 'Recebemos o rascunho e o seu pré-projeto saiu na hora (logo abaixo).'],
+      ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
+      ['', 'Quando ficar pronto', `A prévia completa aparece aqui e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
+      ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
+    return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
+<p class="mut peq" style="margin:8px 0 0">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p></section>
+<section class="cx"><h2>Seu pré-projeto</h2><p class="mut peq" style="margin:0 0 10px">Feito na hora com as medidas do seu lote: implantação, situação, quadro de áreas e índices de Rio Verde. Toque para ampliar.</p>
+<div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto</figcaption></figure></div></section>
+${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div class="regras">${rg.r.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>${rg.av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>` : ''}
+<section class="cx">${zapBtn(c, msg)}</section>`;
+  }
+  function preProjeto(d) {
+    const box = $('#preproj figure'); if (!box) return;
+    try {
+      const rv = window.__rv; if (!rv) throw 0;
+      const dd = { ...d, cpf: cpfMask(d.cpf), calcada: d.calcada || 2.5 };
+      const { D } = rv.folha(dd, rv.calc(dd)), svg = rv.svg(D);
+      box.querySelector('.peq')?.remove(); box.insertAdjacentHTML('afterbegin', svg); box.dataset.svg = '1';
+    } catch { const q = box.querySelector('.peq'); if (q) q.textContent = 'Não consegui montar o pré-projeto agora. Atualize a página.'; }
+  }
+
   // ---------- pedido ----------
   rotas.p = async id => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return '<div class="cx vazio"><p>Projeto não encontrado.</p></div>';
@@ -350,15 +377,14 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
     if (!p) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Confira se entrou com a mesma conta que enviou o rascunho.</p><a class="bt" href="#/meus">Meus projetos</a></div>';
     const c = await cfg(), d = p.dados || {}, ped = numPed(p.id), valor = p.valor_cents || VALOR;
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
-    const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : ['gerando', 'desenhando'].includes(p.status) ? 2 : 1;
+    const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : p.status === 'ajuste' ? 1 : 2;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico. Tenho uma dúvida:`;
     const cab = `<section class="cx"><div class="form-top" style="margin:0"><h1 style="font-size:1.35rem">Pedido ${ped}</h1>${selo(p)}</div>
-<div class="status">${['Recebido', 'Desenhando', 'Prévia pronta', 'Liberado'].map((t, i) => `<div class="${i < fase ? 'on' : ''}">${t}</div>`).join('')}</div>
+<div class="status">${['Recebido', 'Pré-projeto', 'Prévia completa', 'Liberado'].map((t, i) => `<div class="${i < fase ? 'on' : ''}">${t}</div>`).join('')}</div>
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
-    else if (p.status !== 'pronto') corpo = `<section class="cx"><h2>Recebemos o seu rascunho</h2><p>O engenheiro está conferindo o desenho pela lei de Rio Verde e montando o projeto. Quando a prévia ficar pronta, ela aparece aqui e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.</p>
-<p class="mut peq">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p>${zapBtn(c, msg)}</section>`;
+    else if (p.status !== 'pronto') { corpo = esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
       const notas = cor.length ? `<section class="cx"><h2>O que ajustamos no seu rascunho</h2><p class="mut peq" style="margin:0 0 10px">Pela lei de Rio Verde. Você não precisa desenhar de novo.</p><div class="cor">${cor.map(n => `<article><h3>${esc(n.titulo)}</h3>${n.antes ? `<p><b>No rascunho:</b> ${esc(n.antes)}</p>` : ''}${n.depois ? `<p><b>No projeto:</b> ${esc(n.depois)}</p>` : ''}${n.porque ? `<p><b>Por quê:</b> ${esc(n.porque)}</p>` : ''}${n.norma ? `<p class="nm">${esc(n.norma)}</p>` : ''}</article>`).join('')}</div></section>`
@@ -425,6 +451,8 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
 
   // ---------- cliques ----------
   document.addEventListener('click', async ev => {
+    const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
+    if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     const t = ev.target.closest && ev.target.closest('[data-ir],[data-tam],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
