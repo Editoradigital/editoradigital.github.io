@@ -361,3 +361,4 @@ h3.grp{margin:18px 0 8px;font-size:1rem;display:flex;align-items:center;gap:8px}
 @media(max-width:480px){.hm-proj{flex-wrap:wrap}.hm-proj .hp-bt{width:100%;text-align:center}}
 /* nos formulários de projeto, o Voltar não flutua por cima dos títulos */
 #app:has(.rv) > .voltar,#app:has(.pa) > .voltar{position:static}
+.voltar.estatico{position:static}

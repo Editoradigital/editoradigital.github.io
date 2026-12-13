@@ -628,7 +628,7 @@ async function render() {
   if (semIDB && !$('#avisomem')) $('#app').insertAdjacentHTML('afterbegin', '<div class="alert err" id="avisomem">Seu navegador bloqueou o armazenamento: o que você cadastrar funciona agora, mas some ao fechar a página.</div>');
   const f = $('#flivro'); if (f && f.cm.value === 'gen') previewGerada(f);
   const fa = $('#fautor'); if (fa && window.__autPrev) window.__autPrev(fa);
-  if (parts[0] && parts[0] !== 'sair') $('#app').insertAdjacentHTML('afterbegin', '<button class="voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>');
+  if (parts[0] && parts[0] !== 'sair') $('#app').insertAdjacentHTML('afterbegin', '<button class="voltar' + (/^projeto/.test(parts[0]) ? ' estatico' : '') + '" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Voltar</button>');
   iniciarCarrosseis(); const lt = $('#leitor'); if (lt) abrirLeitor(lt);
   const y = voltando ? (posicao[h] || 0) : 0; voltando = false;
   requestAnimationFrame(() => scrollTo(0, y)); if (y) setTimeout(() => scrollTo(0, y), 250);

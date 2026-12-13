@@ -359,8 +359,13 @@
 .rv .okk{background:#e8f6ec;color:#185c2c;border-radius:10px;padding:8px 10px;font-size:.88rem}.rv .prev{border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden;margin-top:10px}
 .rv .num{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.rv .num div{background:var(--card2,#f6f6f8);border-radius:10px;padding:8px}.rv .num b{display:block;font-size:1.05rem}
 .rv .lista .card{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}.rv .st{font-size:.78rem;padding:3px 8px;border-radius:99px;background:#eee;color:#333;white-space:nowrap}
-.rv .lt{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px;align-items:center;margin-top:8px}.rv .ld{display:flex;flex-direction:column;gap:4px}.rv .ld b{font-size:.85rem}.rv .ld label{font-size:.78rem}.rv .ld input{padding:7px 8px}
-.rv .lt .c{border:2px solid currentColor;border-radius:6px;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.85rem;padding:6px}.rv .rua{grid-column:1/4;text-align:center;font-size:.8rem;font-weight:700;letter-spacing:.04em;padding:6px;border-top:3px solid #888;color:var(--muted)}
+.rv .lt2{display:grid;grid-template-columns:1fr 1.1fr 1fr;grid-template-areas:"fu fu fu" "le c ri" "ru ru ru";gap:10px;align-items:center;margin-top:6px}
+.rv .lf b{font-size:.8rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.rv .lf{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rv .fu{grid-area:fu;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:center}.rv .le{grid-area:le}.rv .ri{grid-area:ri}.rv .lt2>.c{grid-area:c}
+.rv .ru{grid-area:ru;flex-direction:row;align-items:center;justify-content:center;padding:10px;border-radius:10px;background:rgba(100,116,139,.14);border-top:3px solid #94a3b8}
+.rv .fu .mm,.rv .ru .mm{width:96px;flex:none}.rv .fu .vz{width:130px;flex:none}.rv .cal{font-size:.8rem;color:var(--muted)}
+.rv .mm{display:block;position:relative}.rv .mm input{padding-right:26px}.rv .mm span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#6b7280;font-weight:700;font-size:.85rem;pointer-events:none}
+.rv .lt2 input{padding:8px 9px}.rv .lt2>.c{border:2px dashed #22a05a;border-radius:8px;min-height:130px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.85rem;padding:6px;background:rgba(34,160,90,.08)}
 .rv .ck{flex-direction:row!important;align-items:center;gap:8px;margin-top:10px}.rv .ck input{width:auto}.rv details.aj{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;margin:14px 0}.rv details.aj summary{font-weight:700;cursor:pointer}
 .rv .st.info{background:#e6f0ff;color:#174a9c}.rv .st.ok{background:#e3f6e8;color:#17663a}.rv .st.aviso{background:#fff1dc;color:#8a5200}.rv .dica{font-size:.85rem;color:var(--muted)}</style>`;
   const selo = s => { const [t, c] = ST[s] || [s, '']; return `<span class="st ${c}">${t}</span>`; };
@@ -376,6 +381,8 @@
   const CAMPOS = ['proprietario', 'cpf', 'rua', 'numero', 'quadra', 'lote', 'bairro', 'zona', 'esquina', 'rua2', 'rumo', 'testada', 'fundo', 'lado_esq', 'lado_dir', 'medidas_no_rascunho', 'conf_esq', 'conf_dir', 'conf_fundo', 'calcada', 'arvore',
     'tipo', 'padrao', 'area_casa', 'rec_frente', 'rec_esq', 'rec_dir', 'rec_fundo', 'garagem', 'vagas', 'lado_garagem', 'servico_tipo', 'telhado', 'inclinacao', 'cai_para', 'pe_direito', 'outros', 'obs', 'i_to', 'i_ca', 'i_perm', ...AMB.map(a => 'a_' + a[0])];
   const inp = (n, rot, d, o = {}) => `<label><span class="rot">${rot}${o.dica ? ` <small>${o.dica}</small>` : ''}</span><input name="${n}" value="${esc(d[n] ?? o.v ?? '')}" ${o.num ? 'inputmode="decimal"' : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></label>`;
+  const mm = (n, ph, d) => `<label class="mm"><input name="${n}" inputmode="decimal" placeholder="${ph}" value="${esc(d[n] ?? '')}" aria-label="Medida em metros"><span>m</span></label>`;
+  const vz = (n, d) => `<input class="vz" name="${n}" placeholder="Vizinho" value="${esc(d[n] ?? '')}" aria-label="Vizinho deste lado">`;
   const sel = (n, rot, d, ops, v) => `<label>${rot}<select name="${n}">${Object.entries(ops).map(([k, t]) => `<option value="${k}"${(d[n] ?? v) === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 
   async function telaForm(id) {
@@ -397,11 +404,10 @@ ${p.status === 'pronto' && arq ? `<div class="okk"><b>Projeto completo pronto.</
 ${p.status === 'ajuste' && p.obs ? `<div class="alerta"><b>O Claude pediu:</b> ${esc(p.obs)}</div>` : ''}
 ${travado ? '<div class="alerta">Enviado para o Claude desenhar. Para mudar algo, toque em "Voltar para rascunho" no fim da página.</div>' : ''}
 <fieldset><legend>1. Proprietário e endereço</legend><div class="g2">${inp('proprietario', 'Nome do proprietário', d)}${inp('cpf', 'CPF', d, { dica: '(opcional)' })}${inp('rua', 'Rua', d, { ph: 'Rua ...' })}${inp('numero', 'Número', d, { dica: '(se tiver)' })}${inp('quadra', 'Quadra', d)}${inp('lote', 'Lote', d)}${inp('bairro', 'Bairro / loteamento', d)}</div></fieldset>
-<fieldset><legend>2. Lote</legend><p class="dica">Olhando da rua, de frente para o lote. Em cada lado: a medida e quem é o vizinho.</p>
-<div class="lt"><div></div><div class="ld"><b>Fundo</b>${inp('fundo', 'Medida (m)', d, { num: 1, ph: '10,00' })}${inp('conf_fundo', 'Vizinho', d, { ph: 'Lote 08' })}</div><div></div>
-<div class="ld"><b>Esquerdo</b>${inp('lado_esq', 'Medida (m)', d, { num: 1, ph: '25,00' })}${inp('conf_esq', 'Vizinho', d, { ph: 'Lote 17' })}</div><div class="c" id="rvlt">Terreno</div><div class="ld"><b>Direito</b>${inp('lado_dir', 'Medida (m)', d, { num: 1, ph: '25,00' })}${inp('conf_dir', 'Vizinho', d, { ph: 'Lote 19' })}</div>
-<div></div><div class="ld"><b>Frente</b>${inp('testada', 'Medida (m)', d, { num: 1, ph: '10,00' })}</div><div></div>
-<div class="rua">RUA · calçada padrão de 2,50 m</div></div>
+<fieldset><legend>2. Lote</legend><p class="dica">Visto da rua, de frente para o lote.</p>
+<div class="lt2"><div class="lf fu"><b>Fundo</b>${mm('fundo', '10,00', d)}${vz('conf_fundo', d)}</div>
+<div class="lf le"><b>Esquerdo</b>${mm('lado_esq', '25,00', d)}${vz('conf_esq', d)}</div><div class="c" id="rvlt">Terreno</div><div class="lf ri"><b>Direito</b>${mm('lado_dir', '25,00', d)}${vz('conf_dir', d)}</div>
+<div class="lf ru"><b>Rua</b>${mm('testada', '10,00', d)}<span class="cal">calçada 2,50 m</span></div></div>
 <label class="ck"><input type="checkbox" name="medidas_no_rascunho"${d.medidas_no_rascunho ? ' checked' : ''}> As medidas estão no rascunho</label></fieldset>
 <fieldset><legend>3. Casa</legend><div class="g2">${sel('tipo', 'Tipo', d, { terrea: 'Térrea', sobrado: 'Sobrado' }, 'terrea')}${sel('padrao', 'Padrão', d, { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' }, 'medio')}${inp('area_casa', 'Área da casa (m²)', d, { num: 1, ph: '70' })}${sel('telhado', 'Cobertura', d, Object.fromEntries(Object.entries(TELHA).map(([k, v]) => [k, v[0]])), 'fibro')}${sel('garagem', 'Garagem', d, { descoberta: 'Descoberta', coberta: 'Coberta', nao: 'Não tem' }, 'descoberta')}${sel('lado_garagem', 'Lado da garagem', d, { esq: 'Esquerdo', dir: 'Direito' }, 'esq')}</div>
 <label style="margin-top:10px">Observações <small>(opcional)</small><textarea name="obs" rows="2" placeholder="Ex.: cozinha americana, suíte no fundo">${esc(d.obs || '')}</textarea></label></fieldset>
