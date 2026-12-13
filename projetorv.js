@@ -350,9 +350,9 @@
 
   // ---------- telas ----------
   const CSS = `<style>.rv h1{margin:0 0 4px}.rv fieldset{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px;margin:14px 0}.rv legend{font-weight:700;padding:0 6px}
-.rv .g2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv label{display:flex;flex-direction:column;gap:4px;font-size:.88rem}.rv label small{color:var(--muted)}
-.rv input,.rv select,.rv textarea{font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;width:100%;box-sizing:border-box}
-.rv .amb{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv .amb label{flex-direction:row;align-items:center;justify-content:space-between}.rv .amb input{width:64px}
+.rv .g2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv label{display:flex;flex-direction:column;gap:4px;font-size:.88rem}.rv label small{color:var(--muted);font-weight:500}.rv .rot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv .g2{align-items:end}
+.rv input,.rv select,.rv textarea{font:inherit;font-weight:600;padding:9px 10px;border-radius:10px;border:1px solid var(--line,#ccc);background:#fff;color:#111;width:100%;box-sizing:border-box}
+.rv input::placeholder,.rv textarea::placeholder{color:#8a8f98;font-weight:400}.rv .amb{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rv .amb label{flex-direction:row;align-items:center;justify-content:space-between}.rv .amb input{width:64px}
 .rv .fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rv .fotos figure{margin:0;position:relative}.rv .fotos img{width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd)}
 .rv .fotos button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:#000a;color:#fff;cursor:pointer}
 .rv .bts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:10px}.rv .alerta{background:#fff4e5;color:#7a4a00;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.88rem}
@@ -375,7 +375,7 @@
 
   const CAMPOS = ['proprietario', 'cpf', 'rua', 'numero', 'quadra', 'lote', 'bairro', 'zona', 'esquina', 'rua2', 'rumo', 'testada', 'fundo', 'lado_esq', 'lado_dir', 'medidas_no_rascunho', 'conf_esq', 'conf_dir', 'conf_fundo', 'calcada', 'arvore',
     'tipo', 'padrao', 'area_casa', 'rec_frente', 'rec_esq', 'rec_dir', 'rec_fundo', 'garagem', 'vagas', 'lado_garagem', 'servico_tipo', 'telhado', 'inclinacao', 'cai_para', 'pe_direito', 'outros', 'obs', 'i_to', 'i_ca', 'i_perm', ...AMB.map(a => 'a_' + a[0])];
-  const inp = (n, rot, d, o = {}) => `<label>${rot}${o.dica ? ` <small>${o.dica}</small>` : ''}<input name="${n}" value="${esc(d[n] ?? o.v ?? '')}" ${o.num ? 'inputmode="decimal"' : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></label>`;
+  const inp = (n, rot, d, o = {}) => `<label><span class="rot">${rot}${o.dica ? ` <small>${o.dica}</small>` : ''}</span><input name="${n}" value="${esc(d[n] ?? o.v ?? '')}" ${o.num ? 'inputmode="decimal"' : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></label>`;
   const sel = (n, rot, d, ops, v) => `<label>${rot}<select name="${n}">${Object.entries(ops).map(([k, t]) => `<option value="${k}"${(d[n] ?? v) === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 
   async function telaForm(id) {
