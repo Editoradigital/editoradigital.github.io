@@ -250,12 +250,12 @@ ${admBox}`;
     }
     const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
     // situação de cada pedido, na ordem do trabalho do dono
-    const EST = { med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Enviado ao cliente', 'az', 'Esperando o cliente comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
-    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : p.liberado_em ? 'env' : p.dados?.leitura_ok ? 'ok' : 'med';
+    const EST = { med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Com o cliente', 'az', 'Cliente já vê e pode comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
+    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : p.dados?.leitura_ok ? 'env' : 'med';
     const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
     ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
-    const n = k => ps.filter(p => p.k === k).length, faz = n('ok') + n('med');
-    const num = ['ok', 'med', 'env', 'pago'].map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
+    const n = k => ps.filter(p => p.k === k).length, faz = n('med');
+    const num = ['med', 'env', 'pago'].map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
     const card = p => { const d = p.dados || {}, [t, k, x] = EST[p.k];
       return `<a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span><span class="pc-x">${x}</span></div><span class="selo ${k}">${t}</span></a>`; };
     return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
@@ -553,7 +553,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   const quando = c => c?.prazo ? `em até ${esc(c.prazo)}` : 'assim que ficar pronto';
   function esperando(p, c, d, msg, adm) {
     const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) };
-    const conferindo = temCompleto(d) && !p.liberado_em && !p.pago_em;
+    const conferindo = false; // sem OK do dono desde 14/12/2026
     if (temCompleto(d) && adm) return completoHtml(c, msg, true);
     if (temCompleto(d) && !conferindo) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
       ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
@@ -675,13 +675,11 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
   // ---------- dono: conferiu o projeto completo? OK envia ao cliente (grava liberado_em) ----------
   const avisoZap = (p, d) => `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto. Veja com a marca d'água e, se gostar, compre e baixe na hora: ${location.origin + location.pathname}#/p/${p.id}`;
   function okHtml(p) {
-    const d = p.dados || {}, lib = !!p.liberado_em;
+    const d = p.dados || {};
     const baixa = `<div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF (AutoCAD)</button></div>`;
-    if (lib) return `<section class="cx okbox ok-on" id="okbox"><div class="ok-tt"><span class="ok-ck">${ICK}</span><div><h2>Enviado ao cliente</h2><p class="mut peq">${new Date(p.liberado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · o cliente já vê o projeto com a marca d'água e o botão de comprar (${brl(VALOR)}).</p></div></div>
+    return `<section class="cx okbox ok-on" id="okbox"><div class="ok-tt"><span class="ok-ck">${ICK}</span><div><h2>O cliente já vê este projeto</h2><p class="mut peq">Ele vê com a marca d'água e pode comprar e baixar na hora por ${brl(VALOR)}, sem esperar você.</p></div></div>
 ${d.whatsapp ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(d.whatsapp, avisoZap(p, d)))}">${IZ}Avisar o cliente no WhatsApp</a>` : ''}
-${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button><button class="lk" data-ok="tirar">Tirar do cliente para corrigir</button></section>`;
-    return `<section class="cx okbox" id="okbox"><h2>Conferiu? Dê o OK</h2><p class="mut peq" style="margin:0 0 12px">Só você está vendo este projeto. Baixe o PDF sem marca para conferir. Quando tocar em OK, ele aparece na conta do cliente com a marca d'água e o botão de comprar por ${brl(VALOR)}.</p>
-${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o cliente</button></section>`;
+${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></section>`;
   }
   async function okAcao(t) {
     const id = pedidoDaTela(); if (!id || !(await souAdm())) return;
@@ -854,7 +852,7 @@ ${normaBox(Lx)}
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
     else if (p.status !== 'pronto') {
-      const auto = temCompleto(d), ver = auto && (adm || p.liberado_em || p.pago_em); // o cliente só vê o projeto completo depois do OK do engenheiro
+      const auto = temCompleto(d), ver = auto; // 14/12/2026 (escolha do Willian): o cliente vê, paga e baixa na hora, sem esperar o OK
       corpo = leituraHtml(d, adm) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
       _pos.push(() => ver ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
       if (ver && !p.pago_em && !admReal) _pos.push(() => vigiar(p.id));
