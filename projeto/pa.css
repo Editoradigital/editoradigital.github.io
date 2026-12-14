@@ -366,3 +366,4 @@ body:has(.hero-bp) .topo::after{display:none}
 @media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .tema .ic-lua{display:none}:root:not([data-tema=claro]) .tema .ic-sol{display:block;color:#fcd34d}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
 body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .35s,border-color .35s}
+.sob-mods{margin:16px 0 0;padding:12px 14px;border-left:4px solid var(--acc);border-radius:10px;background:var(--sf2);color:var(--ink);font-size:1rem;font-weight:600;line-height:1.45}.sob-mods b{color:var(--acc);font-weight:800}
