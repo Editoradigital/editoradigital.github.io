@@ -140,11 +140,11 @@
       // o carrossel mostra só os exemplos; os projetos à venda ficam na loja, embaixo
       ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=9" srcset="img/${f}-720.jpg?v=9 720w, img/${f}.jpg?v=9 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
     return `<section class="sec ini lj-ini" id="modelos">
-<div class="hero-bp"><div class="hero-bp-in"><div class="lj-hero"><div class="bp-cab"><h1>Crie seu rascunho e receba seu projeto</h1><p>Desenhe a casa no papel, tire uma foto e receba o projeto no padrão da prefeitura da sua cidade, em PDF e DWG, em menos de 24 horas.</p><span class="bp-tags" aria-label="Arquivos: PDF, DWG, AutoCAD"><i>PDF</i><i>DWG</i><i class="bp-cad">AutoCAD</i></span><p class="bp-sing">Bem-vindos à singularidade</p><p class="bp-ia">Projetos feitos com inteligência artificial e revisados por engenheiro civil.</p><p class="bp-ia bp-autor">Desenvolvido pelo <b>Eng. Willian Felipe de Oliveira</b></p></div><a class="bt bt-p bp-bt" href="#/novo">Começar meu projeto</a></div>
+<div class="hero-bp"><div class="hero-bp-in"><div class="lj-hero"><div class="bp-cab"><h1>Crie seu rascunho e receba seu projeto</h1><p>Desenhe a casa no papel, tire uma foto e receba o projeto no padrão da prefeitura da sua cidade, em PDF e DWG, em menos de 24 horas.</p><span class="bp-tags" aria-label="Arquivos: PDF, DWG, AutoCAD"><i>PDF</i><i>DWG</i><i class="bp-cad">AutoCAD</i></span><p class="bp-sing">Bem-vindos à singularidade</p><p class="bp-ia">Projetos feitos com inteligência artificial e revisados por engenheiro civil.</p><p class="bp-ia bp-autor">Desenvolvido pelo <b>Eng. Willian Felipe de Oliveira</b></p></div><a class="bt bt-p bt-ver bp-bt" href="#/novo">Começar meu projeto<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
 <div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div></div></div>
 ${vis.length ? `<div class="lj-top" id="loja"><h2>Projetos prontos</h2><span class="mut peq">${vis.length} ${vis.length === 1 ? 'projeto' : 'projetos'}</span></div><div class="lj-grade">${vis.map(cartaoLoja).join('')}</div>` : ''}
 <div class="lj-sob" id="sobmedida"><div class="lj-sob-tx"><span class="tag">Sob medida</span><h2>Quer um projeto do seu jeito?</h2><p>Desenhe a casa no papel, tire uma foto e mande. O projeto sai no padrão da prefeitura da sua cidade, já conferido pela lei. Você vê tudo antes de pagar.</p>
-<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a></div>
+<a class="bt bt-p bt-ver bt-w ini-bt" href="#/novo">Começar meu projeto<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
 <div class="lj-mods"><a class="modelo lj-mod" href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="Modelo de rascunho com medidas, terreno 10 x 25 m" loading="lazy"><span>Com medidas</span></a><a class="modelo lj-mod" href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="Modelo de rascunho simples, parede em uma linha" loading="lazy"><span>Simples</span></a><p class="mut peq">Toque para ampliar</p></div></div>
 ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a></p>' : ''}</section>`;
   };
@@ -835,7 +835,7 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
 <p class="mut" style="margin:0 0 12px">É isto que aparece na hora em que você envia o rascunho, já com as medidas do seu lote. Toque na folha para ampliar.</p>
 <section class="cx"><div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto de exemplo</figcaption></figure></div></section>
 ${normaBox(Lx)}
-<a class="bt bt-p bt-w" href="#/novo">Começar meu projeto</a>`;
+<a class="bt bt-p bt-ver bt-w" href="#/novo">Começar meu projeto<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
   };
 
   // ---------- pedido ----------
@@ -932,7 +932,10 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
-      const novo = escuro ? 'claro' : 'escuro'; document.documentElement.dataset.tema = novo; try { localStorage.setItem('paTema', novo); } catch { } return;
+      const novo = escuro ? 'claro' : 'escuro', troca = () => { document.documentElement.dataset.tema = novo; };
+      // troca com um esmaecer suave (o cabeçalho e o destaque ficam iguais nos dois temas)
+      if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(troca); else troca();
+      try { localStorage.setItem('paTema', novo); } catch { } return;
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }

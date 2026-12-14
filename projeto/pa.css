@@ -353,3 +353,16 @@ body:has(.hero-bp) .topo::after{display:none}
 .auth .cx+.cx{margin-top:14px}.aut-tabs{margin-bottom:12px}
 .aut-lks{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0;font-weight:700}.aut-lks a{text-decoration:none}
 .dono{border:3px solid var(--acc)}
+/* 14/12: botão Começar verde com seta; fundo do destaque segue o tema (cabeçalho azul e carrossel ficam iguais) */
+.bt.bt-ver,.hero-bp .bp-bt.bt-ver,.topo .nav a.bt-ver{background:linear-gradient(90deg,#00C853,#00E676);border-color:transparent;color:#fff;font-weight:800;text-shadow:0 1px 2px rgba(0,70,25,.55);box-shadow:0 10px 24px -10px rgba(0,200,83,.75)}
+.bt.bt-ver:hover,.hero-bp .bp-bt.bt-ver:hover{background:linear-gradient(90deg,#00b84c,#00d46a)}
+.bt-ver .seta{width:20px;height:20px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,70,25,.5));transition:transform .2s}.bt-ver:hover .seta{transform:translateX(3px)}
+.hero-bp{background:transparent;color:var(--ink)}.hero-bp::before,.hero-bp::after{display:none}
+.hero-bp .car-d button{background:var(--line)}.hero-bp .car-d button.on{background:var(--acc)}
+.hero-bp .car-t{outline:1px solid var(--line)}
+.topo .nav .conta{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);margin:0;padding:8px;border-radius:10px;color:#fff}
+.tema .ic-sol{display:none}
+:root[data-tema=escuro] .tema .ic-lua{display:none}:root[data-tema=escuro] .tema .ic-sol{display:block;color:#fcd34d}
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .tema .ic-lua{display:none}:root:not([data-tema=claro]) .tema .ic-sol{display:block;color:#fcd34d}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
+body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .35s,border-color .35s}
