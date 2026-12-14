@@ -113,7 +113,7 @@
   const lojaImg = p => ARQ + String(p || '').replace(/^\/+/, '');
   const qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', it.terreno ? 'lote ' + br(+it.terreno, 0) + ' m²' : ''].filter(Boolean).join(' · ');
-  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=2'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=7']];
+  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=3'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=8']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -132,7 +132,7 @@
     _pos.push(carrossel);
     const sl = [
       ...vis.map(it => `<figure class="car-i"><a href="#/loja/${esc(it.id)}"><img src="${esc(lojaImg(it.capa))}?v=1" alt="${esc(it.titulo)}" width="1200" height="900"></a><figcaption><b>${esc(it.titulo)}</b>${it.preco_cents ? `<span>${brl(it.preco_cents)}</span>` : ''}</figcaption></figure>`),
-      ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=7" srcset="img/${f}-720.jpg?v=7 720w, img/${f}.jpg?v=7 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
+      ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=8" srcset="img/${f}-720.jpg?v=8 720w, img/${f}.jpg?v=8 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
     return `<section class="sec ini lj-ini" id="modelos">
 <div class="lj-hero"><h1>Projetos de casas prontos para aprovar na prefeitura</h1><p>Escolha um projeto pronto ou mande o rascunho da sua casa. Veja todas as folhas antes de comprar.</p></div>
 <div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
