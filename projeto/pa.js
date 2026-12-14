@@ -113,7 +113,7 @@
   const lojaImg = p => ARQ + String(p || '').replace(/^\/+/, '');
   const qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', it.terreno ? 'lote ' + br(+it.terreno, 0) + ' m²' : ''].filter(Boolean).join(' · ');
-  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=6']];
+  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=1'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=6']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
