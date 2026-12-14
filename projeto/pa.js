@@ -96,8 +96,24 @@
   const pos = () => { const f = _pos; _pos = []; f.forEach(fn => { try { fn(); } catch (x) { console.error(x); } }); };
   window.addEventListener('hashchange', render);
 
-  // ---------- início ----------
-  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Exemplo de projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da Prefeitura de Rio Verde: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=3']];
+  // ---------- início: carrossel de projetos prontos + loja + projeto sob medida ----------
+  let ADM = null;
+  async function souAdm() {
+    if (ADM !== null) return ADM;
+    const u = await eu(); if (!u) return (ADM = false);
+    try { const { data } = await sb.rpc('is_admin'); ADM = data === true; } catch { ADM = false; }
+    const lk = $('#admlk'); if (lk) lk.hidden = !ADM;
+    return ADM;
+  }
+  sb.auth.onAuthStateChange(() => { ADM = null; setTimeout(souAdm, 0); });
+  const LJ_CAMPOS = 'id,titulo,resumo,descricao,area,terreno,lote,quartos,suites,banheiros,vagas,tipo,preco_cents,capa,imagens,conteudo,arq_id,publicado,ordem';
+  async function lojaItens() {
+    try { const { data } = await sb.from('projetos_loja').select(LJ_CAMPOS).order('ordem').order('titulo'); return data || []; } catch { return []; }
+  }
+  const lojaImg = p => ARQ + String(p || '').replace(/^\/+/, '');
+  const qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', it.terreno ? 'lote ' + br(+it.terreno, 0) + ' m²' : ''].filter(Boolean).join(' · ');
+  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=6']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -105,16 +121,133 @@
     const ir = k => t.scrollTo({ left: ((k + n) % n) * t.clientWidth, behavior: 'smooth' });
     t.addEventListener('scroll', () => { const k = atual(); ds.forEach((d, i) => d.classList.toggle('on', i === k)); }, { passive: true });
     ds.forEach(d => d.onclick = () => { ir(+d.dataset.car); reinicia(); });
-    const reinicia = () => { clearInterval(_carT); _carT = setInterval(() => { if (!document.body.contains(t)) return clearInterval(_carT); if (!document.hidden) ir(atual() + 1); }, 3500); };
+    const reinicia = () => { clearInterval(_carT); _carT = setInterval(() => { if (!document.body.contains(t)) return clearInterval(_carT); if (!document.hidden) ir(atual() + 1); }, 4000); };
     t.addEventListener('touchstart', reinicia, { passive: true }); reinicia();
   }
+  const cartaoLoja = it => `<a class="lj-c" href="#/loja/${esc(it.id)}"><span class="lj-im"><img src="${esc(lojaImg(it.capa))}?v=1" alt="${esc(it.titulo)}" loading="lazy" width="1200" height="900">${it.publicado ? '' : '<i class="lj-rasc">Rascunho · só você vê</i>'}</span>
+<span class="lj-tx"><b>${esc(it.titulo)}</b><small>${esc(fichaTxt(it))}</small><span class="lj-pr">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</span></span></a>`;
   rotas[''] = async () => {
+    const [its, adm] = await Promise.all([lojaItens(), souAdm()]);
+    const vis = its.filter(it => it.publicado || adm);
     _pos.push(carrossel);
-    return `<section class="sec ini" id="modelos"><div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${CAR.map(([f, cap, alt, zm], k) => { const im = `<img src="img/${f}.jpg?v=5" srcset="img/${f}-720.jpg?v=5 720w, img/${f}.jpg?v=5 1200w" sizes="(max-width:820px) 100vw, 640px" alt="${alt}" width="1200" height="800"${k ? ' loading="lazy"' : ' fetchpriority="high"'}>`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption>${cap}</figcaption></figure>`; }).join('')}</div><div class="car-d">${CAR.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
-<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a>
-<h2 class="ini-h">Exemplos de rascunho</h2>
-<div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="Exemplo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
-<a class="modelo" href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="Exemplo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div></section>`;
+    const sl = [
+      ...vis.map(it => `<figure class="car-i"><a href="#/loja/${esc(it.id)}"><img src="${esc(lojaImg(it.capa))}?v=1" alt="${esc(it.titulo)}" width="1200" height="900"></a><figcaption><b>${esc(it.titulo)}</b>${it.preco_cents ? `<span>${brl(it.preco_cents)}</span>` : ''}</figcaption></figure>`),
+      ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=6" srcset="img/${f}-720.jpg?v=6 720w, img/${f}.jpg?v=6 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
+    return `<section class="sec ini lj-ini" id="modelos">
+<div class="lj-hero"><h1>Projetos de casas prontos para aprovar na prefeitura</h1><p>Escolha um projeto pronto ou mande o rascunho da sua casa. Veja todas as folhas antes de comprar.</p></div>
+<div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
+${vis.length ? `<div class="lj-top" id="loja"><h2>Projetos prontos</h2><span class="mut peq">${vis.length} ${vis.length === 1 ? 'projeto' : 'projetos'}</span></div><div class="lj-grade">${vis.map(cartaoLoja).join('')}</div>` : ''}
+<div class="lj-sob" id="sobmedida"><div class="lj-sob-tx"><span class="tag">Sob medida</span><h2>Quer um projeto do seu jeito?</h2><p>Desenhe a casa no papel, tire uma foto e mande. O projeto sai no padrão da prefeitura da sua cidade, já conferido pela lei. Você vê tudo antes de pagar.</p>
+<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a></div>
+<div class="lj-mods"><a class="modelo lj-mod" href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="Modelo de rascunho com medidas, terreno 10 x 25 m" loading="lazy"><span>Com medidas</span></a><a class="modelo lj-mod" href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="Modelo de rascunho simples, parede em uma linha" loading="lazy"><span>Simples</span></a><p class="mut peq">Toque para ampliar</p></div></div>
+${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a></p>' : ''}</section>`;
+  };
+
+  // ---------- página do projeto pronto: só ver (com marca d'água); download só depois do pagamento ----------
+  async function lojaCompra(id) {
+    const u = await eu(); if (!u) return null;
+    try { const { data } = await sb.from('projetos_compras').select('id,pago_em').eq('uid', u.id).eq('item', id).not('pago_em', 'is', null).limit(1); return data?.[0] || null; } catch { return null; }
+  }
+  const lojaDaTela = () => (location.hash.match(/#\/loja\/([a-z0-9-]{3,40})/) || [])[1];
+  rotas.loja = async id => {
+    if (!/^[a-z0-9-]{3,40}$/.test(id || '')) { location.hash = '#/'; return null; }
+    const [adm, c] = await Promise.all([souAdm(), cfg()]);
+    const { data: it } = await sb.from('projetos_loja').select(LJ_CAMPOS).eq('id', id).maybeSingle();
+    if (!it || (!it.publicado && !adm)) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Ele pode ter saído da loja.</p><a class="bt" href="#/">Ver os projetos</a></div>';
+    const pago = await lojaCompra(id);
+    const ims = [{ t: 'Vista do projeto', p: it.capa, g: it.capa }, ...(Array.isArray(it.imagens) ? it.imagens : [])];
+    const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Terreno', it.terreno ? br(+it.terreno) + ' m²' : ''], ['Lote', it.lote || ''], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
+    const msg = `Olá! Tenho uma dúvida sobre o projeto pronto "${it.titulo}".`;
+    const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
+    const compra = pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
+<div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
+<p class="mut peq">Para aprovar na prefeitura, o projeto precisa da ART de um engenheiro e dos dados do seu lote. Peça um orçamento pelo WhatsApp.</p></section>`
+      : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">PDF da folha A1 completa, sem marca d'água.</span></div>
+<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
+${it.publicado ? `<div class="bts2"><button class="bt bt-p" data-ljpagar="pix">Pagar com Pix</button><button class="bt" data-ljpagar="cartao">Pagar com cartão</button></div>` : '<p class="alerta">Rascunho: ainda não está à venda. Publique no quadro do dono, logo abaixo.</p>'}
+<div id="pix"></div><p class="mut peq">A liberação é automática quando o pagamento for confirmado. Para aprovar na prefeitura, o projeto precisa da ART de um engenheiro e dos dados do seu lote.</p></section>`;
+    const admBox = adm ? `<section class="cx lj-admbox"><h2>Só você vê · dono</h2><form id="ljform" novalidate>
+${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)}
+${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
+<div class="g2">${campo('Preço (R$)', 'preco', `inputmode="decimal" value="${it.preco_cents ? br(it.preco_cents / 100) : ''}"`)}<label class="campo lj-pub"><span>Na loja</span><span class="lj-sw"><input type="checkbox" name="publicado" ${it.publicado ? 'checked' : ''}> Publicado</span></label></div>
+<div class="bts2"><button class="bt bt-p">Salvar</button><button type="button" class="bt" data-ljbaixa="${esc(it.id)}">${IBX}PDF sem marca</button></div></form></section>` : '';
+    if (!pago && it.publicado) _pos.push(() => lojaVigiar(id));
+    return `<p class="lj-volta"><a href="#/">‹ Todos os projetos</a></p>
+<section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=1" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=1" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
+<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>
+<div class="lj-ficha">${ficha.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
+<p class="mut peq">As imagens são prévias com marca d'água. Toque para ampliar e conferir cada parte da folha.</p>${compra}</div></section>
+${it.descricao ? `<section class="cx"><h2>Sobre o projeto</h2><p class="lj-desc">${esc(it.descricao)}</p></section>` : ''}
+${it.conteudo ? `<section class="cx"><h2>O que vem na folha</h2><p class="lj-desc">${esc(it.conteudo)}</p></section>` : ''}
+${admBox}`;
+  };
+  let lojaVig = null;
+  function lojaVigiar(id) {
+    clearInterval(lojaVig); let n = 0;
+    lojaVig = setInterval(async () => {
+      if (lojaDaTela() !== id || ++n > 400) return clearInterval(lojaVig);
+      if (!$('#pix')?.childElementCount && n % 3) return;
+      if (await lojaCompra(id)) { clearInterval(lojaVig); aviso('Pagamento confirmado! Pode baixar o projeto.'); render(); }
+    }, 5000);
+  }
+  async function lojaPagar(modo, btn) {
+    const id = lojaDaTela(); if (!id) return;
+    const u = await exigeConta('#/loja/' + id); if (!u) return aviso('Entre ou crie sua conta para comprar.');
+    const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Aguarde…';
+    try {
+      const volta = location.origin + location.pathname + '#/loja/' + id;
+      const { data, error } = await sb.functions.invoke('mp-projeto', { body: { loja: id, modo, volta } });
+      if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui agora. Tente de novo.'); }
+      if (data.pago) return render();
+      if (data.url) { location.href = data.url; return; }
+      $('#pix').innerHTML = `<div class="pix"><h2>Pix de ${brl(data.total)}</h2>${data.qr ? `<img alt="QR Code do Pix" src="data:image/png;base64,${data.qr}">` : ''}
+<p class="mut peq">Abra o app do seu banco, escolha Pix copia e cola e cole o código. Vale por 30 minutos. A liberação é automática.</p>
+<textarea readonly rows="3">${esc(data.codigo)}</textarea><button class="bt bt-w" data-copia>Copiar código Pix</button></div>`;
+      lojaVigiar(id);
+    } catch (x) { aviso(x.message); }
+    finally { btn.disabled = false; btn.textContent = txt; }
+  }
+  async function lojaBaixar(id, btn) {
+    const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Baixando…';
+    try {
+      const { data: it } = await sb.from('projetos_loja').select('titulo,arq_id').eq('id', id).maybeSingle();
+      const { data: a } = await sb.from('projetos_arq').select('arquivo,chave').eq('id', it?.arq_id || '-').maybeSingle();
+      if (!a?.arquivo) throw new Error('Arquivo ainda não liberado. Se você acabou de pagar, espere um minuto e tente de novo.');
+      const b = await abrirBin(a.arquivo, a.chave);
+      const nome = 'PROJETO_' + String(it.titulo || id).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().replace(/^_|_$/g, '').slice(0, 50) + '.pdf';
+      baixar(new Blob([b], { type: 'application/pdf' }), nome);
+    } catch (x) { aviso(x.message || 'Não consegui baixar.'); }
+    finally { btn.disabled = false; btn.innerHTML = txt; }
+  }
+  document.addEventListener('submit', async ev => {
+    const f = ev.target; if (f.id !== 'ljform') return; ev.preventDefault();
+    const id = lojaDaTela(); if (!id) return;
+    const g = k => (f.elements[k]?.value || '').trim();
+    const v = num(g('preco')); const titulo = g('titulo').slice(0, 80);
+    if (!titulo) return aviso('Escreva o nome do projeto.');
+    if (f.elements.publicado.checked && !(v >= 1)) return aviso('Coloque o preço antes de publicar.');
+    const b = f.querySelector('button.bt-p'); b.disabled = true;
+    const { error } = await sb.from('projetos_loja').update({ titulo, resumo: g('resumo').slice(0, 160), preco_cents: v >= 1 ? Math.round(v * 100) : 0, publicado: f.elements.publicado.checked, atualizado_em: new Date().toISOString() }).eq('id', id);
+    b.disabled = false;
+    if (error) return aviso('Não consegui salvar: ' + error.message);
+    aviso(f.elements.publicado.checked ? 'Salvo. Projeto na loja.' : 'Salvo. Fica só para você.'); render();
+  });
+
+  // ---------- painel do dono: pedidos para liberar e projetos da loja ----------
+  rotas.admin = async aba => {
+    const u = await exigeConta('#/admin'); if (!u) return null;
+    if (!(await souAdm())) return '<div class="cx vazio"><h2>Só para o dono</h2><a class="bt" href="#/">Voltar</a></div>';
+    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a></div>`;
+    if (aba === 'loja') {
+      const its = await lojaItens();
+      return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div class="lista">${its.map(it => `<a class="cx" href="#/loja/${esc(it.id)}"><div><b>${esc(it.titulo)}</b><div class="mut peq">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'} · ${esc(fichaTxt(it))}</div></div><span class="selo ${it.publicado ? 'ok' : 'av'}">${it.publicado ? 'Na loja' : 'Rascunho'}</span></a>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum projeto.</p></div>'}</div>`;
+    }
+    const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('publico', true).order('criado_em', { ascending: false }).limit(60);
+    const est = p => p.pago_em ? ['Pago', 'ok'] : p.status === 'pronto' ? ['Prévia pronta', 'ok'] : p.dados?.leitura_ok ? ['Liberado · cliente vê', 'ok'] : ['Falta liberar', 'av'];
+    const ps = data || [], falta = ps.filter(p => est(p)[0] === 'Falta liberar').length;
+    return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
+<p class="mut peq" style="margin:4px 0 0">${falta ? `${falta} ${falta === 1 ? 'pedido falta' : 'pedidos faltam'} liberar. Abra, confira as medidas da foto e toque em Liberar para o cliente.` : 'Nenhum pedido esperando você.'}</p>
+<div class="lista">${ps.map(p => { const [t, k] = est(p); return `<a class="cx" href="#/p/${p.id}"><div><b>Pedido ${numPed(p.id)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')} · ${esc(p.dados?.cidade_uf || '')}</div></div><span class="selo ${k}">${t}</span></a>`; }).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
   };
 
 
@@ -216,8 +349,8 @@ ${campo('Cidade', 'cidade', v('cidade'))}
     _pos.push(() => { telaCad(); fotosTela(); });
     return `<div id="cadbox"></div><div id="normabox"></div>
 <form id="paform" novalidate autocomplete="on">
-<section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Faça o rascunho da casa, tire uma foto e envie. Veja os exemplos:</p>
-<div class="mini-mod"><a href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="">Exemplo 12 x 30</a><a href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="">Exemplo 5 x 25</a></div>
+<section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Faça o rascunho da casa, tire uma foto e envie. Veja o modelo:</p>
+<div class="mini-mod"><a href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="">Modelo com medidas</a><a href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="">Modelo simples</a></div>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
@@ -423,7 +556,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
   }
   async function leituraIni(p, acao = 'ler') {
     const sec = $('#leitura'), box = $('#leibox'); if (!sec || !box) return;
-    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return;
+    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return admAvisar(p);
     const t = setTimeout(() => { sec.hidden = false; box.innerHTML = '<p class="lei-load">Lendo o seu rascunho. Leva uns 30 segundos…</p>'; }, acao === 'ler' ? 500 : 0);
     let r;
     try {
@@ -431,13 +564,13 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
       r = data; if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || ''); }
     } catch (x) {
       clearTimeout(t); if (!$('#leibox')) return;
-      if (!x.message && acao === 'ler') { sec.remove(); return; } // função fora do ar: segue o fluxo do engenheiro sem assustar o cliente
+      if (!x.message && acao === 'ler') { if (await souAdm()) return leituraManual(p); sec.remove(); return; } // função fora do ar: segue o fluxo do engenheiro sem assustar o cliente
       sec.hidden = false;
       box.innerHTML = `<p class="alerta">${esc(x.message || 'Não consegui ler agora.')}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`; return;
     }
     clearTimeout(t); if (!$('#leibox')) return;
-    if (!r?.ligado) { sec.remove(); return; } // leitura automática desligada: segue o fluxo do engenheiro
-    LEI = { id: p.id, l: JSON.parse(JSON.stringify(r.leitura)), n: r.leituras || 1 };
+    if (!r?.ligado) { if (await souAdm()) return leituraManual(p); sec.remove(); return; } // leitura automática desligada: o dono digita as medidas e libera
+    LEI = { id: p.id, l: JSON.parse(JSON.stringify(r.leitura)), n: r.leituras || 1, adm: await souAdm() };
     sec.hidden = false; leituraForm();
   }
   function leituraForm() {
@@ -447,10 +580,10 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
       const jan = (x.janelas || []).map(j => PAR[j.parede] || j.parede), info = [jan.length ? `${jan.length} janela${jan.length > 1 ? 's' : ''} (${[...new Set(jan)].join(', ')})` : 'sem janela', x.portas ? `${x.portas} porta${x.portas > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
       return `<div class="lei-c" data-i="${i}"><input class="inp" name="nome" value="${esc(x.nome)}" maxlength="40" aria-label="Nome do cômodo">
 <div class="lei-m"><input class="inp" name="lg" inputmode="decimal" value="${x.largura ? br(x.largura) : ''}" placeholder="0,00" aria-label="Largura"><span>x</span><input class="inp" name="cp" inputmode="decimal" value="${x.comprimento ? br(x.comprimento) : ''}" placeholder="0,00" aria-label="Comprimento"><b class="lei-a">${br(m2(x.largura, x.comprimento))} m²</b></div>
-<small>${esc(info)}</small><button type="button" class="lei-x" data-lei="tira" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">×</button></div>`;
+${LEI.adm ? `<div class="lei-pos"><label>X <input class="inp" name="px" inputmode="decimal" value="${br(+x.x || 0)}" aria-label="Distância da esquerda da casa"></label><label>Y <input class="inp" name="py" inputmode="decimal" value="${br(+x.y || 0)}" aria-label="Distância da frente da casa"></label><label>Janela <select class="inp" name="jan"><option value="">sem</option>${Object.keys(PAR).map(k => `<option value="${k}" ${x.janelas?.[0]?.parede === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>` : `<small>${esc(info)}</small>`}<button type="button" class="lei-x" data-lei="tira" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">×</button></div>`;
     };
     box.innerHTML = `${l.legivel === false ? `<p class="alerta">${esc(l.aviso || 'Não deu para ler bem a foto.')} Corrija abaixo ou mande outra foto.</p>` : ''}
-<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>
+${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as medidas em metros. X é a distância do lado esquerdo da casa (olhando da rua) até o cômodo, e Y é a distância da frente da casa até o cômodo. Ao tocar em Liberar, o cliente vê o projeto com marca d'água e já pode pagar.</p>` : '<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>'}
 <div class="lei-foto" id="leifoto"></div>
 <form id="leiform" novalidate>
 <div class="g2">${campo('Largura da casa', 'casa_l', `inputmode="decimal" value="${l.casa?.largura ? br(l.casa.largura) : ''}" placeholder="0,00"`)}${campo('Comprimento da casa', 'casa_c', `inputmode="decimal" value="${l.casa?.comprimento ? br(l.casa.comprimento) : ''}" placeholder="0,00"`)}</div>
@@ -461,21 +594,39 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
 <div class="lei-l">${l.comodos.map(linha).join('')}</div>
 <button type="button" class="lk" data-lei="mais">+ Colocar cômodo</button>
 ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><ul>${l.duvidas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">Está certo</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
+<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">${LEI.adm ? 'Liberar para o cliente' : 'Está certo'}</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
 </form>`;
     leituraTotal(); leituraFoto();
   }
   async function leituraFoto() {
     const el = $('#leifoto'); if (!el || !LEI) return;
     const { data } = await sb.from('projetos_fotos').select('img').eq('pedido_id', LEI.id).order('criado_em').limit(1).maybeSingle();
-    if (data?.img && $('#leifoto')) el.innerHTML = `<a href="${data.img}" data-zoom><img src="${data.img}" alt="Foto do seu rascunho"></a><span class="mut peq">Seu rascunho. Toque para ampliar.</span>`;
+    if (data?.img && $('#leifoto')) el.innerHTML = `<a href="${data.img}" data-zoom><img src="${data.img}" alt="Foto do rascunho"></a><span class="mut peq">${LEI.adm ? 'Rascunho do cliente' : 'Seu rascunho'}. Toque para ampliar.</span>`;
   }
   function leituraLer() {
     const f = $('#leiform'); if (!f || !LEI) return;
     const l = LEI.l; l.casa = { largura: num(f.elements.casa_l.value) || 0, comprimento: num(f.elements.casa_c.value) || 0 };
     l.garagem = { tem: f.elements.gar.checked, vagas: +f.elements.vagas.value || 1, coberta: f.elements.cob.checked };
-    f.querySelectorAll('.lei-c').forEach(r => { const x = l.comodos[+r.dataset.i]; if (!x) return; x.nome = r.querySelector('[name=nome]').value.trim() || 'Cômodo'; x.largura = num(r.querySelector('[name=lg]').value) || 0; x.comprimento = num(r.querySelector('[name=cp]').value) || 0; });
+    f.querySelectorAll('.lei-c').forEach(r => { const x = l.comodos[+r.dataset.i]; if (!x) return; x.nome = r.querySelector('[name=nome]').value.trim() || 'Cômodo'; x.largura = num(r.querySelector('[name=lg]').value) || 0; x.comprimento = num(r.querySelector('[name=cp]').value) || 0;
+      if (!x.tipo || x.tipo === 'outro') x.tipo = tipoDe(x.nome);
+      const px = r.querySelector('[name=px]'); if (px) { x.x = num(px.value) || 0; x.y = num(r.querySelector('[name=py]').value) || 0; const j = r.querySelector('[name=jan]').value; if (!j) x.janelas = []; else if (x.janelas?.[0]?.parede !== j) x.janelas = [{ parede: j, largura: 1.2 }]; } });
     return l;
+  }
+  const tipoDe = n => { n = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); for (const [re, t] of [[/suite/, 'suite'], [/quarto|dormit/, 'quarto'], [/banh|wc|lavabo/, 'banheiro'], [/cozinha|copa/, 'cozinha'], [/sala|estar|jantar/, 'sala'], [/lavand|servico/, 'lavanderia'], [/garag/, 'garagem'], [/varand|alpend/, 'varanda'], [/gourmet|churras/, 'area_gourmet'], [/corredor|circula|hall/, 'circulacao'], [/escrit/, 'escritorio'], [/despensa/, 'despensa']]) if (re.test(n)) return t; return 'outro'; };
+  // dono sem a leitura por IA: abre a tela de medidas em branco (ou com o que já tinha) para digitar e liberar
+  async function leituraManual(p) {
+    const sec = $('#leitura'); if (!sec) return;
+    let d = p.dados; if (!d) { const { data } = await sb.from('projetos_pedidos').select('dados').eq('id', p.id).maybeSingle(); d = data?.dados || {}; }
+    const vazio = { legivel: true, casa: { largura: 0, comprimento: 0 }, garagem: { tem: false, vagas: 1, coberta: false }, duvidas: [],
+      comodos: [['Sala', 'sala'], ['Cozinha', 'cozinha'], ['Quarto 1', 'quarto'], ['Banheiro', 'banheiro']].map(([nome, tipo]) => ({ nome, tipo, largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 })) };
+    LEI = { id: p.id, l: JSON.parse(JSON.stringify(d.leitura_ok || d.leitura || vazio)), n: 3, adm: true };
+    sec.hidden = false; const h = sec.querySelector('h2'); if (h) h.textContent = 'Medidas do rascunho · para liberar'; leituraForm();
+  }
+  // depois de liberar: botão para avisar o cliente
+  async function admAvisar(p) {
+    const d = p.dados || {}, sec = $('#leitura'); if (!sec || !d.whatsapp || !(await souAdm()) || sec.querySelector('.adm-av')) return;
+    const t = `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto para ver. Entre em Meus projetos: ${location.origin + location.pathname}#/p/${p.id}`;
+    sec.insertAdjacentHTML('beforeend', `<div class="adm-av"><p class="mut peq" style="margin:12px 0 6px">Liberado. O cliente já vê o projeto com marca d'água e pode pagar.</p><a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(d.whatsapp, t))}">${IZ}Avisar o cliente no WhatsApp</a></div>`);
   }
   function leituraTotal() {
     const f = $('#leiform'); if (!f) return; let t = 0;
@@ -494,8 +645,8 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     try {
       const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: LEI.id, acao: 'conferir', leitura: l } });
       if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui salvar.'); }
-      LEI = null; aviso('Medidas salvas.'); render();
-    } catch (x) { aviso(x.message); bt.disabled = false; bt.textContent = 'Está certo'; }
+      const adm = LEI.adm; LEI = null; aviso(adm ? 'Liberado para o cliente.' : 'Medidas salvas.'); render();
+    } catch (x) { aviso(x.message); bt.disabled = false; bt.textContent = LEI?.adm ? 'Liberar para o cliente' : 'Está certo'; }
   });
   async function leituraAcao(t) {
     const a = t.dataset.lei;
@@ -503,7 +654,7 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     if (a === 'mudar') {
       const id = pedidoDaTela(); const { data: p } = await sb.from('projetos_pedidos').select('id,dados').eq('id', id).maybeSingle(); if (!p) return;
       const sec = $('#leitura'); sec.innerHTML = '<h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div>';
-      LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3 }; return leituraForm();
+      LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3, adm: await souAdm() }; return leituraForm();
     }
     if (!LEI) return;
     if (a === 'reler') { if (!confirm('Ler a foto de novo? As correções que você fez aqui serão perdidas.')) return; return leituraIni({ id: LEI.id }, 'reler'); }
@@ -692,7 +843,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -700,6 +851,8 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
+    if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
     if (t.dataset.lei) { ev.preventDefault(); return leituraAcao(t); }
     if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }
