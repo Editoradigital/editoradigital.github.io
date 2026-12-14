@@ -8,7 +8,8 @@
   'use strict';
   const r2 = v => Math.round(v * 100) / 100;
   const s5 = v => Math.round(v * 20) / 20;
-  const AVISO = 'Medidas padrão: planta feita pelo site com o questionário (quartos, suítes e garagem) e o lote.';
+  const AVISO = 'Medidas padrão: layout padrão do site (2 quartos, sendo 1 suíte, sala, cozinha, banheiro social, lavanderia e garagem para 1 carro), dentro do lote.';
+  const PADRAO = '2 quartos, sendo 1 suíte, sala, cozinha, banheiro social, lavanderia e garagem para 1 carro';
 
   function programa(d) {
     const int = (v, a, b, def) => { const x = parseInt(v, 10); return isFinite(x) ? Math.max(a, Math.min(b, x)) : def; };
@@ -116,7 +117,7 @@
       j.largura = r2(Math.min(parede - 0.3, Math.max(c.tipo === 'banheiro' ? 0.6 : 1.0, Math.ceil(area / div / h * 10) / 10)));
       if (c.tipo === 'sala') j.largura = r2(Math.min(parede - 0.3, Math.max(j.largura, 2.0)));
     }
-    duvidas.unshift('Medidas padrão: o site não lê a foto. Confira o rascunho e use "Mudar medidas" se precisar.');
+    duvidas.unshift('Layout padrão: confira com o rascunho e use "Editar medidas" se precisar.');
     return {
       legivel: true, aviso: AVISO,
       terreno: { frente: 0, fundo: 0 },
@@ -128,6 +129,6 @@
     };
   }
 
-  const api = { gerar, programa, AVISO, auto: l => !!(l && String(l.aviso || '').startsWith('Medidas padrão')) };
+  const api = { gerar, programa, AVISO, PADRAO, auto: l => !!(l && String(l.aviso || '').startsWith('Medidas padrão')) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else g.__planta = api;
 })(typeof window !== 'undefined' ? window : globalThis);

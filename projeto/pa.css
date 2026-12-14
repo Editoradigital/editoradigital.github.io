@@ -373,3 +373,9 @@ body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .
 .opc .chip:has(input:checked){background:var(--acc);border-color:var(--acc);color:#fff}
 .opc .chip:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 .casa-opc .dica{display:block;font-size:.8rem;color:var(--mut);font-weight:600}
+
+.nome-com{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fff3cd;color:#3d2c00;border-left:5px solid #f0a500;font-size:.92rem;line-height:1.35}
+.nome-com b{font-weight:900}
+:root[data-tema=escuro] .nome-com{background:#3a2e05;color:#fff3cd}
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .nome-com{background:#3a2e05;color:#fff3cd}}
+.dica-med{display:block;margin:10px 0 6px;font-size:.82rem;color:var(--mut);font-weight:700}

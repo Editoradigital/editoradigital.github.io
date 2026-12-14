@@ -365,11 +365,10 @@ ${campo('Cidade', 'cidade', v('cidade'))}
 <form id="paform" novalidate autocomplete="on">
 <section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Faça o rascunho da casa, tire uma foto e envie. Veja o modelo:</p>
 <div class="mini-mod"><a href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="">Modelo com medidas</a><a href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="">Modelo simples</a></div>
+<p class="nome-com"><b>Escreva o nome de cada cômodo</b> no rascunho (ex.: sala, cozinha, banheiro, quarto).</p>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
-<div class="casa-opc"><p class="sh-sub">Como é a casa</p>
-${[['quartos', 'Quartos', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], '2'], ['suites', 'Suítes', [['0', 'Nenhuma'], ['1', '1'], ['2', '2']], '1'], ['vagas', 'Garagem', [['0', 'Não'], ['1', '1 carro'], ['2', '2 carros']], '1']].map(([n, t, ops, def]) => `<div class="opc" role="radiogroup" aria-label="${t}"><span>${t}</span>${ops.map(([v, l]) => `<label class="chip"><input type="radio" name="${n}" value="${v}" ${v === def ? 'checked' : ''}>${l}</label>`).join('')}</div>`).join('')}
-<small class="dica">Se o rascunho não tiver todas as medidas, usamos as medidas mais comuns, sempre dentro do lote.</small></div>
+<small class="dica-med">Se faltar alguma medida, usamos as mais comuns, sempre dentro do lote.</small>
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
@@ -402,7 +401,7 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
     const fs = [...(t.files || [])].slice(0, 4 - FOTOS.length); t.value = '';
     if (!fs.length && FOTOS.length >= 4) return aviso('Já tem 4 fotos.');
     for (const f of fs) { try { FOTOS.push(await comprimir(f)); } catch (x) { aviso(x.message); } }
-    fotosTela();
+    fotosTela(); if (fs.length) aviso('Confira: o nome de cada cômodo está escrito no rascunho? Ex.: sala, cozinha, banheiro.');
   });
 
   let enviando = false;
@@ -435,9 +434,7 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
       const dados = { origem: 'site-projeto', lote_txt: o.terreno.slice(0, 120), ...med,
         conf_fundo: o.conf_fundo, conf_esq: o.conf_esq, conf_dir: o.conf_dir,
         proprietario: nome, cpf: dig(o.cpf), whatsapp: normZap(o.zap), cidade_uf: cidade, rua: o.rua, numero: o.numero, quadra: o.quadra, lote: o.lote, bairro: o.bairro,
-        calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400),
-        quartos: +(f.elements.quartos?.value || 2), suites: +(f.elements.suites?.value || 1), vagas: +(f.elements.vagas?.value || 1) };
-      if (dados.suites > dados.quartos) dados.suites = dados.quartos;
+        calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400) };
       const titulo = `${nome} · Qd ${o.quadra} Lt ${o.lote}`.slice(0, 120);
       const { data, error } = await sb.from('projetos_pedidos').insert({ uid: u.id, publico: true, status: 'enviado', titulo, cidade: cidade.replace(/\s*-\s*GO$/i, '').slice(0, 60) || 'Rio Verde', dados }).select('id').single();
       if (error) throw new Error(/limite|5 pedidos|check|policy/i.test(error.message) ? 'Você já enviou muitos pedidos hoje. Tente amanhã ou fale com o engenheiro.' : error.message);
@@ -609,7 +606,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
     const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
     const fonte = d.leitura_fonte || (window.__planta?.auto(l) ? 'padrao' : 'manual');
     const nota = fonte === 'foto' ? '<p class="lei-adm"><b>Lido da foto do rascunho.</b> Confira com a foto antes do OK.</p>'
-      : fonte === 'padrao' ? `<p class="lei-adm"><b>Medidas padrão.</b> ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'O site ainda não lê a foto: a planta saiu do questionário (' + (d.quartos || 2) + ' quartos, ' + (d.suites ?? 1) + ' suíte' + ((d.suites ?? 1) === 1 ? '' : 's') + ', garagem ' + (+(d.vagas ?? 1) ? (d.vagas ?? 1) + ' carro' + (+(d.vagas ?? 1) > 1 ? 's' : '') : 'não') + ') e do lote, com as medidas mais comuns.'}</p>` : '';
+      : fonte === 'padrao' ? `<p class="lei-adm"><b>Leitura pendente.</b> Saiu o layout padrão (${esc(__planta.PADRAO)}), dentro do lote. ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'A leitura da foto ainda não está ligada. Confira as medidas.'}</p>` : '';
     return `<div class="form-top" style="margin:0"><h2>Medidas da casa</h2><button class="bt bt-sm" data-lei="mudar">Editar medidas</button></div>${nota}
 <p class="mut peq" style="margin:0 0 10px">Casa de ${br(l.casa?.largura)} x ${br(l.casa?.comprimento)} m · ${c.length} cômodos · ${br(tot)} m² somando os cômodos${l.garagem?.tem ? ` · garagem para ${l.garagem.vagas || 1} carro${(l.garagem.vagas || 1) > 1 ? 's' : ''}` : ''}</p>
 <div class="lei-res">${c.map(x => `<div><b>${esc(x.nome)}</b><span>${br(x.largura)} x ${br(x.comprimento)} m</span></div>`).join('')}</div>${d.leitura_pendente || fonte === 'foto' ? '<div class="bts2" style="margin-top:12px"><button class="bt" data-lei="foto">Ler a foto de novo</button></div>' : ''}`;
