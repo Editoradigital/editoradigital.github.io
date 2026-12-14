@@ -97,10 +97,11 @@
 
   // ---------- início ----------
   rotas[''] = async () => {
-    return `<section class="sec ini" id="modelos"><h1>Exemplos de rascunho</h1>
+    return `<section class="sec ini" id="modelos"><figure class="hero-fig ini-fig"><img src="img/casa-exemplo.jpg" srcset="img/casa-exemplo-720.jpg 720w, img/casa-exemplo.jpg 1200w" sizes="(max-width:820px) 100vw, 640px" alt="Vista 3D de uma casa térrea com muro e portão" width="1200" height="800" fetchpriority="high"><figcaption>Vista 3D de um projeto nosso</figcaption></figure>
+<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a>
+<h2 class="ini-h">Exemplos de rascunho</h2>
 <div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="Exemplo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
-<a class="modelo" href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="Exemplo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div>
-<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a></section>`;
+<a class="modelo" href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="Exemplo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div></section>`;
   };
 
 
