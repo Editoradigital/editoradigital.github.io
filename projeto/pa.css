@@ -160,3 +160,24 @@ body.trava{overflow:hidden}
 
 .cad-form .cad-logo{pointer-events:none}.cad-form form{margin-top:12px;background:var(--sf,#111827);color:var(--tx,#e5e7eb);border-radius:18px;padding:12px 12px 4px}
 .cad-form .campo{margin-bottom:10px}
+/* conferir medidas lidas pela IA */
+.lei-load{margin:6px 0;padding:14px;border-radius:12px;background:var(--accs);color:var(--ink);font-weight:700;display:flex;align-items:center;gap:10px}
+.lei-load::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid var(--acc);border-right-color:transparent;animation:gira .8s linear infinite;flex:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+.lei-foto{display:flex;align-items:center;gap:12px;margin:0 0 14px}.lei-foto:empty{display:none}
+.lei-foto img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.lei-gar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 12px;font-weight:700}
+.lei-gar label{display:flex;align-items:center;gap:8px}.lei-gar input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.lei-gar select.inp{width:auto;min-height:40px;padding:6px 10px}
+.lei-h{font-size:1rem;margin:6px 0 8px}
+.lei-l{display:grid;gap:8px}
+.lei-c{position:relative;background:var(--sf2);border-radius:12px;padding:10px 44px 8px 10px;display:grid;gap:6px}
+.lei-c .inp{min-height:42px;padding:8px 10px}
+.lei-c>input[name=nome]{font-weight:800}
+.lei-m{display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;align-items:center}.lei-m span{color:var(--mut);font-weight:700}
+.lei-a{white-space:nowrap;font-size:.9rem;min-width:74px;text-align:right}
+.lei-c small{color:var(--mut);font-size:.8rem}
+.lei-x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-size:1.1rem;font-weight:800;cursor:pointer;line-height:1}
+.lei-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lei-res div{background:var(--sf2);border-radius:12px;padding:8px 12px}.lei-res b{display:block;font-size:.95rem}.lei-res span{font-size:.82rem;color:var(--mut)}
+.alerta ul{margin:6px 0 0;padding-left:18px}

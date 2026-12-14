@@ -219,11 +219,11 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
   });
   async function comprimir(file) {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir a foto.')); i.src = URL.createObjectURL(file); });
-    let lado = 1800, q = 0.82, out = '';
+    let lado = 1600, q = 0.8, out = '';
     for (let k = 0; k < 6; k++) {
       const s = Math.min(1, lado / Math.max(img.width, img.height)); const cv = document.createElement('canvas');
       cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      out = cv.toDataURL('image/jpeg', q); if (out.length < 2600000) break; lado *= 0.8; q -= 0.06;
+      out = cv.toDataURL('image/jpeg', q); if (out.length < 1400000) break; lado *= 0.8; q -= 0.06;
     }
     URL.revokeObjectURL(img.src); return out;
   }
@@ -366,6 +366,109 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div class="regras">${rg.r.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>${rg.av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>` : ''}
 <section class="cx">${zapBtn(c, msg)}</section>`;
   }
+  // ---------- leitura do rascunho por IA (função ler-rascunho) e tela de conferir medidas ----------
+  const TIPOS_C = { sala: 'Sala', cozinha: 'Cozinha', quarto: 'Quarto', suite: 'Suíte', banheiro: 'Banheiro', lavanderia: 'Lavanderia', garagem: 'Garagem', varanda: 'Varanda', area_gourmet: 'Área gourmet', circulacao: 'Circulação', escritorio: 'Escritório', despensa: 'Despensa', outro: 'Outro' };
+  const PAR = { frente: 'frente', fundo: 'fundo', esquerda: 'esquerda', direita: 'direita' };
+  let LEI = null; // { id, l, n, editar }
+  const m2 = (a, b) => (num(a) || 0) * (num(b) || 0);
+  function leituraHtml(d) {
+    if (d.leitura_ok) return `<section class="cx" id="leitura">${leituraResumo(d.leitura_ok)}</section>`;
+    return '<section class="cx" id="leitura" hidden><h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div></section>';
+  }
+  function leituraResumo(l) {
+    const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
+    return `<div class="form-top" style="margin:0"><h2>Medidas conferidas</h2><button class="bt bt-sm" data-lei="mudar">Mudar medidas</button></div>
+<p class="mut peq" style="margin:0 0 10px">Casa de ${br(l.casa?.largura)} x ${br(l.casa?.comprimento)} m · ${c.length} cômodos · ${br(tot)} m² somando os cômodos${l.garagem?.tem ? ` · garagem para ${l.garagem.vagas || 1} carro${(l.garagem.vagas || 1) > 1 ? 's' : ''}` : ''}</p>
+<div class="lei-res">${c.map(x => `<div><b>${esc(x.nome)}</b><span>${br(x.largura)} x ${br(x.comprimento)} m</span></div>`).join('')}</div>`;
+  }
+  async function leituraIni(p, acao = 'ler') {
+    const sec = $('#leitura'), box = $('#leibox'); if (!sec || !box) return;
+    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return;
+    const t = setTimeout(() => { sec.hidden = false; box.innerHTML = '<p class="lei-load">Lendo o seu rascunho. Leva uns 30 segundos…</p>'; }, acao === 'ler' ? 500 : 0);
+    let r;
+    try {
+      const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: p.id, acao } });
+      r = data; if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui ler agora.'); }
+    } catch (x) {
+      clearTimeout(t); if (!$('#leibox')) return; sec.hidden = false;
+      box.innerHTML = `<p class="alerta">${esc(x.message)}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`; return;
+    }
+    clearTimeout(t); if (!$('#leibox')) return;
+    if (!r?.ligado) { sec.remove(); return; } // leitura automática desligada: segue o fluxo do engenheiro
+    LEI = { id: p.id, l: JSON.parse(JSON.stringify(r.leitura)), n: r.leituras || 1 };
+    sec.hidden = false; leituraForm();
+  }
+  function leituraForm() {
+    const box = $('#leibox'); if (!box || !LEI) return;
+    const l = LEI.l, g = l.garagem || {};
+    const linha = (x, i) => {
+      const jan = (x.janelas || []).map(j => PAR[j.parede] || j.parede), info = [jan.length ? `${jan.length} janela${jan.length > 1 ? 's' : ''} (${[...new Set(jan)].join(', ')})` : 'sem janela', x.portas ? `${x.portas} porta${x.portas > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      return `<div class="lei-c" data-i="${i}"><input class="inp" name="nome" value="${esc(x.nome)}" maxlength="40" aria-label="Nome do cômodo">
+<div class="lei-m"><input class="inp" name="lg" inputmode="decimal" value="${x.largura ? br(x.largura) : ''}" placeholder="0,00" aria-label="Largura"><span>x</span><input class="inp" name="cp" inputmode="decimal" value="${x.comprimento ? br(x.comprimento) : ''}" placeholder="0,00" aria-label="Comprimento"><b class="lei-a">${br(m2(x.largura, x.comprimento))} m²</b></div>
+<small>${esc(info)}</small><button type="button" class="lei-x" data-lei="tira" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">×</button></div>`;
+    };
+    box.innerHTML = `${l.legivel === false ? `<p class="alerta">${esc(l.aviso || 'Não deu para ler bem a foto.')} Corrija abaixo ou mande outra foto.</p>` : ''}
+<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>
+<div class="lei-foto" id="leifoto"></div>
+<form id="leiform" novalidate>
+<div class="g2">${campo('Largura da casa', 'casa_l', `inputmode="decimal" value="${l.casa?.largura ? br(l.casa.largura) : ''}" placeholder="0,00"`)}${campo('Comprimento da casa', 'casa_c', `inputmode="decimal" value="${l.casa?.comprimento ? br(l.casa.comprimento) : ''}" placeholder="0,00"`)}</div>
+<div class="lei-gar"><label><input type="checkbox" name="gar" ${g.tem ? 'checked' : ''}> Tem garagem</label>
+<label>Carros <select class="inp" name="vagas">${[1, 2, 3, 4].map(v => `<option ${(g.vagas || 1) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+<label><input type="checkbox" name="cob" ${g.coberta ? 'checked' : ''}> Coberta</label></div>
+<h3 class="lei-h">Cômodos <span class="mut" id="leitot"></span></h3>
+<div class="lei-l">${l.comodos.map(linha).join('')}</div>
+<button type="button" class="lk" data-lei="mais">+ Colocar cômodo</button>
+${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><ul>${l.duvidas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">Está certo</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
+</form>`;
+    leituraTotal(); leituraFoto();
+  }
+  async function leituraFoto() {
+    const el = $('#leifoto'); if (!el || !LEI) return;
+    const { data } = await sb.from('projetos_fotos').select('img').eq('pedido_id', LEI.id).order('criado_em').limit(1).maybeSingle();
+    if (data?.img && $('#leifoto')) el.innerHTML = `<a href="${data.img}" data-zoom><img src="${data.img}" alt="Foto do seu rascunho"></a><span class="mut peq">Seu rascunho. Toque para ampliar.</span>`;
+  }
+  function leituraLer() {
+    const f = $('#leiform'); if (!f || !LEI) return;
+    const l = LEI.l; l.casa = { largura: num(f.elements.casa_l.value) || 0, comprimento: num(f.elements.casa_c.value) || 0 };
+    l.garagem = { tem: f.elements.gar.checked, vagas: +f.elements.vagas.value || 1, coberta: f.elements.cob.checked };
+    f.querySelectorAll('.lei-c').forEach(r => { const x = l.comodos[+r.dataset.i]; if (!x) return; x.nome = r.querySelector('[name=nome]').value.trim() || 'Cômodo'; x.largura = num(r.querySelector('[name=lg]').value) || 0; x.comprimento = num(r.querySelector('[name=cp]').value) || 0; });
+    return l;
+  }
+  function leituraTotal() {
+    const f = $('#leiform'); if (!f) return; let t = 0;
+    f.querySelectorAll('.lei-c').forEach(r => { const a = m2(r.querySelector('[name=lg]').value, r.querySelector('[name=cp]').value); t += a; r.querySelector('.lei-a').textContent = br(a) + ' m²'; });
+    const el = $('#leitot'); if (el) el.textContent = '· ' + br(t) + ' m²';
+  }
+  document.addEventListener('input', ev => { if (ev.target.form?.id === 'leiform') leituraTotal(); });
+  document.addEventListener('submit', async ev => {
+    if (ev.target.id !== 'leiform') return; ev.preventDefault();
+    const l = leituraLer(); if (!l) return;
+    const falta = l.comodos.find(x => !x.largura || !x.comprimento);
+    if (!l.comodos.length) return aviso('Coloque pelo menos um cômodo.');
+    if (falta) return aviso(`Falta a medida de ${falta.nome}.`);
+    if (!l.casa.largura || !l.casa.comprimento) return aviso('Falta a largura ou o comprimento da casa.');
+    const bt = ev.target.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Salvando…';
+    try {
+      const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: LEI.id, acao: 'conferir', leitura: l } });
+      if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui salvar.'); }
+      LEI = null; aviso('Medidas salvas.'); render();
+    } catch (x) { aviso(x.message); bt.disabled = false; bt.textContent = 'Está certo'; }
+  });
+  async function leituraAcao(t) {
+    const a = t.dataset.lei;
+    if (a === 'tentar') return leituraIni({ id: pedidoDaTela() }, 'ler');
+    if (a === 'mudar') {
+      const id = pedidoDaTela(); const { data: p } = await sb.from('projetos_pedidos').select('id,dados').eq('id', id).maybeSingle(); if (!p) return;
+      const sec = $('#leitura'); sec.innerHTML = '<h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div>';
+      LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3 }; return leituraForm();
+    }
+    if (!LEI) return;
+    if (a === 'reler') { if (!confirm('Ler a foto de novo? As correções que você fez aqui serão perdidas.')) return; return leituraIni({ id: LEI.id }, 'reler'); }
+    leituraLer();
+    if (a === 'tira') { LEI.l.comodos.splice(+t.dataset.i, 1); return leituraForm(); }
+    if (a === 'mais') { LEI.l.comodos.push({ nome: 'Cômodo', tipo: 'outro', largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 }); leituraForm(); const r = [...document.querySelectorAll('.lei-c')].pop(); r?.querySelector('[name=nome]')?.select(); }
+  }
   function preProjeto(d) {
     const box = $('#preproj figure'); if (!box) return;
     try {
@@ -409,7 +512,7 @@ ${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
-    else if (p.status !== 'pronto') { corpo = esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); }
+    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
       const notas = cor.length ? `<section class="cx"><h2>O que ajustamos no seu rascunho</h2><p class="mut peq" style="margin:0 0 10px">Pela lei de Rio Verde. Você não precisa desenhar de novo.</p><div class="cor">${cor.map(n => `<article><h3>${esc(n.titulo)}</h3>${n.antes ? `<p><b>No rascunho:</b> ${esc(n.antes)}</p>` : ''}${n.depois ? `<p><b>No projeto:</b> ${esc(n.depois)}</p>` : ''}${n.porque ? `<p><b>Por quê:</b> ${esc(n.porque)}</p>` : ''}${n.norma ? `<p class="nm">${esc(n.norma)}</p>` : ''}</article>`).join('')}</div></section>`
@@ -478,7 +581,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -486,6 +589,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(t.getAttribute('href'))}" alt="Modelo de rascunho ampliado">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    if (t.dataset.lei) { ev.preventDefault(); return leituraAcao(t); }
     if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }
     if (t.dataset.pagar) { ev.preventDefault(); return pagar(t.dataset.pagar, t); }
