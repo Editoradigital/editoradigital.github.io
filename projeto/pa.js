@@ -113,7 +113,7 @@
   const lojaImg = p => ARQ + String(p || '').replace(/^\/+/, '');
   const qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', it.terreno ? 'lote ' + br(+it.terreno, 0) + ' m²' : ''].filter(Boolean).join(' · ');
-  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=3'], ['folha-aprovada', 'Exemplo de folha A1 · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=8']];
+  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=4'], ['folha-aprovada', 'Projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=9']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -124,17 +124,17 @@
     const reinicia = () => { clearInterval(_carT); _carT = setInterval(() => { if (!document.body.contains(t)) return clearInterval(_carT); if (!document.hidden) ir(atual() + 1); }, 4000); };
     t.addEventListener('touchstart', reinicia, { passive: true }); reinicia();
   }
-  const cartaoLoja = it => `<a class="lj-c" href="#/loja/${esc(it.id)}"><span class="lj-im"><img src="${esc(lojaImg(it.capa))}?v=1" alt="${esc(it.titulo)}" loading="lazy" width="1200" height="900">${it.publicado ? '' : '<i class="lj-rasc">Rascunho · só você vê</i>'}</span>
+  const cartaoLoja = it => `<a class="lj-c" href="#/loja/${esc(it.id)}"><span class="lj-im"><img src="${esc(lojaImg(it.capa))}?v=2" alt="${esc(it.titulo)}" loading="lazy" width="1200" height="900">${it.publicado ? '' : '<i class="lj-rasc">Rascunho · só você vê</i>'}</span>
 <span class="lj-tx"><b>${esc(it.titulo)}</b><small>${esc(fichaTxt(it))}</small><span class="lj-pr">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</span></span></a>`;
   rotas[''] = async () => {
     const [its, adm] = await Promise.all([lojaItens(), souAdm()]);
     const vis = its.filter(it => it.publicado || adm);
     _pos.push(carrossel);
     const sl = [
-      ...vis.map(it => `<figure class="car-i"><a href="#/loja/${esc(it.id)}"><img src="${esc(lojaImg(it.capa))}?v=1" alt="${esc(it.titulo)}" width="1200" height="900"></a><figcaption><b>${esc(it.titulo)}</b>${it.preco_cents ? `<span>${brl(it.preco_cents)}</span>` : ''}</figcaption></figure>`),
-      ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=8" srcset="img/${f}-720.jpg?v=8 720w, img/${f}.jpg?v=8 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
+      ...vis.map(it => `<figure class="car-i"><a href="#/loja/${esc(it.id)}"><img src="${esc(lojaImg(it.capa))}?v=2" alt="${esc(it.titulo)}" width="1200" height="900"></a><figcaption><b>${esc(it.titulo)}</b>${it.preco_cents ? `<span>${brl(it.preco_cents)}</span>` : ''}</figcaption></figure>`),
+      ...CAR_EX.map(([f, cap, alt, zm]) => { const im = `<img src="img/${f}.jpg?v=9" srcset="img/${f}-720.jpg?v=9 720w, img/${f}.jpg?v=9 1200w" sizes="(max-width:820px) 100vw, 760px" alt="${alt}" width="1200" height="800" loading="lazy">`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption><b>${cap}</b></figcaption></figure>`; })];
     return `<section class="sec ini lj-ini" id="modelos">
-<div class="lj-hero"><h1>Projetos de casas prontos para aprovar na prefeitura</h1><p>Escolha um projeto pronto ou mande o rascunho da sua casa. Veja todas as folhas antes de comprar.</p></div>
+<div class="lj-hero"><h1>Crie seu rascunho e receba seu projeto</h1><p>Desenhe a casa no papel, tire uma foto e receba o projeto no padrão da prefeitura da sua cidade, em PDF e DWG.</p></div>
 <div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
 ${vis.length ? `<div class="lj-top" id="loja"><h2>Projetos prontos</h2><span class="mut peq">${vis.length} ${vis.length === 1 ? 'projeto' : 'projetos'}</span></div><div class="lj-grade">${vis.map(cartaoLoja).join('')}</div>` : ''}
 <div class="lj-sob" id="sobmedida"><div class="lj-sob-tx"><span class="tag">Sob medida</span><h2>Quer um projeto do seu jeito?</h2><p>Desenhe a casa no papel, tire uma foto e mande. O projeto sai no padrão da prefeitura da sua cidade, já conferido pela lei. Você vê tudo antes de pagar.</p>
@@ -173,7 +173,7 @@ ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
 <div class="bts2"><button class="bt bt-p">Salvar</button><button type="button" class="bt" data-ljbaixa="${esc(it.id)}">${IBX}PDF sem marca</button></div></form></section>` : '';
     if (!pago && it.publicado) _pos.push(() => lojaVigiar(id));
     return `<p class="lj-volta"><a href="#/">‹ Todos os projetos</a></p>
-<section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=1" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=1" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
+<section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=2" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=2" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
 <div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>
 <div class="lj-ficha">${ficha.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
 <p class="mut peq">As imagens são prévias com marca d'água. Toque para ampliar e conferir cada parte da folha.</p>${compra}</div></section>
