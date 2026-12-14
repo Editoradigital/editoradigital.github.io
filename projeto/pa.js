@@ -96,6 +96,7 @@
   window.addEventListener('hashchange', render);
 
   // ---------- início ----------
+  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['exemplo-pdf', 'Folha 02 · Planta baixa, padrão prefeitura', 'Folha A1 com planta baixa, cobertura, quadro de esquadrias e carimbo'], ['exemplo-pdf2', 'Folha 03 · Cortes, fachada e 3D', 'Folha A1 com cortes, fachada frontal, perspectiva e carimbo'], ['exemplo-cad', 'Arquivo do AutoCAD (DWG)', 'Planta baixa aberta no AutoCAD']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -108,7 +109,7 @@
   }
   rotas[''] = async () => {
     _pos.push(carrossel);
-    return `<section class="sec ini" id="modelos"><div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${[['casa-exemplo','Vista 3D do projeto','Vista 3D de uma casa térrea com muro e portão'],['exemplo-pdf','Projeto em PDF, padrão prefeitura','Folha do projeto com planta baixa, fachada, corte e carimbo'],['exemplo-cad','Arquivo do AutoCAD (DWG)','Planta baixa aberta no AutoCAD']].map(([f, cap, alt], k) => `<figure class="car-i"><img src="img/${f}.jpg" srcset="img/${f}-720.jpg 720w, img/${f}.jpg 1200w" sizes="(max-width:820px) 100vw, 640px" alt="${alt}" width="1200" height="800"${k ? ' loading="lazy"' : ' fetchpriority="high"'}><figcaption>${cap}</figcaption></figure>`).join('')}</div><div class="car-d">${[0, 1, 2].map(k => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
+    return `<section class="sec ini" id="modelos"><div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${CAR.map(([f, cap, alt], k) => `<figure class="car-i"><img src="img/${f}.jpg?v=2" srcset="img/${f}-720.jpg?v=2 720w, img/${f}.jpg?v=2 1200w" sizes="(max-width:820px) 100vw, 640px" alt="${alt}" width="1200" height="800"${k ? ' loading="lazy"' : ' fetchpriority="high"'}><figcaption>${cap}</figcaption></figure>`).join('')}</div><div class="car-d">${CAR.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
 <a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a>
 <h2 class="ini-h">Exemplos de rascunho</h2>
 <div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="Exemplo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
