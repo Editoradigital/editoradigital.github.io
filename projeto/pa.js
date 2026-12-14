@@ -372,7 +372,7 @@ ${campo('Cidade', 'cidade', v('cidade'))}
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
-<button class="bt bt-p bt-w" id="enviar">Gerar meu projeto</button>
+<button class="bt bt-p bt-w" id="enviar">Gerar meu projeto</button><p class="env-av" id="envav" hidden>Não feche esta página. O projeto aparece aqui em cerca de 1 minuto.</p>
 <p class="sim-nao">Depois é só aguardar: quando o projeto ficar pronto, você vê aqui. Gostou? Compra. Quer mudar algum detalhe? Fala com o engenheiro. Você não paga nada agora.</p></section>
 </form>`;
   };
@@ -420,7 +420,7 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
     if (falta) { aviso(falta[1]); const el = $('#cadform')?.elements[falta[0]]; if (el) { el.closest('.campo')?.classList.add('erro'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 350); } else abrirCad(falta[0]); return; }
     if (!FOTOS.length) return aviso('Mande a foto do rascunho da casa.');
     const g = k => (f.elements[k]?.value || '').trim();
-    const btn = $('#enviar'); enviando = true; btn.disabled = true; btn.textContent = 'Enviando…';
+    const btn = $('#enviar'); enviando = true; btn.disabled = true; carregando(btn, 'Aguarde, enviando'); const envav = $('#envav'); if (envav) envav.hidden = false;
     try {
       let u = await eu();
       if (!u) {
@@ -440,11 +440,13 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
       if (error) throw new Error(/limite|5 pedidos|check|policy/i.test(error.message) ? 'Você já enviou muitos pedidos hoje. Tente amanhã ou fale com o engenheiro.' : error.message);
       for (let i = 0; i < FOTOS.length; i++) { const r = await sb.from('projetos_fotos').insert({ pedido_id: data.id, nome: `rascunho-${i + 1}.jpg`, img: FOTOS[i] }); if (r.error) throw r.error; }
       FOTOS = []; try { sessionStorage.removeItem(OBS_KEY); } catch { }
-      btn.textContent = 'Gerando o projeto…'; await gerarProjeto(data.id, dados);
+      carregando(btn, 'Aguarde, gerando o projeto'); await gerarProjeto(data.id, dados);
       aviso('Rascunho enviado!'); location.hash = '#/p/' + data.id;
-    } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.textContent = 'Gerar meu projeto'; }
+    } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.classList.remove('bt-load'); btn.textContent = 'Gerar meu projeto'; if ($('#envav')) $('#envav').hidden = true; }
     finally { enviando = false; }
   });
+
+  function carregando(btn, txt) { btn.classList.add('bt-load'); btn.innerHTML = esc(txt) + '<span class="pts"><i></i><i></i><i></i></span>'; }
 
   // ---------- conta ----------
   async function entrar(email, senha) {
@@ -626,7 +628,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
     const sec = $('#leitura'); if (!sec) return;
     if (!(await souAdm()) && p.uid && p.uid !== (await eu())?.id) { sec.remove(); return; }
     let d = p.dados; if (!d) { const { data } = await sb.from('projetos_pedidos').select('dados').eq('id', p.id).maybeSingle(); d = data?.dados || {}; }
-    sec.hidden = false; sec.innerHTML = '<p class="lei-load">Gerando o projeto completo…</p>';
+    sec.hidden = false; sec.innerHTML = '<p class="lei-load">Aguarde, gerando o projeto completo<span class="pts"><i></i><i></i><i></i></span></p><p class="env-av">Não feche esta página. Leva cerca de 1 minuto.</p>';
     const r = await gerarProjeto(p.id, d, acao === 'reler');
     if (r?.ok) { aviso(r.fonte === 'foto' ? 'Projeto gerado pela foto do rascunho.' : 'Projeto gerado com as medidas padrão.'); return render(); }
     if (!$('#leitura')) return;
