@@ -458,15 +458,28 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
     return r.data.user;
   }
   let _voltar = '#/meus';
+  const abasAut = a => `<div class="adm-tabs aut-tabs"><a href="#/entrar" class="${a === 'entrar' ? 'on' : ''}">Entrar</a><a href="#/criar" class="${a === 'criar' ? 'on' : ''}">Criar conta</a></div>`;
   rotas.entrar = async () => {
     const u = await eu();
-    if (u) { const adm = await souAdm(); return `<div class="cx auth"><h2>Minha conta</h2><p class="mut" style="margin:0 0 14px">${esc(u.email)}</p><div class="conta-bts"><a class="bt bt-p bt-w" href="#/meus">Meus projetos</a>${adm ? '<a class="bt bt-w" href="#/admin">Painel de pedidos</a>' : ''}<button class="bt bt-w" data-sair>Sair</button></div></div>`; }
-    return `<form class="cx auth" id="faut" novalidate><h2>Entrar</h2><p class="mut peq" style="margin:0 0 12px">Use seu e-mail e senha. Se ainda não tem conta, ela é criada agora.</p>
+    if (u) {
+      const adm = await souAdm();
+      const dono = adm ? `<section class="cx dono"><h2>Modo dono</h2><p class="mut peq" style="margin:0 0 12px">Só você vê. Aqui chegam os pedidos dos clientes.</p><div class="conta-bts"><a class="bt bt-p bt-w" href="#/admin">Pedidos de projeto</a><a class="bt bt-w" href="#/admin/loja">Projetos da loja</a></div></section>` : '';
+      return `<div class="auth"><section class="cx"><h2>Minha conta</h2><p class="mut" style="margin:0 0 14px">${esc(u.email)}</p><div class="conta-bts"><a class="bt ${adm ? '' : 'bt-p '}bt-w" href="#/meus">Meus projetos</a><a class="bt bt-w" href="#/senha">Trocar a senha</a><button class="bt bt-w" data-sair>Sair</button></div></section>${dono}</div>`;
+    }
+    return `<div class="auth">${abasAut('entrar')}<form class="cx" id="faut" novalidate><h2>Entrar</h2><p class="mut peq" style="margin:0 0 12px">Use o e-mail e a senha da sua conta.</p>
 ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" required')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" required')}
-<button class="bt bt-p bt-w">Entrar ou criar conta</button><p style="text-align:center;margin:10px 0 0"><button type="button" class="lk" data-esqueci>Esqueci a senha</button></p></form>`;
+<button class="bt bt-p bt-w">Entrar</button><p class="aut-lks"><a href="#/esqueci">Esqueci a senha</a><a href="#/criar">Ainda não tenho conta</a></p></form></div>`;
   };
+  rotas.criar = async () => {
+    if (await eu()) { location.hash = '#/entrar'; return null; }
+    return `<div class="auth">${abasAut('criar')}<form class="cx" id="fcriar" novalidate><h2>Criar conta</h2><p class="mut peq" style="margin:0 0 12px">É grátis. Com a conta você acompanha o seu projeto e baixa os arquivos.</p>
+${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" required')}${campo('Senha (mínimo 6)', 'senha', 'type="password" autocomplete="new-password" required')}${campo('Repita a senha', 'senha2', 'type="password" autocomplete="new-password" required')}
+<button class="bt bt-p bt-w">Criar minha conta</button><p class="aut-lks"><a href="#/entrar">Já tenho conta</a></p></form></div>`;
+  };
+  rotas.esqueci = async () => `<div class="auth"><form class="cx" id="fesq" novalidate><h2>Esqueci a senha</h2><p class="mut peq" style="margin:0 0 12px">Digite o e-mail da sua conta. Mandamos um link para você criar uma senha nova.</p>
+${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" required')}<button class="bt bt-p bt-w">Mandar o link para o meu e-mail</button><p class="aut-lks"><a href="#/entrar">Voltar para Entrar</a></p></form></div>`;
   document.addEventListener('submit', async ev => {
-    const f = ev.target; if (f.id !== 'faut' && f.id !== 'fnova') return; ev.preventDefault();
+    const f = ev.target; if (!['faut', 'fnova', 'fcriar', 'fesq'].includes(f.id)) return; ev.preventDefault();
     const b = f.querySelector('button.bt'); b.disabled = true;
     try {
       if (f.id === 'fnova') {
@@ -474,9 +487,26 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
         const { error } = await sb.auth.updateUser({ password: s }); if (error) throw new Error(error.message);
         aviso('Senha trocada.'); location.hash = '#/meus'; return;
       }
-      const email = f.elements.email.value.trim().toLowerCase(), senha = f.elements.senha.value;
-      if (!email || senha.length < 6) throw new Error('Digite o e-mail e a senha (mínimo 6).');
-      await entrar(email, senha); aviso('Pronto, você entrou.'); location.hash = _voltar; _voltar = '#/meus';
+      const email = f.elements.email.value.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Digite um e-mail válido.');
+      if (f.id === 'fesq') {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+        if (error && /rate/i.test(error.message)) throw new Error('Já mandamos há pouco. Espere alguns minutos e tente de novo.');
+        if (error) throw new Error('Não consegui mandar agora. Tente em alguns minutos.');
+        f.innerHTML = `<h2>Link enviado</h2><p>Se existe conta com <b>${esc(email)}</b>, o link chega em alguns minutos. Abra o e-mail, toque no link e crie a senha nova.</p><p class="mut peq">Não chegou? Olhe na caixa de spam.</p><a class="bt bt-w" href="#/entrar">Voltar para Entrar</a>`; return;
+      }
+      const senha = f.elements.senha.value;
+      if (senha.length < 6) throw new Error('A senha precisa ter pelo menos 6 letras ou números.');
+      if (f.id === 'fcriar') {
+        if (senha !== f.elements.senha2.value) throw new Error('As duas senhas não são iguais.');
+        const r = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: location.origin + location.pathname } });
+        if (r.error) throw new Error(/rate/i.test(r.error.message) ? 'Muitos cadastros agora. Tente em alguns minutos.' : 'Não consegui criar a conta: ' + r.error.message);
+        if (r.data.user && !r.data.user.identities?.length) throw new Error('Esse e-mail já tem conta. Toque em Entrar ou em Esqueci a senha.');
+        if (!r.data.session) { f.innerHTML = `<h2>Falta confirmar</h2><p>Mandamos um link para <b>${esc(email)}</b>. Abra o e-mail, toque no link e depois entre aqui.</p><a class="bt bt-w" href="#/entrar">Ir para Entrar</a>`; return; }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+        if (error) throw new Error(/confirm/i.test(error.message) ? 'Confirme sua conta pelo link que mandamos no seu e-mail.' : 'E-mail ou senha não conferem. Esqueceu? Toque em Esqueci a senha.');
+      } aviso('Pronto, você entrou.'); location.hash = _voltar; _voltar = '#/meus';
     } catch (x) { aviso(x.message); } finally { b.disabled = false; }
   });
   rotas.senha = async () => `<form class="cx auth" id="fnova"><h2>Nova senha</h2>${campo('Nova senha', 'senha', 'type="password" autocomplete="new-password" required')}<button class="bt bt-p bt-w">Salvar senha</button></form>`;

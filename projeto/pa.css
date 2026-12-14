@@ -350,3 +350,6 @@ body:has(.hero-bp) .topo::after{display:none}
 .conta-bts{display:grid;gap:10px}
 .pc .selo{font-weight:800}.pc .selo.av{background:#c2620a;color:#fff}.pc .selo.ok{background:#15803d;color:#fff}
 @media(max-width:600px){.nav #admlk{display:none}}
+.auth .cx+.cx{margin-top:14px}.aut-tabs{margin-bottom:12px}
+.aut-lks{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0;font-weight:700}.aut-lks a{text-decoration:none}
+.dono{border:3px solid var(--acc)}
