@@ -99,7 +99,7 @@
   window.addEventListener('hashchange', render);
 
   // ---------- início: carrossel de projetos prontos + loja + projeto sob medida ----------
-  let ADM = null;
+  let ADM = null, COMOCLI = false; // COMOCLI: o dono vê a tela do pedido como o cliente vê
   async function souAdm() {
     if (ADM !== null) return ADM;
     const u = await eu(); if (!u) return (ADM = false);
@@ -646,7 +646,7 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     const baixa = `<div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF (AutoCAD)</button></div>`;
     if (lib) return `<section class="cx okbox ok-on" id="okbox"><div class="ok-tt"><span class="ok-ck">${ICK}</span><div><h2>Enviado ao cliente</h2><p class="mut peq">${new Date(p.liberado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · o cliente já vê o projeto com a marca d'água e o botão de comprar (${brl(VALOR)}).</p></div></div>
 ${d.whatsapp ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(d.whatsapp, avisoZap(p, d)))}">${IZ}Avisar o cliente no WhatsApp</a>` : ''}
-${baixa}<button class="lk" data-ok="tirar">Tirar do cliente para corrigir</button></section>`;
+${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button><button class="lk" data-ok="tirar">Tirar do cliente para corrigir</button></section>`;
     return `<section class="cx okbox" id="okbox"><h2>Conferiu? Dê o OK</h2><p class="mut peq" style="margin:0 0 12px">Só você está vendo este projeto. Baixe o PDF sem marca para conferir. Quando tocar em OK, ele aparece na conta do cliente com a marca d'água e o botão de comprar por ${brl(VALOR)}.</p>
 ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o cliente</button></section>`;
   }
@@ -761,7 +761,7 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
 <p class="mut peq">A liberação é automática quando o pagamento for confirmado. Tirar dúvidas com o engenheiro pelo WhatsApp é grátis.</p></section>`;
   }
   async function admFinal() {
-    try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
+    try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el && !COMOCLI) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
   }
   async function baixarFinal(tipo, btn) {
     const id = pedidoDaTela(); if (!id) return;
@@ -810,7 +810,8 @@ ${normaBox(Lx)}
     const u = await exigeConta('#/p/' + id); if (!u) return null;
     const { data: p } = await sb.from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em,liberado_em').eq('id', id).maybeSingle();
     if (!p) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Confira se entrou com a mesma conta que enviou o rascunho.</p><a class="bt" href="#/meus">Meus projetos</a></div>';
-    const [c, adm] = await Promise.all([cfg(), souAdm()]), d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
+    const [c, admReal] = await Promise.all([cfg(), souAdm()]), adm = admReal && COMOCLI !== p.id, d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
+    const vcli = admReal && COMOCLI === p.id ? `<section class="cx vcli"><b>Você está vendo como o cliente vê.</b><button class="bt" data-vcli="0">Voltar para a minha tela</button></section>` : '';
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
     const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : p.status === 'ajuste' ? 1 : 2;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico. Tenho uma dúvida:`;
@@ -823,7 +824,7 @@ ${normaBox(Lx)}
       const auto = temCompleto(d), ver = auto && (adm || p.liberado_em || p.pago_em); // o cliente só vê o projeto completo depois do OK do engenheiro
       corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
       _pos.push(() => ver ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
-      if (ver && !p.pago_em && !adm) _pos.push(() => vigiar(p.id));
+      if (ver && !p.pago_em && !admReal) _pos.push(() => vigiar(p.id));
     }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
@@ -845,7 +846,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
     }
-    return cab + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
+    return vcli + cab + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
   };
   function vigiar(id) {
     if (vigia) clearInterval(vigia); let n = 0;
@@ -893,7 +894,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -903,6 +904,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
+    if (t.dataset.vcli != null) { ev.preventDefault(); COMOCLI = t.dataset.vcli === '1' ? pedidoDaTela() : false; await render(); scrollTo(0, 0); return; }
     if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
     if (t.dataset.ir) { ev.preventDefault(); const el = $('#' + t.dataset.ir); if (el) { el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     if (t.dataset.ok) { ev.preventDefault(); return okAcao(t); }
