@@ -188,7 +188,9 @@ body.trava{overflow:hidden}
 .car-i{position:relative;flex:0 0 100%;margin:0;scroll-snap-align:center}.car-i img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:#fff}
 .car-i figcaption{position:absolute;left:10px;bottom:10px;background:rgba(15,23,42,.78);color:#fff;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:999px}
 .car-d{display:flex;justify-content:center;gap:8px;margin-top:10px}.car-d button{width:8px;height:8px;border-radius:99px;border:0;padding:0;background:var(--line,#334155);cursor:pointer;transition:width .2s}.car-d button.on{width:22px;background:var(--acc,#3b82f6)}
-.cx.norma{--am1:#a16207;--am2:#854d0e;--amb:#fef9c3;--amr:#fde68a;border:1.5px solid #eab308;background:var(--amb)}
-:root[data-tema=escuro] .cx.norma{--am1:#facc15;--am2:#fde047;--amb:rgba(250,204,21,.08);--amr:rgba(250,204,21,.28)}
-@media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .cx.norma{--am1:#facc15;--am2:#fde047;--amb:rgba(250,204,21,.08);--amr:rgba(250,204,21,.28)}}
-.cx.norma h3{color:var(--am1)}.cx.norma h3 small{color:var(--am1);opacity:.85}.cx.norma .regra{background:transparent;border:1px solid var(--amr)}.cx.norma .regra b{color:var(--am2)}.cx.norma .alerta{border-color:var(--am1)}
+
+.cx.norma{border:1.5px solid var(--acc);background:var(--sf)}.cx.norma h3{display:block;margin:0;font-size:1.05rem;color:var(--ink)}
+.nm-top{display:flex;gap:12px;align-items:center}.nm-top p{margin:2px 0 0;font-size:.82rem;color:var(--mut)}.nm-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--acc);color:#fff}.nm-ic svg{width:22px;height:22px}
+.nm-lote{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 14px;border-radius:12px;background:var(--accs)}.nm-lote span{font-size:.82rem;font-weight:700;color:var(--mut)}.nm-lote b{font-size:1rem;color:var(--ink)}
+.nm-lst{list-style:none;margin:0;padding:0}.nm-lst li{display:grid;grid-template-columns:minmax(112px,36%) 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}.nm-lst li:last-child{border-bottom:0;padding-bottom:2px}.nm-v small{display:block;font-size:.74rem;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}.nm-v b{display:block;font-size:1.08rem;color:var(--acc);margin-top:2px}.nm-lst p{margin:0;font-size:.9rem;line-height:1.4;color:var(--ink)}
+.cx.norma .alerta{margin-top:10px}

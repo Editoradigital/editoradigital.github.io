@@ -55,24 +55,25 @@
   function regras(L) {
     // lote estreito (5 x 25 até 6,99 de frente): modelo do projeto aprovado em Rio Verde
     const prof = L.fr ? L.area / L.fr : 0, estreito = L.fr >= 4.99 && L.fr < 7;
-    const calc = ['Calçada 2,50 m', 'Ipê-mirim junto ao meio-fio, rampa do carro só na linha do meio-fio e faixa livre para cadeirante.'];
+    const calc = ['Calçada', '2,50 m', 'Ipê-mirim junto ao meio-fio, rampa do carro só na linha do meio-fio e faixa livre para cadeirante.'];
+    const ocup = ['Área no chão', 'até ' + br(L.area * 0.7, 0) + ' m²', '70% do lote. É o máximo que a casa pode ocupar.'];
     const r = estreito ? [
-      ['Casa no fundo', 'Encosta no fundo e num lado, com parede sem janela. A garagem fica na frente.'],
-      ['1,50 m', 'Só do lado das janelas. É a faixa por onde entram luz e ar.'],
-      [br(L.area * 0.7, 0) + ' m²', 'Área máxima no chão (70% do lote).'],
-      [br(L.area * 0.2, 0) + ' m²', 'De grama ou terra (20% do lote). A garagem com placas e grama conta.'],
-      ['Caixa de recarga', 'Guarda a água da chuva. Fica na frente, ao lado da garagem.'],
+      ['Onde fica a casa', 'No fundo', 'Encosta no fundo e num lado, na parede sem janela. A garagem fica na frente.'],
+      ['Afastamento', '1,50 m', 'Só do lado das janelas, para entrar luz e ar.'],
+      ocup,
+      ['Área verde', br(L.area * 0.2, 0) + ' m²', '20% do lote, de grama ou terra. Garagem com placas e grama conta.'],
+      ['Caixa de recarga', 'Na frente', 'Guarda a água da chuva, ao lado da garagem.'],
       calc
     ] : [
-      ['3,00 m', 'Recuo da frente: a casa fica 3 m para dentro do lote.'],
-      ['1,50 m', 'Dos vizinhos, na parede com janela. Sem janela pode encostar.'],
-      [br(L.area * 0.7, 0) + ' m²', 'Área máxima no chão (70% do lote).'],
-      [br(L.area * 0.2, 0) + ' m²', 'De grama ou terra (20% do lote), para a chuva entrar.'],
-      ['Caixa de recarga', 'Guarda a água da chuva. Já vai no projeto.'],
+      ['Recuo da frente', '3,00 m', 'A casa fica 3 m para dentro do lote.'],
+      ['Afastamento', '1,50 m', 'Dos vizinhos, na parede com janela. Sem janela pode encostar.'],
+      ocup,
+      ['Área verde', br(L.area * 0.2, 0) + ' m²', '20% do lote, de grama ou terra, para a chuva entrar.'],
+      ['Caixa de recarga', 'Inclusa', 'Guarda a água da chuva. Já vai no projeto.'],
       calc
     ];
     const av = [];
-    if (L.fr && (L.fr < 4.99 || prof < 24.99)) av.push('Lote abaixo do mínimo de 5 x 25 m. O engenheiro confere na certidão de uso do solo antes de desenhar.');
+    if (L.fr && (L.fr < 4.99 || prof < 24.99)) av.push('Lote menor que 5 x 25 m. O engenheiro confere na certidão de uso do solo antes de desenhar.');
     return { r, av };
   }
 
@@ -177,10 +178,16 @@ ${campo('Nome completo', 'nome', 'autocomplete="name" placeholder="Como vai no c
 <div class="g3">${campo('Quadra', 'quadra', 'placeholder="Qd" ' + v('quadra'))}${campo('Lote', 'lote', 'placeholder="Lt" ' + v('lote'))}${campo('Bairro', 'bairro', 'placeholder="opcional" ' + v('bairro'))}</div>
 </form></header>`;
   }
+  const IREG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 12h6M10 16h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  function normaBox(L, tit) {
+    const { r, av } = regras(L), lado = L.e || (L.fr ? L.area / L.fr : 0);
+    const lote = L.fr && lado ? `${mt(L.fr)} x ${mt(+lado.toFixed(2))} m = ${br(L.area)} m²` : `${br(L.area)} m²`;
+    return `<section class="cx norma"><div class="nm-top"><span class="nm-ic">${IREG}</span><div><h3>${tit || 'Regras de Rio Verde para o seu lote'}</h3><p>O projeto já sai assim. O engenheiro confere tudo.</p></div></div>
+<p class="nm-lote"><span>Seu lote</span><b>${lote}</b></p>
+<ul class="nm-lst">${r.map(([l, v, d]) => `<li><div class="nm-v"><small>${esc(l)}</small><b>${esc(v)}</b></div><p>${esc(d)}</p></li>`).join('')}</ul>${av.map(x => `<p class="alerta">${esc(x)}</p>`).join('')}</section>`;
+  }
   function normaHtml() {
-    const L = lerTerreno(lerCad().terreno); if (!L) return '';
-    const { r, av } = regras(L);
-    return `<section class="cx norma"><h3>O que a lei de Rio Verde pede <small>${br(L.area)} m²</small></h3><div class="regras">${r.map(([v, d]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(d)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>`;
+    const L = lerTerreno(lerCad().terreno); return L ? normaBox(L) : '';
   }
   function telaCad() { const c = $('#cadbox'); if (c && !c.firstChild) c.innerHTML = cabCad(); const n = $('#normabox'); if (n) n.innerHTML = normaHtml(); }
   function abrirCad(foco) {
@@ -365,7 +372,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   // ---------- pré-projeto automático (gerador da folha A1: implantação, situação, quadros, índices) ----------
   const quando = c => c?.prazo ? `em até ${esc(c.prazo)}` : 'assim que ficar pronto';
   function esperando(p, c, d, msg) {
-    const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) }, rg = L.area ? regras(L) : { r: [], av: [] };
+    const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) };
     if (temCompleto(d)) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
       ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
@@ -380,7 +387,7 @@ ${completoHtml(c, msg)}`;
 <p class="mut peq" style="margin:8px 0 0">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p></section>
 <section class="cx"><h2>Seu pré-projeto</h2><p class="mut peq" style="margin:0 0 10px">Feito na hora com as medidas do seu lote: implantação, situação, quadro de áreas e índices de Rio Verde. Toque para ampliar.</p>
 <div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto</figcaption></figure></div></section>
-${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div class="regras">${rg.r.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>${rg.av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>` : ''}
+${L.area ? normaBox(L) : ''}
 <section class="cx">${zapBtn(c, msg)}</section>`;
   }
   // ---------- leitura do rascunho por IA (função ler-rascunho) e tela de conferir medidas ----------
@@ -592,7 +599,7 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     return `<div class="form-top"><h1>Exemplo de pré-projeto</h1><a href="#/">Voltar</a></div>
 <p class="mut" style="margin:0 0 12px">É isto que aparece na hora em que você envia o rascunho, já com as medidas do seu lote. Toque na folha para ampliar.</p>
 <section class="cx"><div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto de exemplo</figcaption></figure></div></section>
-${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O que a lei de Rio Verde pede <small>${br(Lx.fr)} x ${br(Lx.e)} m · ${br(Lx.area)} m²</small></h3><div class="regras">${r.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>`; })()}
+${normaBox(Lx)}
 <a class="bt bt-p bt-w" href="#/novo">Começar meu projeto</a>`;
   };
 
