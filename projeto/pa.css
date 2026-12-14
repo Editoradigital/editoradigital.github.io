@@ -315,3 +315,6 @@ body:has(.hero-bp) .topo::after{display:none}
 .hero-bp .bp-cab .bp-tags{margin:0 0 14px}
 .hero-bp .bp-cab p.bp-sing{margin:0 0 6px;font-size:1.02rem;font-weight:800;letter-spacing:.04em;color:#fff;text-shadow:0 0 14px rgba(140,200,255,.55)}
 .hero-bp .bp-cab p.bp-ia{margin:0;font-size:.78rem;font-weight:500;color:#cfe0ff}
+/* 14/12 05:09: rodapé curto com os direitos */
+.rod-wf{text-align:center;padding:18px 16px calc(84px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.rod-wf p{margin:0 auto;max-width:34em;font-size:.76rem;line-height:1.5;color:var(--mut)}
