@@ -97,7 +97,7 @@
   window.addEventListener('hashchange', render);
 
   // ---------- início ----------
-  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Exemplo de projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da Prefeitura de Rio Verde: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=2']];
+  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Exemplo de projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da Prefeitura de Rio Verde: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=3']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -110,7 +110,7 @@
   }
   rotas[''] = async () => {
     _pos.push(carrossel);
-    return `<section class="sec ini" id="modelos"><div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${CAR.map(([f, cap, alt, zm], k) => { const im = `<img src="img/${f}.jpg?v=4" srcset="img/${f}-720.jpg?v=4 720w, img/${f}.jpg?v=4 1200w" sizes="(max-width:820px) 100vw, 640px" alt="${alt}" width="1200" height="800"${k ? ' loading="lazy"' : ' fetchpriority="high"'}>`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption>${cap}</figcaption></figure>`; }).join('')}</div><div class="car-d">${CAR.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
+    return `<section class="sec ini" id="modelos"><div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${CAR.map(([f, cap, alt, zm], k) => { const im = `<img src="img/${f}.jpg?v=5" srcset="img/${f}-720.jpg?v=5 720w, img/${f}.jpg?v=5 1200w" sizes="(max-width:820px) 100vw, 640px" alt="${alt}" width="1200" height="800"${k ? ' loading="lazy"' : ' fetchpriority="high"'}>`; return `<figure class="car-i">${zm ? `<a href="${zm}" data-zoom="folha" aria-label="Ampliar a folha do projeto">${im}</a>` : im}<figcaption>${cap}</figcaption></figure>`; }).join('')}</div><div class="car-d">${CAR.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div>
 <a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a>
 <h2 class="ini-h">Exemplos de rascunho</h2>
 <div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="Exemplo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
@@ -525,7 +525,7 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
       const im = new Image(); im.src = url; await im.decode();
       const W = 3600, H = Math.round(W * 594 / 841), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
-      const txt = (String(nome || '').trim().toUpperCase() + ' · PROJETO ARQUITETÔNICO').replace(/^ · /, '');
+      const txt = (String(nome || '').trim().toUpperCase() + ' · WF ENGENHARIA').replace(/^ · /, '');
       g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 7); g.font = '800 64px system-ui, Arial, sans-serif'; g.fillStyle = 'rgba(31,95,168,0.20)'; g.textAlign = 'center';
       const tw = g.measureText(txt).width + 260;
       for (let y = -H; y <= H; y += 300) for (let x = -W - ((y / 300) % 2 ? tw / 2 : 0); x <= W; x += tw) g.fillText(txt, x, y);
@@ -542,8 +542,8 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     const av = $('#projav'); if (av && g.M.avisos.length) av.innerHTML = `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.M.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
     for (const [i, f] of g.folhas.entries()) {
       const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
-      try { const src = await marcaDagua(window.__rv.svg(f.D), d.proprietario); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
-      catch (x) { console.error(x); try { const nm = (String(d.proprietario || '').trim().toUpperCase() + ' · PROJETO ARQUITETÔNICO').replace(/^ · /, ''); fig.insertAdjacentHTML('afterbegin', `<div class="wmsvg" data-wm="${esc(Array(12).fill(nm).join('     '))}">${window.__rv.svg(f.D)}</div>`); fig.querySelector('.peq')?.remove(); } catch (y) { const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; } }
+      try { await window.__rv.logo?.(); const src = await marcaDagua(window.__rv.svg(f.D), d.proprietario); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
+      catch (x) { console.error(x); try { const nm = (String(d.proprietario || '').trim().toUpperCase() + ' · WF ENGENHARIA').replace(/^ · /, ''); fig.insertAdjacentHTML('afterbegin', `<div class="wmsvg" data-wm="${esc(Array(12).fill(nm).join('     '))}">${window.__rv.svg(f.D)}</div>`); fig.querySelector('.peq')?.remove(); } catch (y) { const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; } }
     }
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------

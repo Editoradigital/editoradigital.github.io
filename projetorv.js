@@ -107,6 +107,7 @@
     C(x, y, r, o = {}) { this.e.push({ t: 'C', x, y, r, w: o.w || 0.25, ly: o.ly || '0', fill: o.fill, cor: o.cor }); },
     T(x, y, s, h = 2.5, o = {}) { if (s === '' || s == null) return; this.e.push({ t: 'T', x, y, s: String(s), h, al: o.al || 'l', b: o.b, r: o.r || 0, ly: o.ly || 'TEXTO', cor: o.cor }); },
     R(x, y, w, h, o) { this.P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], o); },
+    I(x, y, w, h, o = {}) { this.e.push({ t: 'I', x, y, w, h, ly: o.ly || 'CARIMBO', alt: o.alt || '' }); },
     hach(p, ang, passo, o = {}) { // linhas de hachura recortadas no polígono
       const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
       const proj = p.map(q => q[0] * nx + q[1] * ny), mn = Math.min(...proj), mx = Math.max(...proj);
@@ -269,8 +270,7 @@
     // ---------------- carimbo (coluna direita)
     const x = cx0, w = cx1 - cx0; let y = H - 10;
     const caixa = (h, titulo, linhas, opt = {}) => { y -= h; D.R(x, y, w, h, { w: 0.35, ly: 'CARIMBO' }); if (titulo) D.T(x + 2, y + h - 3.6, titulo, 2, { cor: '#555555' }); (linhas || []).forEach((t, i) => D.T(opt.c ? x + w / 2 : x + 2, y + h - 8.5 - i * (opt.lh || 4.6), t, opt.h || 2.8, { b: opt.b, al: opt.c ? 'c' : 'l' })); };
-    y -= 30; D.R(x, y, w, 30, { w: 0.35, ly: 'CARIMBO' }); logoWF(D, x, y, w, 30);
-    caixa(22, '', ['PROJETO ARQUITETÔNICO', d._casa ? 'IMPLANTAÇÃO, SITUAÇÃO E ÍNDICES' : 'PRÉ-PROJETO - IMPLANTAÇÃO E ÍNDICES'], { c: 1, b: 1, h: 3.6, lh: 6 });
+    y -= 22; marca(D, x, y, w, 22, d._casa ? 'IMPLANTAÇÃO, SITUAÇÃO E ÍNDICES' : 'PRÉ-PROJETO - IMPLANTAÇÃO E ÍNDICES');
     caixa(16, 'OBRA', [d.tipo === 'sobrado' ? 'RESIDÊNCIA UNIFAMILIAR - SOBRADO' : 'RESIDÊNCIA UNIFAMILIAR TÉRREA'], { b: 1 });
     caixa(20, 'PROPRIETÁRIO(S)', [String(d.proprietario || '').toUpperCase(), d.cpf ? 'CPF: ' + d.cpf : 'CPF:']);
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd. ' + d.quadra : '', d.lote ? 'Lt. ' + d.lote : ''].filter(Boolean).join(', ');
@@ -362,6 +362,32 @@
     D.T(tx, qy + s * 0.2, 'ENGENHARIA', s * 0.16, { b: 1, cor: ES, ly: 'LOGO' });
     D.T(tx, qy + s * 0.04, 'PROJETOS · OBRAS · REGULARIZAÇÃO', s * 0.075, { b: 1, cor: CZ, ly: 'LOGO' });
   }
+
+  // ---------- marca do escritório (WF Engenharia) no carimbo ----------
+  const LOGO_SRC = '/projeto/img/wf-logo.png?v=1', LOGO_R = 900 / 329;
+  let LOGO = null, logoP = null;
+  function logo() {
+    return logoP ||= (async () => {
+      try {
+        const base = (typeof location !== 'undefined' && /^https?:/.test(location.origin || '')) ? location.origin : 'https://editoradigital.github.io';
+        const r = await fetch(base + LOGO_SRC); if (!r.ok) throw 0;
+        const u = new Uint8Array(await r.arrayBuffer()); let b = '';
+        for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+        return (LOGO = 'data:image/png;base64,' + btoa(b));
+      } catch { logoP = null; return null; }
+    })();
+  }
+  if (typeof fetch === 'function') logo();
+  function marca(D, x, y, w, h, conteudo) { // bloco de 22 mm: logo à esquerda, tipo de folha à direita
+    D.R(x, y, w, h, { w: 0.35, ly: 'CARIMBO' });
+    const lh = h - 6, lw = lh * LOGO_R, dv = x + lw + 9;
+    D.I(x + 4.5, y + 3, lw, lh, { alt: 'WF ENGENHARIA' });
+    D.L(dv, y + 3, dv, y + h - 3, { w: 0.18, ly: 'CARIMBO' });
+    const cxm = (dv + x + w) / 2;
+    D.T(cxm, y + h - 8, 'PROJETO ARQUITETÔNICO', 2.2, { al: 'c', cor: '#555555' });
+    D.T(cxm, y + 5.5, conteudo, 3.2, { al: 'c', b: 1 });
+  }
+
   // ---------- saídas ----------
   const FONTE = 0.72; // altura da maiúscula / corpo
   function svg(D) {
@@ -372,6 +398,7 @@
       if (e.t === 'L') o.push(`<line x1="${e.a[0].toFixed(2)}" y1="${(H - e.a[1]).toFixed(2)}" x2="${e.a[2].toFixed(2)}" y2="${(H - e.a[3]).toFixed(2)}" stroke="${st}" stroke-width="${e.w}"${da(e)}/>`);
       else if (e.t === 'P') o.push(`<${e.c ? 'polygon' : 'polyline'} points="${e.p.map(p => p[0].toFixed(2) + ',' + (H - p[1]).toFixed(2)).join(' ')}" fill="${e.fill || 'none'}" stroke="${st}" stroke-width="${e.w}"${da(e)}/>`);
       else if (e.t === 'C') o.push(`<circle cx="${e.x.toFixed(2)}" cy="${(H - e.y).toFixed(2)}" r="${e.r.toFixed(2)}" fill="${e.fill || 'none'}" stroke="${st}" stroke-width="${e.w}"/>`);
+      else if (e.t === 'I') o.push(`<image href="${LOGO || LOGO_SRC}" x="${e.x.toFixed(2)}" y="${(H - e.y - e.h).toFixed(2)}" width="${e.w.toFixed(2)}" height="${e.h.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>`);
       else if (e.t === 'T') o.push(`<text x="${e.x.toFixed(2)}" y="${(H - e.y).toFixed(2)}" font-size="${(e.h / FONTE).toFixed(2)}" fill="${e.cor || '#111111'}" text-anchor="${{ l: 'start', c: 'middle', r: 'end' }[e.al]}"${e.b ? ' font-weight="bold"' : ''}${e.r ? ` transform="rotate(${-e.r} ${e.x.toFixed(2)} ${(H - e.y).toFixed(2)})"` : ''}>${esc(e.s)}</text>`);
     }
     o.push('</svg>'); return o.join('');
@@ -380,6 +407,7 @@
   const carregarJsPdf = () => jspdfP ||= new Promise((ok, err) => { if (window.jspdf) return ok(window.jspdf); const s = document.createElement('script'); s.src = '/vendor/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jspdfP = null; err(new Error('Não consegui carregar o gerador de PDF.')); }; document.head.appendChild(s); });
   async function pdf(Ds, titulo) {
     const { jsPDF } = await carregarJsPdf();
+    const lg = await logo();
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a1' }), H = 594;
     doc.setProperties({ title: titulo, creator: 'Projeto Arquitetônico' });
     (Array.isArray(Ds) ? Ds : [Ds]).forEach((D, pg) => { if (pg) doc.addPage('a1', 'landscape');
@@ -393,6 +421,10 @@
         if (e.fill) doc.setFillColor(...rgb(e.fill));
         doc.lines(dl, p[0][0], p[0][1], [1, 1], e.fill ? 'FD' : 'S', e.c);
       } else if (e.t === 'C') { if (e.fill) doc.setFillColor(...rgb(e.fill)); doc.circle(e.x, H - e.y, e.r, e.fill ? 'FD' : 'S'); }
+      else if (e.t === 'I') {
+        if (lg) doc.addImage(lg, 'PNG', e.x, H - e.y - e.h, e.w, e.h, 'wflogo', 'FAST');
+        else { doc.setFont('helvetica', 'bold'); doc.setFontSize(5 / FONTE * 2.8346); doc.setTextColor(17, 17, 17); doc.text(e.alt || '', e.x + e.w / 2, H - e.y - e.h / 2 + 2, { align: 'center' }); }
+      }
       else if (e.t === 'T') {
         doc.setFont('helvetica', e.b ? 'bold' : 'normal'); doc.setFontSize(e.h / FONTE * 2.8346); doc.setTextColor(...rgb(e.cor || '#111111'));
         const opt = { angle: e.r || 0 }; if (e.al !== 'l') opt.align = e.al === 'c' ? 'center' : 'right';
@@ -407,7 +439,8 @@
   }
   function dxf(D, esc) {
     const k = esc / 1000; // folha em mm vira metros: a implantação fica em tamanho real
-    const lay = [...new Set(D.e.map(e => e.ly || '0'))];
+    const els = D.e.flatMap(e => { if (e.t !== 'I') return [e]; const t = new Desenho(); logoWF(t, e.x - 6, e.y - 2, e.w + 12, e.h + 4); return t.e; }); // no DWG a marca sai em vetor
+    const lay = [...new Set(els.map(e => e.ly || '0'))];
     const cores = { LOTE: 7, RECUO: 1, EDIF: 8, HACH: 9, CALCADA: 33, ARVORE: 3, PERM: 3, COTA: 4, TEXTO: 7, CARIMBO: 7, MOLDURA: 7, LOGO: 5 };
     const u = s => String(s).replace(/[^\x20-\x7e]/g, c => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
     const o = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
@@ -417,7 +450,7 @@
     for (const l of lay) o.push('0', 'LAYER', '2', l, '70', '0', '62', String(cores[l] || 7), '6', 'CONTINUOUS');
     o.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
     const f = v => (v * k).toFixed(4);
-    for (const e of D.e) {
+    for (const e of els) {
       const base = ['8', e.ly || '0']; if (e.dash) base.push('6', 'TRACO');
       if (e.t === 'L') o.push('0', 'LINE', ...base, '10', f(e.a[0]), '20', f(e.a[1]), '30', '0', '11', f(e.a[2]), '21', f(e.a[3]), '31', '0');
       else if (e.t === 'P') { o.push('0', 'POLYLINE', ...base, '66', '1', '10', '0', '20', '0', '30', '0', '70', e.c ? '1' : '0'); for (const p of e.p) o.push('0', 'VERTEX', '8', e.ly || '0', '10', f(p[0]), '20', f(p[1]), '30', '0'); o.push('0', 'SEQEND', '8', e.ly || '0'); }
@@ -600,7 +633,7 @@ ${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).j
   }
 
   // rotas: #/projetos/rv e #/projetos/rv/<id|novo>
-  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV, logoWF };
+  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV, marca, logo };
   if (typeof R === 'undefined') return; // site de projetos (/projeto/) usa só o gerador
   const base = R.projetos;
   R.projetos = async (qs, a, b) => {

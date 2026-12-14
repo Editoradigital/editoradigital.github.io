@@ -187,8 +187,7 @@
     cx(20, 'ENDEREÇO', [up(end).slice(0, 70), up([d.bairro, 'RIO VERDE - GO'].filter(Boolean).join(' - '))]);
     cx(20, 'PROPRIETÁRIO(S)', [up(d.proprietario), d.cpf ? 'CPF: ' + d.cpf : 'CPF:']);
     cx(16, 'OBRA', ['RESIDÊNCIA UNIFAMILIAR TÉRREA'], { b: 1 });
-    cx(22, '', ['PROJETO ARQUITETÔNICO', conteudo], { c: 1, b: 1, h: 3.6, lh: 6 });
-    if (window.__rv.logoWF) { D.R(x, y, w, 30, { w: 0.35, ly: 'CARIMBO' }); window.__rv.logoWF(D, x, y, w, 30); y += 30; }
+    window.__rv.marca(D, x, y, w, 22, conteudo); y += 22;
     return y; // topo do carimbo
   }
   function moldura(D) { D.R(0, 0, 841, 594, { w: 0.1, ly: 'MOLDURA', cor: '#bbbbbb' }); D.R(25, 10, 806, 574, { w: 0.7, ly: 'MOLDURA' }); D.L(646, 10, 646, 584, { w: 0.5, ly: 'MOLDURA' }); }
