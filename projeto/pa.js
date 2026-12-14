@@ -388,10 +388,12 @@ ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div c
     let r;
     try {
       const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: p.id, acao } });
-      r = data; if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui ler agora.'); }
+      r = data; if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || ''); }
     } catch (x) {
-      clearTimeout(t); if (!$('#leibox')) return; sec.hidden = false;
-      box.innerHTML = `<p class="alerta">${esc(x.message)}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`; return;
+      clearTimeout(t); if (!$('#leibox')) return;
+      if (!x.message && acao === 'ler') { sec.remove(); return; } // função fora do ar: segue o fluxo do engenheiro sem assustar o cliente
+      sec.hidden = false;
+      box.innerHTML = `<p class="alerta">${esc(x.message || 'Não consegui ler agora.')}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`; return;
     }
     clearTimeout(t); if (!$('#leibox')) return;
     if (!r?.ligado) { sec.remove(); return; } // leitura automática desligada: segue o fluxo do engenheiro
