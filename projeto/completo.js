@@ -41,7 +41,10 @@
         sx /= cel.length; sy /= cel.length; let best = cel[0], bd = 1e9;
         cel.forEach(c => { const dd = (c % nx - sx) ** 2 + (((c / nx) | 0) - sy) ** 2; if (dd < bd) { bd = dd; best = c; } });
         cel.forEach(c => own[c] = id);
-        circ.push({ id, area, cx: (best % nx + 0.5) * gx, cy: (((best / nx) | 0) + 0.5) * gy, nome: area > 12 ? 'Área livre' : 'Circulação' });
+        // corredor comprido (faixa estreita) continua sendo circulação, mesmo passando de 12 m²
+        let i0 = nx, i1 = 0, j0 = ny, j1 = 0; cel.forEach(c => { const i = c % nx, j = (c / nx) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); });
+        const bw = (i1 - i0 + 1) * gx, bh = (j1 - j0 + 1) * gy, faixa = Math.min(bw, bh) <= 1.6 || area <= 1.6 * Math.max(bw, bh) + 4;
+        circ.push({ id, area, cx: (best % nx + 0.5) * gx, cy: (((best / nx) | 0) + 0.5) * gy, nome: area > 12 && !faixa ? 'Área livre' : 'Circulação', faixa });
       } else cel.forEach(c => own[c] = -2);
     }
     const quem = (x, y) => { if (x < 0 || y < 0 || x > W || y > C) return 'o'; const i = Math.min(nx - 1, Math.max(0, Math.floor(x / gx))), j = Math.min(ny - 1, Math.max(0, Math.floor(y / gy))), v = own[j * nx + i]; return v >= 1000 ? 'c' + v : v >= 0 ? 'r' + v : 'v'; };
@@ -150,7 +153,7 @@
     const faixa = e => e.fora ? (e.at <= 0.001 ? [0, EP] : [e.at - EP, e.at]) : [e.at - EI / 2, e.at + EI / 2];
     // ambientes para o quadro
     const amb = rooms.map(q => [q.nome, br((q.x1 - q.x0) * (q.y1 - q.y0)) + ' m²']);
-    circ.forEach(c => { amb.push([c.nome, br(c.area) + ' m²']); if (c.area > 12) avisos.push(`Sobrou um espaço de ${br(c.area)} m² sem cômodo no desenho: o engenheiro confere com você.`); });
+    circ.forEach(c => { amb.push([c.nome, br(c.area) + ' m²']); if (c.area > 12 && !c.faixa) avisos.push(`Sobrou um espaço de ${br(c.area)} m² sem cômodo no desenho: o engenheiro confere com você.`); });
     // telhado (fibrocimento 15% embutido na platibanda)
     const L1 = PISO + PD + LAJE, z0 = L1 + 0.20;
     let tel;

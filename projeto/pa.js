@@ -250,7 +250,7 @@ ${admBox}`;
     }
     const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
     // situação de cada pedido, na ordem do trabalho do dono
-    const EST = { med: ['Falta medidas', 'av', 'Digite as medidas da foto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Enviado ao cliente', 'az', 'Esperando o cliente comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
+    const EST = { med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Enviado ao cliente', 'az', 'Esperando o cliente comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
     const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : p.liberado_em ? 'env' : p.dados?.leitura_ok ? 'ok' : 'med';
     const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
     ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
@@ -260,7 +260,7 @@ ${admBox}`;
       return `<a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span><span class="pc-x">${x}</span></div><span class="selo ${k}">${t}</span></a>`; };
     return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
 <div class="adm-num">${num}</div>
-<p class="adm-faz">${faz ? `${faz} ${faz === 1 ? 'pedido precisa' : 'pedidos precisam'} de você. Abra, digite as medidas, confira o projeto e toque em OK. O cliente só vê depois do OK.` : 'Nenhum pedido esperando você.'}</p>
+<p class="adm-faz">${faz ? `${faz} ${faz === 1 ? 'pedido precisa' : 'pedidos precisam'} de você. Abra, confira o projeto e toque em OK. O cliente só vê depois do OK.` : 'Nenhum pedido esperando você.'}</p>
 <div class="pcs">${ps.map(card).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
   };
 
@@ -367,6 +367,9 @@ ${campo('Cidade', 'cidade', v('cidade'))}
 <div class="mini-mod"><a href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="">Modelo com medidas</a><a href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="">Modelo simples</a></div>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
+<div class="casa-opc"><p class="sh-sub">Como é a casa</p>
+${[['quartos', 'Quartos', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], '2'], ['suites', 'Suítes', [['0', 'Nenhuma'], ['1', '1'], ['2', '2']], '1'], ['vagas', 'Garagem', [['0', 'Não'], ['1', '1 carro'], ['2', '2 carros']], '1']].map(([n, t, ops, def]) => `<div class="opc" role="radiogroup" aria-label="${t}"><span>${t}</span>${ops.map(([v, l]) => `<label class="chip"><input type="radio" name="${n}" value="${v}" ${v === def ? 'checked' : ''}>${l}</label>`).join('')}</div>`).join('')}
+<small class="dica">Se o rascunho não tiver todas as medidas, usamos as medidas mais comuns, sempre dentro do lote.</small></div>
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
@@ -432,12 +435,15 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
       const dados = { origem: 'site-projeto', lote_txt: o.terreno.slice(0, 120), ...med,
         conf_fundo: o.conf_fundo, conf_esq: o.conf_esq, conf_dir: o.conf_dir,
         proprietario: nome, cpf: dig(o.cpf), whatsapp: normZap(o.zap), cidade_uf: cidade, rua: o.rua, numero: o.numero, quadra: o.quadra, lote: o.lote, bairro: o.bairro,
-        calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400) };
+        calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400),
+        quartos: +(f.elements.quartos?.value || 2), suites: +(f.elements.suites?.value || 1), vagas: +(f.elements.vagas?.value || 1) };
+      if (dados.suites > dados.quartos) dados.suites = dados.quartos;
       const titulo = `${nome} · Qd ${o.quadra} Lt ${o.lote}`.slice(0, 120);
       const { data, error } = await sb.from('projetos_pedidos').insert({ uid: u.id, publico: true, status: 'enviado', titulo, cidade: cidade.replace(/\s*-\s*GO$/i, '').slice(0, 60) || 'Rio Verde', dados }).select('id').single();
       if (error) throw new Error(/limite|5 pedidos|check|policy/i.test(error.message) ? 'Você já enviou muitos pedidos hoje. Tente amanhã ou fale com o engenheiro.' : error.message);
       for (let i = 0; i < FOTOS.length; i++) { const r = await sb.from('projetos_fotos').insert({ pedido_id: data.id, nome: `rascunho-${i + 1}.jpg`, img: FOTOS[i] }); if (r.error) throw r.error; }
       FOTOS = []; try { sessionStorage.removeItem(OBS_KEY); } catch { }
+      btn.textContent = 'Gerando o projeto…'; await gerarProjeto(data.id, dados);
       aviso('Rascunho enviado!'); location.hash = '#/p/' + data.id;
     } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.textContent = 'Gerar meu projeto'; }
     finally { enviando = false; }
@@ -564,7 +570,7 @@ ${completoHtml(c, msg)}`;
       ['', 'Quando ficar pronto', `O projeto aparece aqui com a marca d'água e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
     const arqs = `<div class="arqs"><div class="arq">${IPDF}<div><b>Projeto em PDF</b><span>3 folhas A1: planta baixa, cortes, fachada, 3D e carimbo</span></div></div><div class="arq">${ICAD}<div><b>Arquivo do AutoCAD</b><span>As 3 folhas em DXF, abre no AutoCAD e salva em DWG</span></div></div></div>`;
-    const completo = adm ? `<section class="cx falta-med"><h2>Projeto completo: falta digitar as medidas</h2><p class="peq" style="margin:0 0 10px">A leitura automática da foto está desligada. Digite as medidas do rascunho no quadro <b>Medidas do rascunho</b>, no topo desta página. Ao salvar, o projeto completo aparece aqui em PDF, com o arquivo do AutoCAD, para você conferir antes do OK.</p>${arqs}<button class="bt bt-p bt-w" data-ir="leitura">Digitar as medidas agora</button></section>`
+    const completo = adm ? `<section class="cx"><h2>Projeto completo</h2><p class="mut peq" style="margin:0 0 10px">Gerando sozinho com o lote e o questionário. Se não aparecer, toque em Tentar de novo no topo.</p>${arqs}</section>`
       : `<section class="cx"><h2>Seu projeto completo</h2><p class="mut peq" style="margin:0 0 10px">${conferindo ? 'Já está desenhado. O engenheiro está conferindo folha por folha.' : 'O engenheiro está desenhando a partir do seu rascunho.'} Assim que ficar pronto, aparece aqui com a marca d'água para você ver.</p>${arqs}<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button></div></section>`;
     return `${adm ? completo : ''}<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
 <p class="mut peq" style="margin:8px 0 0">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p></section>
@@ -579,9 +585,9 @@ ${L.area ? normaBox(L) : ''}
   const PAR = { frente: 'frente', fundo: 'fundo', esquerda: 'esquerda', direita: 'direita' };
   let LEI = null; // { id, l, n, editar }
   const m2 = (a, b) => (num(a) || 0) * (num(b) || 0);
-  function leituraHtml(d) {
-    if (d.leitura_ok) return `<section class="cx" id="leitura">${leituraResumo(d.leitura_ok)}</section>`;
-    return '<section class="cx" id="leitura" hidden><h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div></section>';
+  function leituraHtml(d, adm) {
+    if (d.leitura_ok) return adm ? `<section class="cx" id="leitura">${leituraResumo(d.leitura_ok, d)}</section>` : '';
+    return '<section class="cx" id="leitura" hidden><div id="leibox"></div></section>';
   }
   // parte 2: a norma de Rio Verde aplicada às medidas conferidas (roda aqui no navegador)
   function normaCalc(d) {
@@ -599,30 +605,35 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
 <div class="regras" style="margin-top:12px">${tx.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>
 <p class="peq" style="margin:12px 0 4px"><b>Também vai no projeto</b></p><ul class="peq" style="margin:0;padding-left:18px">${r.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
   }
-  function leituraResumo(l) {
+  function leituraResumo(l, d = {}) {
     const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
-    return `<div class="form-top" style="margin:0"><h2>Medidas conferidas</h2><button class="bt bt-sm" data-lei="mudar">Mudar medidas</button></div>
+    const fonte = d.leitura_fonte || (window.__planta?.auto(l) ? 'padrao' : 'manual');
+    const nota = fonte === 'foto' ? '<p class="lei-adm"><b>Lido da foto do rascunho.</b> Confira com a foto antes do OK.</p>'
+      : fonte === 'padrao' ? `<p class="lei-adm"><b>Medidas padrão.</b> ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'O site ainda não lê a foto: a planta saiu do questionário (' + (d.quartos || 2) + ' quartos, ' + (d.suites ?? 1) + ' suíte' + ((d.suites ?? 1) === 1 ? '' : 's') + ', garagem ' + (+(d.vagas ?? 1) ? (d.vagas ?? 1) + ' carro' + (+(d.vagas ?? 1) > 1 ? 's' : '') : 'não') + ') e do lote, com as medidas mais comuns.'}</p>` : '';
+    return `<div class="form-top" style="margin:0"><h2>Medidas da casa</h2><button class="bt bt-sm" data-lei="mudar">Editar medidas</button></div>${nota}
 <p class="mut peq" style="margin:0 0 10px">Casa de ${br(l.casa?.largura)} x ${br(l.casa?.comprimento)} m · ${c.length} cômodos · ${br(tot)} m² somando os cômodos${l.garagem?.tem ? ` · garagem para ${l.garagem.vagas || 1} carro${(l.garagem.vagas || 1) > 1 ? 's' : ''}` : ''}</p>
-<div class="lei-res">${c.map(x => `<div><b>${esc(x.nome)}</b><span>${br(x.largura)} x ${br(x.comprimento)} m</span></div>`).join('')}</div>`;
+<div class="lei-res">${c.map(x => `<div><b>${esc(x.nome)}</b><span>${br(x.largura)} x ${br(x.comprimento)} m</span></div>`).join('')}</div>${d.leitura_pendente || fonte === 'foto' ? '<div class="bts2" style="margin-top:12px"><button class="bt" data-lei="foto">Ler a foto de novo</button></div>' : ''}`;
+  }
+  // projeto completo gerado sozinho: a função lê a foto (Gemini, se a chave estiver ligada);
+  // sem chave, ou se a leitura falhar, fica a planta padrão do questionário (planta.js), dentro do lote.
+  async function gerarProjeto(id, d, forcar = false) {
+    const padrao = window.__planta?.gerar(d || {}) || null;
+    try {
+      const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: id, acao: 'gerar', padrao, forcar } });
+      if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui gerar agora.'); }
+      return data;
+    } catch (x) { console.error(x); return { erro: x.message }; }
   }
   async function leituraIni(p, acao = 'ler') {
-    const sec = $('#leitura'), box = $('#leibox'); if (!sec || !box) return;
-    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return;
-    const t = setTimeout(() => { sec.hidden = false; box.innerHTML = '<p class="lei-load">Lendo o seu rascunho. Leva uns 30 segundos…</p>'; }, acao === 'ler' ? 500 : 0);
-    let r;
-    try {
-      const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: p.id, acao } });
-      r = data; if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || ''); }
-    } catch (x) {
-      clearTimeout(t); if (!$('#leibox')) return;
-      if (!x.message && acao === 'ler') { if (await souAdm()) return leituraManual(p); sec.remove(); return; } // função fora do ar: segue o fluxo do engenheiro sem assustar o cliente
-      sec.hidden = false;
-      box.innerHTML = `<p class="alerta">${esc(x.message || 'Não consegui ler agora.')}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`; return;
-    }
-    clearTimeout(t); if (!$('#leibox')) return;
-    if (!r?.ligado) { if (await souAdm()) return leituraManual(p); sec.remove(); return; } // leitura automática desligada: o dono digita as medidas e libera
-    LEI = { id: p.id, l: JSON.parse(JSON.stringify(r.leitura)), n: r.leituras || 1, adm: await souAdm() };
-    sec.hidden = false; leituraForm();
+    if (p.dados?.leitura_ok && acao === 'ler') return;
+    const sec = $('#leitura'); if (!sec) return;
+    if (!(await souAdm()) && p.uid && p.uid !== (await eu())?.id) { sec.remove(); return; }
+    let d = p.dados; if (!d) { const { data } = await sb.from('projetos_pedidos').select('dados').eq('id', p.id).maybeSingle(); d = data?.dados || {}; }
+    sec.hidden = false; sec.innerHTML = '<p class="lei-load">Gerando o projeto completo…</p>';
+    const r = await gerarProjeto(p.id, d, acao === 'reler');
+    if (r?.ok) { aviso(r.fonte === 'foto' ? 'Projeto gerado pela foto do rascunho.' : 'Projeto gerado com as medidas padrão.'); return render(); }
+    if (!$('#leitura')) return;
+    sec.innerHTML = `<p class="alerta">${esc(r?.erro || 'Não consegui gerar o projeto agora.')}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`;
   }
   function leituraForm() {
     const box = $('#leibox'); if (!box || !LEI) return;
@@ -634,7 +645,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
 ${LEI.adm ? `<div class="lei-pos"><label>X <input class="inp" name="px" inputmode="decimal" value="${br(+x.x || 0)}" aria-label="Distância da esquerda da casa"></label><label>Y <input class="inp" name="py" inputmode="decimal" value="${br(+x.y || 0)}" aria-label="Distância da frente da casa"></label><label>Janela <select class="inp" name="jan"><option value="">sem</option>${Object.keys(PAR).map(k => `<option value="${k}" ${x.janelas?.[0]?.parede === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>` : `<small>${esc(info)}</small>`}<button type="button" class="lei-x" data-lei="tira" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">×</button></div>`;
     };
     box.innerHTML = `${l.legivel === false ? `<p class="alerta">${esc(l.aviso || 'Não deu para ler bem a foto.')} Corrija abaixo ou mande outra foto.</p>` : ''}
-${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as medidas em metros. X é a distância do lado esquerdo da casa (olhando da rua) até o cômodo, e Y é a distância da frente da casa até o cômodo. Ao tocar em Salvar, o projeto completo aparece logo abaixo para você conferir. O cliente só vê depois que você tocar em OK.</p>` : '<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>'}
+${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e corrija o que precisar, em metros. X é a distância do lado esquerdo da casa (olhando da rua) até o cômodo, e Y é a distância da frente da casa até o cômodo. Ao tocar em Salvar, o projeto completo aparece logo abaixo para você conferir. O cliente só vê depois que você tocar em OK.</p>` : '<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>'}
 <div class="lei-foto" id="leifoto"></div>
 <form id="leiform" novalidate>
 <div class="g2">${campo('Largura da casa', 'casa_l', `inputmode="decimal" value="${l.casa?.largura ? br(l.casa.largura) : ''}" placeholder="0,00"`)}${campo('Comprimento da casa', 'casa_c', `inputmode="decimal" value="${l.casa?.comprimento ? br(l.casa.comprimento) : ''}" placeholder="0,00"`)}</div>
@@ -645,7 +656,7 @@ ${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as me
 <div class="lei-l">${l.comodos.map(linha).join('')}</div>
 <button type="button" class="lk" data-lei="mais">+ Colocar cômodo</button>
 ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><ul>${l.duvidas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">${LEI.adm ? 'Salvar medidas e ver o projeto' : 'Está certo'}</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
+<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">${LEI.adm ? 'Salvar medidas e ver o projeto' : 'Está certo'}</button></div>
 </form>`;
     leituraTotal(); leituraFoto();
   }
@@ -664,15 +675,6 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     return l;
   }
   const tipoDe = n => { n = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); for (const [re, t] of [[/suite/, 'suite'], [/quarto|dormit/, 'quarto'], [/banh|wc|lavabo/, 'banheiro'], [/cozinha|copa/, 'cozinha'], [/sala|estar|jantar/, 'sala'], [/lavand|servico/, 'lavanderia'], [/garag/, 'garagem'], [/varand|alpend/, 'varanda'], [/gourmet|churras/, 'area_gourmet'], [/corredor|circula|hall/, 'circulacao'], [/escrit/, 'escritorio'], [/despensa/, 'despensa']]) if (re.test(n)) return t; return 'outro'; };
-  // dono sem a leitura por IA: abre a tela de medidas em branco (ou com o que já tinha) para digitar e liberar
-  async function leituraManual(p) {
-    const sec = $('#leitura'); if (!sec) return;
-    let d = p.dados; if (!d) { const { data } = await sb.from('projetos_pedidos').select('dados').eq('id', p.id).maybeSingle(); d = data?.dados || {}; }
-    const vazio = { legivel: true, casa: { largura: 0, comprimento: 0 }, garagem: { tem: false, vagas: 1, coberta: false }, duvidas: [],
-      comodos: [['Sala', 'sala'], ['Cozinha', 'cozinha'], ['Quarto 1', 'quarto'], ['Banheiro', 'banheiro']].map(([nome, tipo]) => ({ nome, tipo, largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 })) };
-    LEI = { id: p.id, l: JSON.parse(JSON.stringify(d.leitura_ok || d.leitura || vazio)), n: 3, adm: true };
-    sec.hidden = false; const h = sec.querySelector('h2'); if (h) h.textContent = 'Medidas do rascunho · só você vê'; leituraForm();
-  }
   // ---------- dono: conferiu o projeto completo? OK envia ao cliente (grava liberado_em) ----------
   const avisoZap = (p, d) => `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto. Veja com a marca d'água e, se gostar, compre e baixe na hora: ${location.origin + location.pathname}#/p/${p.id}`;
   function okHtml(p) {
@@ -717,13 +719,13 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
   async function leituraAcao(t) {
     const a = t.dataset.lei;
     if (a === 'tentar') return leituraIni({ id: pedidoDaTela() }, 'ler');
+    if (a === 'foto') { if (!confirm('Ler a foto do rascunho de novo? A planta atual será trocada.')) return; t.disabled = true; t.textContent = 'Lendo a foto…'; return leituraIni({ id: pedidoDaTela() }, 'reler'); }
     if (a === 'mudar') {
       const id = pedidoDaTela(); const { data: p } = await sb.from('projetos_pedidos').select('id,dados').eq('id', id).maybeSingle(); if (!p) return;
       const sec = $('#leitura'); sec.innerHTML = '<h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div>';
       LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3, adm: await souAdm() }; return leituraForm();
     }
     if (!LEI) return;
-    if (a === 'reler') { if (!confirm('Ler a foto de novo? As correções que você fez aqui serão perdidas.')) return; return leituraIni({ id: LEI.id }, 'reler'); }
     leituraLer();
     if (a === 'tira') { LEI.l.comodos.splice(+t.dataset.i, 1); return leituraForm(); }
     if (a === 'mais') { LEI.l.comodos.push({ nome: 'Cômodo', tipo: 'outro', largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 }); leituraForm(); const r = [...document.querySelectorAll('.lei-c')].pop(); r?.querySelector('[name=nome]')?.select(); }
@@ -856,7 +858,7 @@ ${normaBox(Lx)}
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
     else if (p.status !== 'pronto') {
       const auto = temCompleto(d), ver = auto && (adm || p.liberado_em || p.pago_em); // o cliente só vê o projeto completo depois do OK do engenheiro
-      corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
+      corpo = leituraHtml(d, adm) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
       _pos.push(() => ver ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
       if (ver && !p.pago_em && !admReal) _pos.push(() => vigiar(p.id));
     }
