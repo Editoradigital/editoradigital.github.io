@@ -566,7 +566,7 @@ ${completoHtml(c, msg)}`;
         : ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
       ['', 'Quando ficar pronto', `O projeto aparece aqui com a marca d'água e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
-    const arqs = `<div class="arqs"><div class="arq">${IPDF}<div><b>Projeto em PDF</b><span>3 folhas A1: planta baixa, cortes, fachada, 3D e carimbo</span></div></div><div class="arq">${ICAD}<div><b>Arquivo do AutoCAD</b><span>As 3 folhas em DXF, abre no AutoCAD e salva em DWG</span></div></div></div>`;
+    const arqs = `<div class="arqs"><div class="arq">${IPDF}<div><b>Projeto em PDF</b><span>Uma folha A1: planta baixa no lote, cortes, fachada, cobertura, 3D e carimbo</span></div></div><div class="arq">${ICAD}<div><b>Arquivo do AutoCAD</b><span>A folha em DXF, abre no AutoCAD e salva em DWG</span></div></div></div>`;
     const completo = adm ? `<section class="cx"><h2>Projeto completo</h2><p class="mut peq" style="margin:0 0 10px">Gerando sozinho com o lote e o questionário. Se não aparecer, toque em Tentar de novo no topo.</p>${arqs}</section>`
       : `<section class="cx"><h2>Seu projeto completo</h2><p class="mut peq" style="margin:0 0 10px">${conferindo ? 'Já está desenhado. O engenheiro está conferindo folha por folha.' : 'O engenheiro está desenhando a partir do seu rascunho.'} Assim que ficar pronto, aparece aqui com a marca d'água para você ver.</p>${arqs}<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button></div></section>`;
     return `${adm ? completo : ''}<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
@@ -727,11 +727,11 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
     if (a === 'tira') { LEI.l.comodos.splice(+t.dataset.i, 1); return leituraForm(); }
     if (a === 'mais') { LEI.l.comodos.push({ nome: 'Cômodo', tipo: 'outro', largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 }); leituraForm(); const r = [...document.querySelectorAll('.lei-c')].pop(); r?.querySelector('[name=nome]')?.select(); }
   }
-  // ---------- parte 3: projeto completo gerado aqui no navegador (folhas 01 a 03 e 3D), com marca d'água ----------
+  // ---------- parte 3: projeto completo gerado aqui no navegador (folha única A1), com marca d'água ----------
   const temCompleto = d => !!(d && d.leitura_ok && window.__completo && window.__rv && normaCalc(d));
   function completoHtml(c, msg, adm) {
-    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Três folhas A1 no padrão da Prefeitura de Rio Verde. Toque numa folha para ampliar.</p>
-<div class="prev livre pre projc" id="projcf">${['Folha 01 · Implantação e situação', 'Folha 02 · Planta baixa e cobertura', 'Folha 03 · Cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
+    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde. Toque na folha para ampliar.</p>
+<div class="prev livre pre projc" id="projcf">${['Folha única A1 · Planta, cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
 <div id="projav"></div>
 <button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
 <div style="margin-top:12px">${c?.whatsapp ? `<a class="bt bt-z" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, msg.replace('Tenho uma dúvida:', 'Quero pedir um ajuste no projeto:')))}">${IZ}Pedir ajuste ao engenheiro</a>` : ''}</div></section>`;
@@ -751,10 +751,10 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
       return URL.createObjectURL(b);
     } finally { URL.revokeObjectURL(url); }
   }
-  // PDF para ver: as 3 folhas já com a marca d'água (as mesmas imagens da tela), montadas aqui no navegador
+  // PDF para ver: a folha já com a marca d'água (as mesmas imagens da tela), montadas aqui no navegador
   async function pdfMarca(btn) {
     const ims = [...document.querySelectorAll('#projcf figure img')];
-    if (ims.length < 3) return aviso('As folhas ainda estão sendo desenhadas. Espere um instante.');
+    if (!ims.length || document.querySelector('#projcf .peq')) return aviso('A folha ainda está sendo desenhada. Espere um instante.');
     const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Montando o PDF…';
     try {
       if (!window.jspdf) await new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = '/vendor/jspdf.umd.min.js'; sc.onload = ok; sc.onerror = () => err(new Error('Não consegui montar o PDF. Tente de novo.')); document.head.appendChild(sc); });
@@ -787,7 +787,7 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
 <p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`;
-    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (3 folhas A1) e arquivos do AutoCAD, sem marca d'água.</span></div>
+    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1) e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>

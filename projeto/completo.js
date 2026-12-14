@@ -1,6 +1,5 @@
-// Projeto completo no padrão da Prefeitura de Rio Verde, gerado no navegador:
-// folha 01 implantação/situação/índices, folha 02 planta baixa/cobertura/esquadrias,
-// folha 03 cortes AA e BB, fachada frontal e perspectiva. Entrada: dados do pedido + resultado da norma (norma.js).
+// Projeto completo no padrão da Prefeitura de Rio Verde, gerado no navegador, numa folha única A1
+// (como os projetos aprovados): planta baixa no lote, cortes AA e BB, fachada, cobertura, 3D, esquadrias e carimbo. Entrada: dados do pedido + resultado da norma (norma.js).
 (function () {
   'use strict';
   const br = (v, n = 2) => isFinite(v) ? (+v).toFixed(n).replace('.', ',') : '-';
@@ -446,10 +445,10 @@
     const x0 = lado === 'dir' ? lw - 0.3 - vw : 0.3;
     return { x0, x1: x0 + vw, y1: Math.min(5.3, y0 - 0.3), lado };
   }
-  // ---------- folha 01 (implantação) com a casa de verdade
-  function folha1(d, r, M) {
+  // ---------- implantação (lote, calçada, recuos, confrontantes); com `so`, desenha dentro de D na área dada
+  function implantacao(d, r, M, D, area, escalas) {
     const rv = window.__rv;
-    const dd = { ...d, calcada: d.calcada || 2.5, tipo: 'terrea', area_casa: +(M.W * M.C).toFixed(2), garagem: r.garagem?.tem ? (r.garagem.coberta ? 'coberta' : 'descoberta') : 'nao', vagas: r.garagem?.vagas || 1, _casa: { largura: M.W, comprimento: M.C, x0: r.casa.x0, y0: r.casa.y0, area: M.W * M.C }, _folha: '01/03', _amb: M.amb.slice(0, 13) };
+    const dd = { ...d, calcada: d.calcada || 2.5, tipo: 'terrea', area_casa: +(M.W * M.C).toFixed(2), garagem: r.garagem?.tem ? (r.garagem.coberta ? 'coberta' : 'descoberta') : 'nao', vagas: r.garagem?.vagas || 1, _casa: { largura: M.W, comprimento: M.C, x0: r.casa.x0, y0: r.casa.y0, area: M.W * M.C }, _folha: '01/01', _amb: M.amb.slice(0, 13) };
     const va = vaga(d, r, M);
     if (r.est) dd.lado_janela = r.ladoJanela;
     else {
@@ -458,21 +457,126 @@
     }
     const o = rv.calc(dd); o.alertas = (r.confere || []).slice(0, 6);
     if (o.L) o.permDisp = r.quadro.perm / 100 * o.L.area;
-    const { D, esc } = rv.folha(dd, o);
+    if (D) Object.assign(o, { D, so: true, semMancha: true, area, escalas, confOff: 27 });
+    const res = rv.folha(dd, o);
     if (va && !r.est && o.T) { // vaga descoberta na frente
       const T = o.T, p0 = T([va.x0, 0.3]), p1 = T([va.x1, va.y1]);
-      D.R(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1], { w: 0.25, ly: 'GARAGEM', dash: [2, 1] });
+      res.D.R(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1], { w: 0.25, ly: 'GARAGEM', dash: [2, 1] });
       const c = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
-      D.T(c[0], c[1] + 1.2, (r.garagem.vagas > 1 ? r.garagem.vagas + ' VAGAS' : 'VAGA'), 2.2, { al: 'c', b: 1 }); D.T(c[0], c[1] - 2.2, r.garagem.grama ? 'placas + grama' : 'descoberta', 1.8, { al: 'c', cor: r.garagem.grama ? '#2e8b57' : '#111111' });
+      res.D.T(c[0], c[1] + 1.2, (r.garagem.vagas > 1 ? r.garagem.vagas + ' VAGAS' : 'VAGA'), 2.2, { al: 'c', b: 1 }); res.D.T(c[0], c[1] - 2.2, r.garagem.grama ? 'placas + grama' : 'descoberta', 1.8, { al: 'c', cor: r.garagem.grama ? '#2e8b57' : '#111111' });
     }
-    return { D, esc };
+    return { D: res.D, esc: res.esc, o, dd };
+  }
+  // posição dos cortes: longe das paredes de dentro e, se der, passando por uma janela de fora
+  function posCortes(M) {
+    const { W, C } = M;
+    const longe = (alvo, max, o, oj) => { let best = alvo, bd = -1; for (let t = max * 0.25; t <= max * 0.75; t += 0.05) { const dm = Math.min(0.6, ...M.internas.filter(e => e.o === o).map(e => Math.abs(e.at - t)).concat([9])) + (M.ops.some(p => p.o === oj && p.fora && p.t === 'J' && t > p.a + 0.1 && t < p.a + p.w - 0.1) ? 0.5 : 0); if (dm > bd + 0.05 || (Math.abs(dm - bd) <= 0.05 && Math.abs(t - alvo) < Math.abs(best - alvo))) { bd = dm; best = t; } } return s5(best); };
+    M.xa = longe(W / 2, W, 'v', 'h'); M.yb = longe(C * 0.45, C, 'h', 'v');
+  }
+
+  // ---------- folha única A1 (padrão dos projetos aprovados em Rio Verde):
+  // planta baixa dentro do lote (implantação) à esquerda; cortes, fachada, cobertura e 3D no meio;
+  // esquadrias, notas, situação, áreas e carimbo na coluna da direita.
+  function folhaUnica(d, r, M) {
+    const rv = window.__rv, D = new rv.Desenho(); moldura(D);
+    const { W, C, Hp } = M;
+    posCortes(M);
+    // 1) escala da planta: o lote inteiro com a calçada, de 1:75 para cima
+    const L0 = rv.lote({ ...d, fundo: d.fundo || d.testada, lado_dir: d.lado_dir || d.lado_esq }), calc = +d.calcada || 2.5;
+    const bx = L0 ? Math.max(...L0.P.map(p => p[0])) : W + 6, by = L0 ? Math.max(...L0.P.map(p => p[1])) : C + 10;
+    const lw = bx + 9, lh = by + calc + 9, Y0 = 22, Y1 = 578, HT = Y1 - Y0;
+    const escP = [75, 100, 125, 150, 200, 250, 300].find(s => lh * 1000 / s <= HT - 8 && lw * 1000 / s <= 330) || 300;
+    const WL = Math.max(190, Math.min(330, lw * 1000 / escP + 4));
+    const im = implantacao(d, r, M, D, { x: 33, y: Y0, w: WL, h: HT - 8 }, [escP]);
+    const k = im.o.k || 1000 / escP;
+    if (im.o.T) {
+      const [ox, oy] = im.o.T([r.casa.x0, r.casa.y0]);
+      planta(D, M, ox, oy, k, M.xa, M.yb);
+    }
+    titulo(D, 35, Y1 - 4, 1, 'PLANTA BAIXA E IMPLANTAÇÃO', `ESCALA 1:${im.esc}   ·   ÁREA CONSTRUÍDA: ${br(W * C)} m²`);
+    // 2) cortes, fachada, cobertura e 3D na faixa do meio
+    const XR = 33 + WL + 14, WR = 640 - XR;
+    const rowH = k2 => (Hp + 0.4) * k2 + 3 + 0.5 * k2 + 22;
+    const cabe = s => {
+      const k2 = 1000 / s, wA = (C + 3.6) * k2 + 48, wB = (W + 3.6) * k2 + 48, wF = (W + 4.4) * k2 + 8;
+      if (wA > WR || wB > WR) return null;
+      const lado = wB + wF + 8 <= WR, n = lado ? 2 : 3, hb = HT - n * (rowH(k2) + 8);
+      return hb >= 150 ? { s, k2, lado, n, hb } : null;
+    };
+    const L = [50, 75, 100, 125, 150].map(cabe).find(Boolean) || { s: 150, k2: 1000 / 150, lado: false, n: 3, hb: Math.max(120, HT - 3 * (rowH(1000 / 150) + 8)) };
+    const k2 = L.k2; let yt = Y1, n = 2;
+    const linha = (fn) => { const base = yt - (Hp + 0.4) * k2 - 3; fn(base); yt = base - 0.5 * k2 - 22 - 8; };
+    linha(base => { corte(D, M, 'A', XR + 25 + 1.8 * k2, base, k2); titulo(D, XR, base - 15, n++, 'CORTE AA', `ESCALA 1:${L.s}`); });
+    if (L.lado) {
+      linha(base => {
+        const wB = (W + 3.6) * k2 + 48;
+        corte(D, M, 'B', XR + 25 + 1.8 * k2, base, k2); titulo(D, XR, base - 15, n++, 'CORTE BB', `ESCALA 1:${L.s}`);
+        fachada(D, M, XR + wB + 8 + 1.8 * k2, base, k2); titulo(D, XR + wB + 8, base - 15, n++, 'FACHADA FRONTAL', `ESCALA 1:${L.s}`);
+      });
+    } else {
+      linha(base => { corte(D, M, 'B', XR + 25 + 1.8 * k2, base, k2); titulo(D, XR, base - 15, n++, 'CORTE BB', `ESCALA 1:${L.s}`); });
+      linha(base => { fachada(D, M, XR + 1.8 * k2 + 4, base, k2); titulo(D, XR, base - 15, n++, 'FACHADA FRONTAL', `ESCALA 1:${L.s}`); });
+    }
+    // última linha: cobertura e perspectiva lado a lado
+    const hb = yt - Y0, wc = Math.min(WR * 0.46, 150);
+    const esc3 = escolhe([75, 100, 125, 150, 200, 250, 300], s => W * 1000 / s <= wc - 12 && C * 1000 / s + 30 <= hb - 6), k3 = 1000 / esc3;
+    const cy0 = Y0 + 22, cox = XR + (wc - W * k3) / 2;
+    cobertura(D, M, cox, cy0 + Math.max(0, (hb - 36 - C * k3) / 2), k3);
+    titulo(D, XR, Y0 + 9, n++, 'COBERTURA', `ESCALA 1:${esc3}`);
+    const px = XR + wc + 8, pw = 640 - px;
+    D.R(px, Y0, pw, hb - 4, { w: 0.25, ly: 'PERSPECTIVA', cor: '#999999' });
+    D.T(px + 2, Y0 + hb - 8, 'PERSPECTIVA (ILUSTRATIVA, SEM ESCALA)', 2, { cor: '#555555' });
+    perspectiva(D, M, r, px + 4, Y0 + 6, pw - 8, hb - 20);
+    // 3) coluna da direita
+    const escs = [...new Set([im.esc, L.s, esc3])].map(s => '1:' + s).join(' · ');
+    colunaDireita(D, d, M, im.o, escs);
+    return { D, esc: im.esc };
+  }
+  function colunaDireita(D, d, M, o, escs) {
+    const rv = window.__rv, x = 646, w = 185, Lt = o.L;
+    // de baixo para cima: marca, escala/data/folha, assinaturas, obra, proprietário, endereço, índices, áreas, situação, aprovação
+    let y = 10;
+    const cx = (h, tit, linhas, op = {}) => { D.R(x, y, w, h, { w: 0.35, ly: 'CARIMBO' }); if (tit) D.T(x + 2, y + h - 3.4, tit, 1.9, { cor: '#555555' }); (linhas || []).forEach((t, i) => D.T(x + 2, y + h - 7.8 - i * (op.lh || 4.2), t, op.h || 2.6, { b: op.b })); y += h; };
+    rv.marca(D, x, y, w, 22, 'PLANTA, CORTES, FACHADA E 3D'); y += 22;
+    const hoje = new Date(), dt = `${String(hoje.getDate()).padStart(2, '0')}/${String(hoje.getMonth() + 1).padStart(2, '0')}/${hoje.getFullYear()}`;
+    D.R(x, y, w, 13, { w: 0.35, ly: 'CARIMBO' });
+    [[0, 'ESCALAS', escs, 2.2], [70, 'DATA', dt, 2.8], [112, 'FOLHA', '01/01', 2.8], [148, 'FORMATO', 'A1', 2.8]].forEach(([dx, a, b, h]) => { if (dx) D.L(x + dx, y, x + dx, y + 13, { w: 0.18, ly: 'CARIMBO' }); D.T(x + dx + 2, y + 9.4, a, 1.9, { cor: '#555555' }); D.T(x + dx + 2, y + 3.2, b, h, { b: 1 }); });
+    y += 13;
+    cx(14, 'PROPRIETÁRIO', ['', '______________________________  (assinatura)'], { h: 2.3 });
+    const resp = d.resp || {};
+    cx(26, 'RESPONSÁVEL TÉCNICO', [up(resp.nome), resp.reg || 'CREA:', 'ART nº:', '______________________________  (assinatura)'], { h: 2.3 });
+    cx(12, 'OBRA', ['RESIDÊNCIA UNIFAMILIAR TÉRREA'], { b: 1 });
+    cx(16, 'PROPRIETÁRIO(S)', [up(d.proprietario), d.cpf ? 'CPF: ' + d.cpf : 'CPF:']);
+    const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd. ' + d.quadra : '', d.lote ? 'Lt. ' + d.lote : ''].filter(Boolean).join(', ');
+    cx(16, 'ENDEREÇO', [up(end).slice(0, 70), up([d.bairro, 'RIO VERDE - GO'].filter(Boolean).join(' - '))]);
+    const zona = (rv.ZONAS || {})[d.zona] || 'Não informada', rh = 4.4;
+    const idx = [['Índice (' + zona + ')', 'Permitido', 'Projeto', 'Situação'],
+      ['Ocupação', `${br(o.idx.to, 0)}%`, Lt ? `${br(o.to, 1)}%` : '-', Lt ? (o.to <= o.idx.to ? 'OK' : 'VER') : '-'],
+      ['Aproveitamento', br(o.idx.ca, 1), Lt ? br(o.ca) : '-', Lt ? (o.ca <= o.idx.ca ? 'OK' : 'VER') : '-'],
+      ['Permeabilidade', `${br(o.idx.perm, 0)}%`, Lt ? `${br(Math.max(0, o.permDisp) / Lt.area * 100, 1)}%` : '-', Lt ? (o.permDisp >= o.permMin ? 'OK' : 'VER') : '-'],
+      ['Recuo frontal', `${br(rv.RV.recF)} m`, `${br(o.rc.f)} m`, o.rc.f >= rv.RV.recF ? 'OK' : 'VER']];
+    y += idx.length * rh; D.tabela(x, y, [60, 40, 40, 45], idx, { rh, h: 2 });
+    const ar = Lt ? [['QUADRO DE ÁREAS', ''], ['Área do terreno', `${br(Lt.area)} m²`], ['Área construída', `${br(M.W * M.C)} m²`], ['Área permeável mínima', `${br(o.permMin)} m²`], ['Caixa de recarga', `${br(o.recarga)} m³`], ['Taxa de ocupação', `${br(o.to, 1)}%`]] : [['QUADRO DE ÁREAS', ''], ['Área do terreno', '-']];
+    y += ar.length * rh; D.tabela(x, y, [118, 67], ar, { rh, h: 2 });
+    D.R(x, y, w, 80, { w: 0.35, ly: 'CARIMBO' }); D.T(x + 2, y + 76.6, 'PLANTA DE SITUAÇÃO (SEM ESCALA)', 1.9, { cor: '#555555' });
+    rv.situacao(D, x + w / 2 + 8, y + 34, d, Lt); y += 80;
+    const yAp = y; y += 40; // aprovação: desenhada no fim, ocupando o espaço que sobrar
+    // de cima para baixo: esquadrias, legenda e notas, até encostar no carimbo
+    let yt = 584;
+    const rows = [['Cód.', 'Tipo', 'L x A (m)', 'Peitoril', 'Qt.']].concat(M.gl.map(g => [g.cod, g.tipo, `${br(g.w)} x ${br(g.h)}`, g.t === 'J' ? br(g.pe) : '-', String(g.n)]));
+    const nE = Math.max(2, Math.min(rows.length, Math.floor((yt - y - 6 - 60) / 4.4)));
+    yt = D.tabela(x, yt, [16, 82, 38, 26, 23], rows.slice(0, nE), { titulo: 'QUADRO DE ESQUADRIAS', rh: 4.4, h: 2 }) - 2;
+    const notas = [['NOTAS'], ['Paredes de tijolo: 15 cm fora e 12 cm dentro.'], ['Pé-direito 2,80 m. Laje pré-moldada 10 cm.'], ['Telha fibrocimento 6 mm, i = 15%, com platibanda.'], ['Piso cerâmico e 2 cm mais baixo nas áreas molhadas.'], ['Linha vermelha: posição dos cortes. Medidas em metros.'], ['Caixa de recarga: 1 m³ para cada 200 m² cobertos.'], ['Calçada só na largura do lote, sem desnível.'], ['Rampa só na linha do meio-fio, nunca na calçada.'], ['Calçada: i transversal 2% a 5%, piso antiderrapante.'], ['Faixa livre de 1,20 m (NBR 9050).'], ['Plantio da árvore conforme IN nº 001/2021.'], ['Conferir a zona na Certidão de Uso do Solo.']];
+    const nN = Math.max(1, Math.min(notas.length, Math.floor((yt - y - 2) / 4.2)));
+    yt = D.tabela(x, yt, [185], notas.slice(0, nN), { rh: 4.2, h: 1.9 }) - 2;
+    D.R(x, yAp, w, Math.max(40, yt - yAp), { w: 0.35, ly: 'CARIMBO' }); D.T(x + 2, Math.max(yAp + 40, yt) - 3.4, 'APROVAÇÃO DA PREFEITURA', 1.9, { cor: '#555555' });
   }
 
   function gerar(d, r) {
     if (!window.__rv || !r) return null;
     const M = modelo(d, r);
-    const f1 = folha1(d, r, M), f2 = folha2(d, M), f3 = folha3(d, M, r);
-    return { M, folhas: [{ D: f1.D, titulo: 'Folha 01 · Implantação e situação', esc: f1.esc }, { D: f2.D, titulo: 'Folha 02 · Planta baixa e cobertura', esc: f2.esc }, { D: f3.D, titulo: 'Folha 03 · Cortes, fachada e 3D', esc: f3.esc }] };
+    const f = folhaUnica(d, r, M);
+    return { M, folhas: [{ D: f.D, titulo: 'Folha única A1 · Planta, cortes, fachada e 3D', esc: f.esc }] };
   }
   const api = { gerar, modelo };
   if (typeof window !== 'undefined') window.__completo = api;

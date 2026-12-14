@@ -143,19 +143,22 @@
   };
 
   function folha(d, o) {
-    const D = new Desenho(), W = 841, H = 594;
-    D.R(0, 0, W, H, { w: 0.1, ly: 'MOLDURA', cor: '#bbbbbb' });
-    D.R(25, 10, W - 35, H - 20, { w: 0.7, ly: 'MOLDURA' });
+    // o.so: só a implantação, desenhada em o.D dentro de o.area (folha única do projeto completo)
+    const D = o.D || new Desenho(), W = 841, H = 594;
+    if (!o.so) {
+      D.R(0, 0, W, H, { w: 0.1, ly: 'MOLDURA', cor: '#bbbbbb' });
+      D.R(25, 10, W - 35, H - 20, { w: 0.7, ly: 'MOLDURA' });
+      D.L(646, 10, 646, H - 10, { w: 0.5, ly: 'MOLDURA' });
+    }
     const cx0 = 646, cx1 = 831; // coluna do carimbo
-    D.L(cx0, 10, cx0, H - 10, { w: 0.5, ly: 'MOLDURA' });
     const L = o.L; let esc = 100;
     // ---------------- implantação
-    const area = { x: 35, y: 175, w: 600, h: 400 };
+    const area = o.area || { x: 35, y: 175, w: 600, h: 400 };
     if (L) {
       const calc = num(d.calcada) > 0 ? num(d.calcada) : 2.5;
       const bx = Math.max(...L.P.map(p => p[0])), by = Math.max(...L.P.map(p => p[1]));
       const lw = bx + 9, lh = by + calc + 9; // margem para textos e cotas (m)
-      esc = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500].find(s => lw * 1000 / s <= area.w && lh * 1000 / s <= area.h) || 500;
+      esc = (o.escalas || [50, 75, 100, 125, 150, 200, 250, 300, 400, 500]).find(s => lw * 1000 / s <= area.w && lh * 1000 / s <= area.h) || 500;
       const k = 1000 / esc, ox = area.x + (area.w - bx * k) / 2, oy = area.y + (calc + 4.5) * k + (area.h - lh * k) / 2;
       const T = p => [ox + p[0] * k, oy + p[1] * k];
       o.T = T; o.k = k;
@@ -210,6 +213,7 @@
         if (est) { modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d); o.casaY0 = y0; o.casaX = [x0, x0 + largM]; }
         else if (cr) { o.casaY0 = y0; o.casaX = [x0, x0 + largM]; }
         const m = [[x0, y0], [x0 + largM, y0], [x0 + largM, y0 + profM], [x0, y0 + profM]].map(T); o.fundoCasa = y0 + profM;
+        if (!o.semMancha) {
         D.P(m, { w: 0.5, ly: 'EDIF', fill: '#ececec' }); D.hach(m, Math.PI / 4, 2.2, { ly: 'HACH', cor: '#9a9a9a' });
         const mc = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2];
         if (Math.abs(m[1][0] - m[0][0]) >= 64) {
@@ -218,6 +222,7 @@
         } else { // casa estreita: rótulo em pé
           D.R(mc[0] - 6, mc[1] - 30, 12, 60, { w: 0.13, ly: 'TEXTO', fill: '#ffffff' });
           D.T(mc[0] - 1.2, mc[1], cr ? 'EDIFICAÇÃO' : 'PROJEÇÃO DA EDIFICAÇÃO', 2.5, { al: 'c', b: 1, r: 90 }); D.T(mc[0] + 3, mc[1], cr ? `A = ${br(cr.area)} m²` : `cerca de ${br(o.proj, 1)} m² (a definir)`, 2.2, { al: 'c', r: 90 });
+        }
         }
       }
       // área permeável indicativa no fundo (atrás da casa)
@@ -232,8 +237,9 @@
       // confrontantes (vistos da rua, de frente para o lote)
       const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const ml = mid(P[3], P[0]), mr = mid(P[1], P[2]), mb = mid(P[2], P[3]);
-      D.T(ml[0] - 18, ml[1], `LADO ESQUERDO: ${String(d.conf_esq || '-').toUpperCase()}`, 2.6, { al: 'c', r: 90, b: 1 });
-      D.T(mr[0] + 19, mr[1], `LADO DIREITO: ${String(d.conf_dir || '-').toUpperCase()}`, 2.6, { al: 'c', r: -90, b: 1 });
+      const cof = o.confOff || 18;
+      D.T(ml[0] - cof, ml[1], `LADO ESQUERDO: ${String(d.conf_esq || '-').toUpperCase()}`, 2.6, { al: 'c', r: 90, b: 1 });
+      D.T(mr[0] + cof + 1, mr[1], `LADO DIREITO: ${String(d.conf_dir || '-').toUpperCase()}`, 2.6, { al: 'c', r: -90, b: 1 });
       D.T(mb[0], mb[1] + 11, `FUNDO: ${String(d.conf_fundo || '-').toUpperCase()}`, 2.6, { al: 'c', b: 1 });
       // cotas do lote e recuos
       D.cota(P[0][0], P[0][1], P[1][0], P[1][1], -(calc * k + 12), `${br(L.W)}`);
@@ -250,12 +256,12 @@
       }
       // norte
       norte(D, area.x + area.w - 18, area.y + area.h - 22, RUMO[d.rumo] ?? 180);
-      D.C(area.x + 14, area.y + area.h - 8, 6, { w: 0.35 }); D.T(area.x + 14, area.y + area.h - 9.2, '1', 3.5, { al: 'c', b: 1 });
-      D.T(area.x + 23, area.y + area.h - 7.5, 'PLANTA DE IMPLANTAÇÃO / LOCAÇÃO', 3.8, { b: 1 });
-      D.T(area.x + 23, area.y + area.h - 12, `ESCALA 1:${esc}`, 2.6);
+      if (!o.so) { D.C(area.x + 14, area.y + area.h - 8, 6, { w: 0.35 }); D.T(area.x + 14, area.y + area.h - 9.2, '1', 3.5, { al: 'c', b: 1 }); }
+      if (!o.so) { D.T(area.x + 23, area.y + area.h - 7.5, 'PLANTA DE IMPLANTAÇÃO / LOCAÇÃO', 3.8, { b: 1 }); D.T(area.x + 23, area.y + area.h - 12, `ESCALA 1:${esc}`, 2.6); }
     } else {
       D.T(area.x + area.w / 2, area.y + area.h / 2, 'Preencha as medidas do lote para desenhar a implantação.', 5, { al: 'c' });
     }
+    if (o.so) return { D, esc };
     // ---------------- quadros embaixo
     const rows = d._amb ? [['Ambiente', 'Área']].concat(d._amb) : [['Ambiente', 'Qtde']].concat(o.est.lista.length ? o.est.lista.map(([n, q]) => [n, String(q)]) : [['Conforme rascunho e observações', '']]);
     D.tabela(35, 165, [70, 16], rows.slice(0, 14), { titulo: 'PROGRAMA DE NECESSIDADES', rh: 4.6 });
@@ -654,7 +660,7 @@ ${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).j
   }
 
   // rotas: #/projetos/rv e #/projetos/rv/<id|novo>
-  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV, marca, logo };
+  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV, marca, logo, situacao, ZONAS, TELHA };
   if (typeof R === 'undefined') return; // site de projetos (/projeto/) usa só o gerador
   const base = R.projetos;
   R.projetos = async (qs, a, b) => {
