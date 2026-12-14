@@ -30,6 +30,7 @@
   const IZ = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
   const ICAD = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const ICK = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  const IPDF = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 17h5"/></svg>';
   const IBX = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
   const IOK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
   const ICAM = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -516,7 +517,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   function esperando(p, c, d, msg, adm) {
     const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) };
     const conferindo = temCompleto(d) && !p.liberado_em && !p.pago_em;
-    if (temCompleto(d) && adm) return completoHtml(c, msg);
+    if (temCompleto(d) && adm) return completoHtml(c, msg, true);
     if (temCompleto(d) && !conferindo) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
       ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
@@ -528,8 +529,12 @@ ${completoHtml(c, msg)}`;
         : ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
       ['', 'Quando ficar pronto', `O projeto aparece aqui com a marca d'água e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
-    return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
+    const arqs = `<div class="arqs"><div class="arq">${IPDF}<div><b>Projeto em PDF</b><span>3 folhas A1: planta baixa, cortes, fachada, 3D e carimbo</span></div></div><div class="arq">${ICAD}<div><b>Arquivo do AutoCAD</b><span>As 3 folhas em DXF, abre no AutoCAD e salva em DWG</span></div></div></div>`;
+    const completo = adm ? `<section class="cx falta-med"><h2>Projeto completo: falta digitar as medidas</h2><p class="peq" style="margin:0 0 10px">A leitura automática da foto está desligada. Digite as medidas do rascunho no quadro <b>Medidas do rascunho</b>, no topo desta página. Ao salvar, o projeto completo aparece aqui em PDF, com o arquivo do AutoCAD, para você conferir antes do OK.</p>${arqs}<button class="bt bt-p bt-w" data-ir="leitura">Digitar as medidas agora</button></section>`
+      : `<section class="cx"><h2>Seu projeto completo</h2><p class="mut peq" style="margin:0 0 10px">${conferindo ? 'Já está desenhado. O engenheiro está conferindo folha por folha.' : 'O engenheiro está desenhando a partir do seu rascunho.'} Assim que ficar pronto, aparece aqui com a marca d'água para você ver.</p>${arqs}<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button></div></section>`;
+    return `${adm ? completo : ''}<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
 <p class="mut peq" style="margin:8px 0 0">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p></section>
+${adm ? '' : completo}
 <section class="cx"><h2>Seu pré-projeto</h2><p class="mut peq" style="margin:0 0 10px">Feito na hora com as medidas do seu lote: implantação, situação, quadro de áreas e índices de Rio Verde. Toque para ampliar.</p>
 <div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto</figcaption></figure></div></section>
 ${L.area ? normaBox(L) : ''}
@@ -691,10 +696,11 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
   }
   // ---------- parte 3: projeto completo gerado aqui no navegador (folhas 01 a 03 e 3D), com marca d'água ----------
   const temCompleto = d => !!(d && d.leitura_ok && window.__completo && window.__rv && normaCalc(d));
-  function completoHtml(c, msg) {
+  function completoHtml(c, msg, adm) {
     return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Três folhas A1 no padrão da Prefeitura de Rio Verde. Toque numa folha para ampliar.</p>
 <div class="prev livre pre projc" id="projcf">${['Folha 01 · Implantação e situação', 'Folha 02 · Planta baixa e cobertura', 'Folha 03 · Cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
 <div id="projav"></div>
+<button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
 <div style="margin-top:12px">${c?.whatsapp ? `<a class="bt bt-z" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, msg.replace('Tenho uma dúvida:', 'Quero pedir um ajuste no projeto:')))}">${IZ}Pedir ajuste ao engenheiro</a>` : ''}</div></section>`;
   }
   async function marcaDagua(svg, nome) {
@@ -711,6 +717,23 @@ ${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o c
       const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.86)); if (!b) throw 0;
       return URL.createObjectURL(b);
     } finally { URL.revokeObjectURL(url); }
+  }
+  // PDF para ver: as 3 folhas já com a marca d'água (as mesmas imagens da tela), montadas aqui no navegador
+  async function pdfMarca(btn) {
+    const ims = [...document.querySelectorAll('#projcf figure img')];
+    if (ims.length < 3) return aviso('As folhas ainda estão sendo desenhadas. Espere um instante.');
+    const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Montando o PDF…';
+    try {
+      if (!window.jspdf) await new Promise((ok, err) => { const sc = document.createElement('script'); sc.src = '/vendor/jspdf.umd.min.js'; sc.onload = ok; sc.onerror = () => err(new Error('Não consegui montar o PDF. Tente de novo.')); document.head.appendChild(sc); });
+      const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a1' });
+      for (const [i, im] of ims.entries()) {
+        const b = new Uint8Array(await (await fetch(im.src)).arrayBuffer());
+        if (i) doc.addPage('a1', 'landscape'); doc.addImage(b, 'JPEG', 0, 0, 841, 594, 'f' + i, 'FAST');
+      }
+      const nm = 'PROJETO_' + numPed(pedidoDaTela()) + '_COM_MARCA.pdf';
+      baixar(new Blob([doc.output('arraybuffer')], { type: 'application/pdf' }), nm);
+    } catch (x) { aviso(x.message || 'Não consegui montar o PDF.'); }
+    finally { btn.disabled = false; btn.innerHTML = txt; }
   }
   async function completoIni(d) {
     const box = $('#projcf'); if (!box) return;
@@ -870,7 +893,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -880,6 +903,8 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
+    if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
+    if (t.dataset.ir) { ev.preventDefault(); const el = $('#' + t.dataset.ir); if (el) { el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     if (t.dataset.ok) { ev.preventDefault(); return okAcao(t); }
     if (t.dataset.lei) { ev.preventDefault(); return leituraAcao(t); }
     if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
