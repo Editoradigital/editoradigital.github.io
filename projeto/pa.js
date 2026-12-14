@@ -381,7 +381,7 @@ ${rg.r.length ? `<section class="cx"><h2>O que a lei pede no seu lote</h2><div c
     const le = +d.lado_esq || 0, ld = +d.lado_dir || le;
     try { return N.ajustar({ fr: +d.testada, prof: Math.min(le, ld) || le, area: +d.area_lote || +d.testada * le }, l); } catch (x) { console.error(x); return null; }
   }
-  function normaHtml(d) {
+  function normaPedHtml(d) {
     const r = normaCalc(d); if (!r) return '';
     const q = r.quadro, c = r.casa;
     const tx = [[br(q.to, 0) + '%', 'Ocupação do lote (máximo 70%)'], [br(q.perm, 0) + '%', 'Área de grama ou terra (mínimo 20%)'], [br(c.largura) + ' x ' + br(c.comprimento) + ' m', `Casa no chão, ${br(c.area, 1)} m²`], [br(r.rec.frente) + ' m', 'Livre na frente da casa']];
@@ -530,7 +530,7 @@ ${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
-    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + (d.leitura_ok ? normaHtml(d) : '') + esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
+    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
       const notas = cor.length ? `<section class="cx"><h2>O que ajustamos no seu rascunho</h2><p class="mut peq" style="margin:0 0 10px">Pela lei de Rio Verde. Você não precisa desenhar de novo.</p><div class="cor">${cor.map(n => `<article><h3>${esc(n.titulo)}</h3>${n.antes ? `<p><b>No rascunho:</b> ${esc(n.antes)}</p>` : ''}${n.depois ? `<p><b>No projeto:</b> ${esc(n.depois)}</p>` : ''}${n.porque ? `<p><b>Por quê:</b> ${esc(n.porque)}</p>` : ''}${n.norma ? `<p class="nm">${esc(n.norma)}</p>` : ''}</article>`).join('')}</div></section>`
