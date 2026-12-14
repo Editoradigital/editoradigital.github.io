@@ -318,3 +318,4 @@ body:has(.hero-bp) .topo::after{display:none}
 /* 14/12 05:09: rodapé curto com os direitos */
 .rod-wf{text-align:center;padding:18px 16px calc(84px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .rod-wf p{margin:0 auto;max-width:34em;font-size:.76rem;line-height:1.5;color:var(--mut)}
+.hero-bp .bp-cab p.bp-autor{margin:4px 0 0;font-size:.74rem;font-weight:600;color:#dbe7ff;letter-spacing:.02em}
