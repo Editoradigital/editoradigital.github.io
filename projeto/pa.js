@@ -155,20 +155,22 @@
   const IPIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
   const IFONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3h3l1.6 4.2-2 1.4a11 11 0 0 0 6.2 6.2l1.4-2L21 14.4v3A2.6 2.6 0 0 1 18.4 20 15.4 15.4 0 0 1 4 5.6 2.6 2.6 0 0 1 6.6 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   function cabCad() {
-    const o = lerCad(), L = lerTerreno(o.terreno), cheio = !faltaCad(o), tem = !!String(o.nome || '').trim();
-    const sub = tem ? (endTxt(o) || 'Falta o endereço') : 'Nome, CPF, WhatsApp, endereço e terreno';
-    const bt = (campoAlvo, ic, rot, val) => `<button type="button" class="cad-b" data-cad="${campoAlvo}"><span class="cad-i">${ic}</span><span class="cad-bt"><b>${esc(rot)}</b><small>${esc(val || 'Preencher')}</small></span></button>`;
-    return `<header class="cad${cheio ? ' ok' : ''}"><div class="cad-in">
-<button type="button" class="cad-logo" data-cad="nome" aria-label="Dados do proprietário">${ICASA}<span class="pen">${ILAP}</span></button>
-<button type="button" class="cad-tx" data-cad="nome"><b>${esc(tem ? String(o.nome).trim() : 'Toque aqui e coloque seus dados')}</b><small>${esc(sub)}</small></button>
-</div><div class="cad-bts">${bt('terreno', ITER, 'Terreno', L ? terTxt(L) : String(o.terreno || '').trim())}${bt('quadra', IPIN, 'Lote', [o.quadra ? 'Qd ' + o.quadra : '', o.lote ? 'Lt ' + o.lote : ''].filter(Boolean).join(' · '))}${bt('zap', IFONE, 'WhatsApp', normZap(o.zap) ? fmtZap(normZap(o.zap)) : '')}</div></header>`;
+    const o = lerCad(), v = k => `value="${esc(o[k] || '')}"`;
+    return `<header class="cad cad-form"><div class="cad-in"><span class="cad-logo">${ICASA}</span><div class="cad-tx"><b>Seus dados</b><small>Preencha aqui mesmo.</small></div></div>
+<form id="cadform" novalidate autocomplete="on">
+${campo('Nome completo', 'nome', 'autocomplete="name" placeholder="Como vai no carimbo" ' + v('nome'))}
+<div class="g2 q">${campo('CPF', 'cpf', 'inputmode="numeric" placeholder="000.000.000-00" maxlength="14" ' + v('cpf'))}${campo('WhatsApp', 'zap', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="(64) 99999-1234" ' + v('zap'))}</div>
+<div class="g2 q">${campo('Tamanho do terreno', 'terreno', 'placeholder="Ex.: 10x30" autocomplete="off" ' + v('terreno'))}${campo('Cidade', 'cidade', 'placeholder="Rio Verde - GO" ' + v('cidade'))}</div>
+<div class="g21">${campo('Rua', 'rua', 'placeholder="Rua, avenida…" ' + v('rua'))}${campo('Nº', 'numero', 'inputmode="numeric" placeholder="se tiver" ' + v('numero'))}</div>
+<div class="g3">${campo('Quadra', 'quadra', 'placeholder="Qd" ' + v('quadra'))}${campo('Lote', 'lote', 'placeholder="Lt" ' + v('lote'))}${campo('Bairro', 'bairro', 'placeholder="opcional" ' + v('bairro'))}</div>
+</form></header>`;
   }
   function normaHtml() {
     const L = lerTerreno(lerCad().terreno); if (!L) return '';
     const { r, av } = regras(L);
     return `<section class="cx norma"><h3>O que a lei de Rio Verde pede <small>${br(L.area)} m²</small></h3><div class="regras">${r.map(([v, d]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(d)}</span></div>`).join('')}</div>${av.map(a => `<p class="alerta">${esc(a)}</p>`).join('')}</section>`;
   }
-  function telaCad() { const c = $('#cadbox'); if (c) c.innerHTML = cabCad(); const n = $('#normabox'); if (n) n.innerHTML = normaHtml(); }
+  function telaCad() { const c = $('#cadbox'); if (c && !c.firstChild) c.innerHTML = cabCad(); const n = $('#normabox'); if (n) n.innerHTML = normaHtml(); }
   function abrirCad(foco) {
     const o = lerCad();
     const v = k => `value="${esc(o[k] || '')}"`;
@@ -195,15 +197,15 @@ ${campo('Cidade', 'cidade', v('cidade'))}
     _pos.push(() => { telaCad(); fotosTela(); });
     return `<div id="cadbox"></div><div id="normabox"></div>
 <form id="paform" novalidate autocomplete="on">
-<section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Desenhe a casa no papel, a lápis, e tire uma foto. Veja os modelos:</p>
-<div class="mini-mod"><a href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="">Modelo 12 x 30</a><a href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="">Modelo 5 x 25</a></div>
+<section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Faça o rascunho da casa, tire uma foto e envie. Veja os exemplos:</p>
+<div class="mini-mod"><a href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="">Exemplo 12 x 30</a><a href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="">Exemplo 5 x 25</a></div>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>
 ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="conta"><p>Crie sua conta para acompanhar o projeto (ou entre, se já tem).</p>
 <div class="g2 q">${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com"')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" placeholder="mínimo 6 letras"')}</div></div>`}
-<button class="bt bt-p bt-w" id="enviar">Enviar meu rascunho</button>
-<p class="sim-nao">Assim que enviar, o pré-projeto do seu lote aparece na hora. Você não paga nada agora.</p></section>
+<button class="bt bt-p bt-w" id="enviar">Gerar meu projeto</button>
+<p class="sim-nao">Depois é só aguardar: quando o projeto ficar pronto, você vê aqui. Gostou? Compra. Quer mudar algum detalhe? Fala com o engenheiro. Você não paga nada agora.</p></section>
 </form>`;
   };
 
@@ -213,6 +215,7 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
     if (t.name === 'cpf') t.value = cpfFmt(t.value);
     if (t.name === 'zap') t.value = zapFmt(t.value);
     if (t.name === 'obs') { try { sessionStorage.setItem(OBS_KEY, t.value); } catch { } }
+    if (f.id === 'cadform' && !$('#cadsheet')) { const o = { ...lerCad() }; CAMPOS.forEach(k => { if (f.elements[k]) o[k] = (f.elements[k].value || '').trim(); }); gravarCad(o); clearTimeout(f._t); f._t = setTimeout(() => { const nb = $('#normabox'); if (nb) nb.innerHTML = normaHtml(); }, 400); }
   });
   async function comprimir(file) {
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir a foto.')); i.src = URL.createObjectURL(file); });
@@ -238,15 +241,15 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
     const f = ev.target;
     if (f.id === 'cadform') {
       ev.preventDefault();
-      const o = {}; CAMPOS.forEach(k => { o[k] = (f.elements[k]?.value || '').trim(); }); o.nome = o.nome.replace(/\s+/g, ' ');
+      const o = { ...lerCad() }; CAMPOS.forEach(k => { if (f.elements[k]) o[k] = (f.elements[k].value || '').trim(); }); o.nome = o.nome.replace(/\s+/g, ' ');
       gravarCad(o); telaCad();
       const falta = faltaCad(o);
       if (falta) { const el = f.elements[falta[0]]; el?.closest('.campo')?.classList.add('erro'); el?.focus(); return aviso(falta[1]); }
-      fecharCad(); return aviso('Dados salvos.');
+      if ($('#cadsheet')) fecharCad(); return aviso('Dados salvos.');
     }
     if (f.id !== 'paform') return; ev.preventDefault(); if (enviando) return;
     const o = lerCad(), falta = faltaCad(o);
-    if (falta) { aviso(falta[1]); abrirCad(falta[0]); const el = $('#cadform')?.elements[falta[0]]; el?.closest('.campo')?.classList.add('erro'); return; }
+    if (falta) { aviso(falta[1]); const el = $('#cadform')?.elements[falta[0]]; if (el) { el.closest('.campo')?.classList.add('erro'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 350); } else abrirCad(falta[0]); return; }
     if (!FOTOS.length) return aviso('Mande a foto do rascunho da casa.');
     const g = k => (f.elements[k]?.value || '').trim();
     const btn = $('#enviar'); enviando = true; btn.disabled = true; btn.textContent = 'Enviando…';
@@ -270,7 +273,7 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
       for (let i = 0; i < FOTOS.length; i++) { const r = await sb.from('projetos_fotos').insert({ pedido_id: data.id, nome: `rascunho-${i + 1}.jpg`, img: FOTOS[i] }); if (r.error) throw r.error; }
       FOTOS = []; try { sessionStorage.removeItem(OBS_KEY); } catch { }
       aviso('Rascunho enviado!'); location.hash = '#/p/' + data.id;
-    } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.textContent = 'Enviar meu rascunho'; }
+    } catch (x) { aviso(x.message || 'Não consegui enviar. Tente de novo.'); btn.disabled = false; btn.textContent = 'Gerar meu projeto'; }
     finally { enviando = false; }
   });
 

@@ -157,3 +157,6 @@ body.trava{overflow:hidden}
 .ini{max-width:640px;margin:0 auto}.ini-fig{margin:16px 0 14px}.ini-h{font-size:1.3rem;margin:26px 0 12px}.ini .modelos{margin-bottom:18px}.ini-bt{display:flex;justify-content:center;width:100%;font-size:1.05rem;padding:14px}
 .ini .modelo img{aspect-ratio:auto;height:auto;object-fit:contain;background:#fff}
 .sec.ini h2.ini-h{margin:28px 0 12px}
+
+.cad-form .cad-logo{pointer-events:none}.cad-form form{margin-top:12px;background:var(--sf,#111827);color:var(--tx,#e5e7eb);border-radius:18px;padding:12px 12px 4px}
+.cad-form .campo{margin-bottom:10px}
