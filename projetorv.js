@@ -103,7 +103,7 @@
   function Desenho() { this.e = []; }
   Desenho.prototype = {
     L(x1, y1, x2, y2, o = {}) { this.e.push({ t: 'L', a: [x1, y1, x2, y2], w: o.w || 0.25, ly: o.ly || '0', dash: o.dash, cor: o.cor }); },
-    P(p, o = {}) { this.e.push({ t: 'P', p, c: o.c !== false, w: o.w || 0.25, ly: o.ly || '0', dash: o.dash, fill: o.fill, cor: o.cor }); },
+    P(p, o = {}) { this.e.push({ t: 'P', p, c: o.c !== false, w: o.w || 0.25, ly: o.ly || '0', dash: o.dash, fill: o.fill, cor: o.cor, sol: o.sol }); },
     C(x, y, r, o = {}) { this.e.push({ t: 'C', x, y, r, w: o.w || 0.25, ly: o.ly || '0', fill: o.fill, cor: o.cor }); },
     T(x, y, s, h = 2.5, o = {}) { if (s === '' || s == null) return; this.e.push({ t: 'T', x, y, s: String(s), h, al: o.al || 'l', b: o.b, r: o.r || 0, ly: o.ly || 'TEXTO', cor: o.cor }); },
     R(x, y, w, h, o) { this.P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], o); },
@@ -317,12 +317,33 @@
     D.P(p, { w: 0.25, ly: 'ARVORE', fill: '#d8ecd2', cor: '#2e7d32' }); D.C(cx, cy, r * 0.12, { w: 0.25, ly: 'ARVORE', cor: '#5d4037' });
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; D.L(cx + Math.cos(a) * r * 0.15, cy + Math.sin(a) * r * 0.15, cx + Math.cos(a) * r * 0.6, cy + Math.sin(a) * r * 0.6, { w: 0.13, ly: 'ARVORE', cor: '#2e7d32' }); }
   }
-  function norte(D, cx, cy, rumo) {
-    const a = (-90 + rumo) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux, r = 9;
-    D.C(cx, cy, r, { w: 0.25 });
-    D.P([[cx + ux * r, cy + uy * r], [cx + vx * 3.2, cy + vy * 3.2], [cx, cy]], { w: 0.25, fill: '#222222' });
-    D.P([[cx + ux * r, cy + uy * r], [cx - vx * 3.2, cy - vy * 3.2], [cx, cy]], { w: 0.25 });
-    D.T(cx + ux * (r + 3.5), cy + uy * (r + 3.5) - 1.4, 'N', 3.2, { al: 'c', b: 1 });
+  // rosa dos ventos (modelo do Willian): 4 pontas longas e 4 diagonais, metade preta e metade branca,
+  // aros finos e o N em negrito. Vetor puro: sai igual no SVG, no PDF e no DWG (triângulos pretos viram SOLID).
+  function norte(D, cx, cy, rumo, R = 9) {
+    const a = (-90 + rumo) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+    const Q = (e, n) => [cx + n * ux - e * vx, cy + n * uy - e * vy];
+    const pol = (ang, r) => { const t = ang * Math.PI / 180; return Q(Math.sin(t) * r * R, Math.cos(t) * r * R); };
+    const C0 = [cx, cy], sd = 0.2, wO = R > 12 ? 0.25 : 0.18, wF = R > 12 ? 0.18 : 0.13;
+    const tri = (p, preto) => D.P(p, preto ? { w: wO, fill: '#111111', sol: 1 } : { w: wO, fill: '#ffffff' });
+    const arco = (r, a0, a1) => { const p = []; for (let g = a0; g <= a1 + 1e-6; g += Math.max(2, (a1 - a0) / 10)) p.push(pol(Math.min(g, a1), r)); if (p.length > 1) D.P(p, { w: wF, c: false }); };
+    // aros (com folga onde passam as pontas)
+    const aro = (r, fc, fd) => { for (let k = 0; k < 8; k++) { const g = k * 45, f = k % 2 ? fd : fc, g2 = (k + 1) * 45, f2 = (k + 1) % 2 ? fd : fc; arco(r, g + f, g2 - f2); } };
+    aro(0.74, 6, 7); aro(0.5, 11, 14); aro(0.45, 11, 14);
+    // pontas diagonais (atrás): base apoiada nas bordas das pontas principais
+    const S = g => pol(g, sd); // vértices junto ao centro, nas diagonais
+    const borda = (gTip, gS, t) => { const A = pol(gTip, 1), B = S(gS); return [B[0] + (A[0] - B[0]) * t, B[1] + (A[1] - B[1]) * t]; };
+    for (const [g, gp] of [[45, 90], [135, 90], [225, 270], [315, 270]]) { // gp: ponta principal do lado da metade preta
+      const tip = pol(g, 0.78), s0 = S(g), b1 = borda(g - 45, g, 0.25), b2 = borda((g + 45) % 360, g, 0.25);
+      const preto = (g - 45) % 360 === gp ? b1 : b2, branco = preto === b1 ? b2 : b1;
+      tri([tip, s0, branco], 0); tri([tip, s0, preto], 1);
+    }
+    // pontas principais: N esquerda preta, L de baixo preta, S esquerda preta, O de cima preta
+    tri([pol(0, 1), C0, S(315)], 1); tri([pol(0, 1), C0, S(45)], 0);
+    tri([pol(90, 1), C0, S(135)], 1); tri([pol(90, 1), C0, S(45)], 0);
+    tri([pol(180, 1), C0, S(225)], 1); tri([pol(180, 1), C0, S(135)], 0);
+    tri([pol(270, 1), C0, S(315)], 1); tri([pol(270, 1), C0, S(225)], 0);
+    const hN = Math.max(2.6, R * 0.34), pN = pol(0, 1 + 0.12 + hN / R * 0.55);
+    D.T(pN[0], pN[1] - hN * 0.4, 'N', hN, { al: 'c', b: 1 });
   }
   function situacao(D, cx, cy, d, L) {
     const w = 40, h = L ? Math.min(52, Math.max(30, w * (Math.max(L.Le, L.Ld) / L.W))) : 50, x0 = cx - w / 2, y0 = cy - h / 2 + 4;
@@ -453,7 +474,7 @@
     for (const e of els) {
       const base = ['8', e.ly || '0']; if (e.dash) base.push('6', 'TRACO');
       if (e.t === 'L') o.push('0', 'LINE', ...base, '10', f(e.a[0]), '20', f(e.a[1]), '30', '0', '11', f(e.a[2]), '21', f(e.a[3]), '31', '0');
-      else if (e.t === 'P') { o.push('0', 'POLYLINE', ...base, '66', '1', '10', '0', '20', '0', '30', '0', '70', e.c ? '1' : '0'); for (const p of e.p) o.push('0', 'VERTEX', '8', e.ly || '0', '10', f(p[0]), '20', f(p[1]), '30', '0'); o.push('0', 'SEQEND', '8', e.ly || '0'); }
+      else if (e.t === 'P') { if (e.sol && e.p.length === 3) o.push('0', 'SOLID', ...base, '10', f(e.p[0][0]), '20', f(e.p[0][1]), '30', '0', '11', f(e.p[1][0]), '21', f(e.p[1][1]), '31', '0', '12', f(e.p[2][0]), '22', f(e.p[2][1]), '32', '0', '13', f(e.p[2][0]), '23', f(e.p[2][1]), '33', '0'); o.push('0', 'POLYLINE', ...base, '66', '1', '10', '0', '20', '0', '30', '0', '70', e.c ? '1' : '0'); for (const p of e.p) o.push('0', 'VERTEX', '8', e.ly || '0', '10', f(p[0]), '20', f(p[1]), '30', '0'); o.push('0', 'SEQEND', '8', e.ly || '0'); }
       else if (e.t === 'C') o.push('0', 'CIRCLE', ...base, '10', f(e.x), '20', f(e.y), '30', '0', '40', f(e.r));
       else if (e.t === 'T') { const al = { l: 0, c: 1, r: 2 }[e.al]; o.push('0', 'TEXT', ...base, '10', f(e.x), '20', f(e.y), '30', '0', '40', f(e.h), '1', u(e.s)); if (e.r) o.push('50', String(e.r)); if (al) o.push('72', String(al), '11', f(e.x), '21', f(e.y), '31', '0'); }
     }
