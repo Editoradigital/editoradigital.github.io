@@ -269,6 +269,7 @@
     // ---------------- carimbo (coluna direita)
     const x = cx0, w = cx1 - cx0; let y = H - 10;
     const caixa = (h, titulo, linhas, opt = {}) => { y -= h; D.R(x, y, w, h, { w: 0.35, ly: 'CARIMBO' }); if (titulo) D.T(x + 2, y + h - 3.6, titulo, 2, { cor: '#555555' }); (linhas || []).forEach((t, i) => D.T(opt.c ? x + w / 2 : x + 2, y + h - 8.5 - i * (opt.lh || 4.6), t, opt.h || 2.8, { b: opt.b, al: opt.c ? 'c' : 'l' })); };
+    y -= 30; D.R(x, y, w, 30, { w: 0.35, ly: 'CARIMBO' }); logoWF(D, x, y, w, 30);
     caixa(22, '', ['PROJETO ARQUITETÔNICO', d._casa ? 'IMPLANTAÇÃO, SITUAÇÃO E ÍNDICES' : 'PRÉ-PROJETO - IMPLANTAÇÃO E ÍNDICES'], { c: 1, b: 1, h: 3.6, lh: 6 });
     caixa(16, 'OBRA', [d.tipo === 'sobrado' ? 'RESIDÊNCIA UNIFAMILIAR - SOBRADO' : 'RESIDÊNCIA UNIFAMILIAR TÉRREA'], { b: 1 });
     caixa(20, 'PROPRIETÁRIO(S)', [String(d.proprietario || '').toUpperCase(), d.cpf ? 'CPF: ' + d.cpf : 'CPF:']);
@@ -339,6 +340,28 @@
     norte(D, cx - 76, cy + 30, RUMO[d.rumo] ?? 180);
   }
 
+
+  // ---------- logo WF Engenharia (vetor: sai igual no SVG, no PDF e no DWG) ----------
+  function logoWF(D, x, y, w, h) { // caixa x,y (canto de baixo) w,h em mm
+    const AZ = '#2563eb', ES = '#0f172a', CZ = '#5b6b82';
+    const s = Math.min(h - 4, 22), qx = x + 6, qy = y + (h - s) / 2, r = s * 0.12;
+    const arco = []; // quadrado de cantos arredondados
+    [[qx + s - r, qy + r, -90], [qx + s - r, qy + s - r, 0], [qx + r, qy + s - r, 90], [qx + r, qy + r, 180]].forEach(([cx, cy, a0]) => { for (let k = 0; k <= 6; k++) { const a = (a0 + k * 15) * Math.PI / 180; arco.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } });
+    D.P(arco, { w: 0.7, cor: AZ, ly: 'LOGO' });
+    const mx = qx + s / 2, top = qy + s * 0.86, pv = qy + s * 0.74, pe = qy + s * 0.2;
+    D.L(mx, top, mx, pv + s * 0.06, { w: 1.1, cor: ES, ly: 'LOGO' });
+    D.C(mx, pv, s * 0.045, { w: 0.5, cor: ES, ly: 'LOGO', fill: '#ffffff' });
+    D.L(mx - s * 0.02, pv - s * 0.04, mx - s * 0.24, pe, { w: 0.9, cor: ES, ly: 'LOGO' });
+    D.L(mx + s * 0.02, pv - s * 0.04, mx + s * 0.22, pe + s * 0.02, { w: 0.9, cor: ES, ly: 'LOGO' });
+    D.P([[mx + s * 0.19, pe + s * 0.07], [mx + s * 0.25, pe + s * 0.08], [mx + s * 0.235, pe - s * 0.01]], { w: 0.2, cor: AZ, fill: AZ, ly: 'LOGO' });
+    D.L(mx - s * 0.155, pe + s * 0.21, mx + s * 0.155, pe + s * 0.21, { w: 0.6, cor: ES, ly: 'LOGO' });
+    const ar = []; for (let k = 0; k <= 16; k++) { const a = (200 + k * 140 / 16) * Math.PI / 180; ar.push([mx + Math.cos(a) * s * 0.34, pe + s * 0.27 + Math.sin(a) * s * 0.34]); }
+    D.P(ar, { c: false, w: 0.6, cor: AZ, ly: 'LOGO' });
+    const tx = qx + s + 6, hw = s * 0.42;
+    D.T(tx, qy + s * 0.5, 'W', hw, { b: 1, cor: ES, ly: 'LOGO' }); D.T(tx + hw * 1.33, qy + s * 0.5, 'F', hw, { b: 1, cor: AZ, ly: 'LOGO' });
+    D.T(tx, qy + s * 0.2, 'ENGENHARIA', s * 0.16, { b: 1, cor: ES, ly: 'LOGO' });
+    D.T(tx, qy + s * 0.04, 'PROJETOS · OBRAS · REGULARIZAÇÃO', s * 0.075, { b: 1, cor: CZ, ly: 'LOGO' });
+  }
   // ---------- saídas ----------
   const FONTE = 0.72; // altura da maiúscula / corpo
   function svg(D) {
@@ -385,7 +408,7 @@
   function dxf(D, esc) {
     const k = esc / 1000; // folha em mm vira metros: a implantação fica em tamanho real
     const lay = [...new Set(D.e.map(e => e.ly || '0'))];
-    const cores = { LOTE: 7, RECUO: 1, EDIF: 8, HACH: 9, CALCADA: 33, ARVORE: 3, PERM: 3, COTA: 4, TEXTO: 7, CARIMBO: 7, MOLDURA: 7 };
+    const cores = { LOTE: 7, RECUO: 1, EDIF: 8, HACH: 9, CALCADA: 33, ARVORE: 3, PERM: 3, COTA: 4, TEXTO: 7, CARIMBO: 7, MOLDURA: 7, LOGO: 5 };
     const u = s => String(s).replace(/[^\x20-\x7e]/g, c => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
     const o = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
       '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LTYPE', '70', '2', '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
@@ -577,7 +600,7 @@ ${o.alertas.length ? o.alertas.map(a => `<div class="alerta">${esc(a)}</div>`).j
   }
 
   // rotas: #/projetos/rv e #/projetos/rv/<id|novo>
-  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV };
+  window.__rv = { calc, folha, svg, dxf, lote, pdf, Desenho, arvore, norte, br, RV, logoWF };
   if (typeof R === 'undefined') return; // site de projetos (/projeto/) usa só o gerador
   const base = R.projetos;
   R.projetos = async (qs, a, b) => {
