@@ -6,7 +6,7 @@
   const URL_SB = 'https://srupdryynsnkqfgzcnqm.supabase.co';
   const KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
   const ARQ = 'https://editoradigital.github.io/'; // onde ficam as prévias e os arquivos cifrados (.bin)
-  const VALOR = 50000;
+  const VALOR = 200000;
   const sb = window.supabase.createClient(URL_SB, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
@@ -29,6 +29,7 @@
   // ---------- ícones ----------
   const IZ = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
   const ICAD = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  const ICK = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
   const IBX = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
   const IOK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
   const ICAM = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
@@ -242,12 +243,20 @@ ${admBox}`;
       const its = await lojaItens();
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div class="lista">${its.map(it => `<a class="cx" href="#/loja/${esc(it.id)}"><div><b>${esc(it.titulo)}</b><div class="mut peq">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'} · ${esc(fichaTxt(it))}</div></div><span class="selo ${it.publicado ? 'ok' : 'av'}">${it.publicado ? 'Na loja' : 'Rascunho'}</span></a>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum projeto.</p></div>'}</div>`;
     }
-    const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('publico', true).order('criado_em', { ascending: false }).limit(60);
-    const est = p => p.pago_em ? ['Pago', 'ok'] : p.status === 'pronto' ? ['Prévia pronta', 'ok'] : p.dados?.leitura_ok ? ['Liberado · cliente vê', 'ok'] : ['Falta liberar', 'av'];
-    const ps = data || [], falta = ps.filter(p => est(p)[0] === 'Falta liberar').length;
+    const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
+    // situação de cada pedido, na ordem do trabalho do dono
+    const EST = { med: ['Falta medidas', 'av', 'Digite as medidas da foto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Enviado ao cliente', 'az', 'Esperando o cliente comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
+    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : p.liberado_em ? 'env' : p.dados?.leitura_ok ? 'ok' : 'med';
+    const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
+    ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
+    const n = k => ps.filter(p => p.k === k).length, faz = n('ok') + n('med');
+    const num = ['ok', 'med', 'env', 'pago'].map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
+    const card = p => { const d = p.dados || {}, [t, k, x] = EST[p.k];
+      return `<a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span><span class="pc-x">${x}</span></div><span class="selo ${k}">${t}</span></a>`; };
     return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
-<p class="mut peq" style="margin:4px 0 0">${falta ? `${falta} ${falta === 1 ? 'pedido falta' : 'pedidos faltam'} liberar. Abra, confira as medidas da foto e toque em Liberar para o cliente.` : 'Nenhum pedido esperando você.'}</p>
-<div class="lista">${ps.map(p => { const [t, k] = est(p); return `<a class="cx" href="#/p/${p.id}"><div><b>Pedido ${numPed(p.id)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')} · ${esc(p.dados?.cidade_uf || '')}</div></div><span class="selo ${k}">${t}</span></a>`; }).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
+<div class="adm-num">${num}</div>
+<p class="adm-faz">${faz ? `${faz} ${faz === 1 ? 'pedido precisa' : 'pedidos precisam'} de você. Abra, digite as medidas, confira o projeto e toque em OK. O cliente só vê depois do OK.` : 'Nenhum pedido esperando você.'}</p>
+<div class="pcs">${ps.map(card).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
   };
 
 
@@ -504,17 +513,20 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 
   // ---------- pré-projeto automático (gerador da folha A1: implantação, situação, quadros, índices) ----------
   const quando = c => c?.prazo ? `em até ${esc(c.prazo)}` : 'assim que ficar pronto';
-  function esperando(p, c, d, msg) {
+  function esperando(p, c, d, msg, adm) {
     const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) };
-    if (temCompleto(d)) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
+    const conferindo = temCompleto(d) && !p.liberado_em && !p.pago_em;
+    if (temCompleto(d) && adm) return completoHtml(c, msg);
+    if (temCompleto(d) && !conferindo) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
       ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
       ['', 'Quer mudar algo', 'Peça um ajuste ao engenheiro pelo WhatsApp. Conversar é grátis.']].map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol></section>
 ${completoHtml(c, msg)}`;
     const passos = [
       ['ok', 'Agora', 'Recebemos o rascunho e o seu pré-projeto saiu na hora (logo abaixo).'],
-      ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
-      ['', 'Quando ficar pronto', `A prévia completa aparece aqui e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
+      conferindo ? ['av', 'Agora', 'O engenheiro está conferindo o seu projeto completo, folha por folha: planta, cortes, fachada e 3D.']
+        : ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
+      ['', 'Quando ficar pronto', `O projeto aparece aqui com a marca d'água e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
       ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
     return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${passos.map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol>
 <p class="mut peq" style="margin:8px 0 0">Você não paga nada agora. Para voltar aqui, toque em Meus projetos.</p></section>
@@ -556,7 +568,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
   }
   async function leituraIni(p, acao = 'ler') {
     const sec = $('#leitura'), box = $('#leibox'); if (!sec || !box) return;
-    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return admAvisar(p);
+    if (p.dados?.leitura_ok && acao === 'ler' && !LEI?.editar) return;
     const t = setTimeout(() => { sec.hidden = false; box.innerHTML = '<p class="lei-load">Lendo o seu rascunho. Leva uns 30 segundos…</p>'; }, acao === 'ler' ? 500 : 0);
     let r;
     try {
@@ -583,7 +595,7 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
 ${LEI.adm ? `<div class="lei-pos"><label>X <input class="inp" name="px" inputmode="decimal" value="${br(+x.x || 0)}" aria-label="Distância da esquerda da casa"></label><label>Y <input class="inp" name="py" inputmode="decimal" value="${br(+x.y || 0)}" aria-label="Distância da frente da casa"></label><label>Janela <select class="inp" name="jan"><option value="">sem</option>${Object.keys(PAR).map(k => `<option value="${k}" ${x.janelas?.[0]?.parede === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>` : `<small>${esc(info)}</small>`}<button type="button" class="lei-x" data-lei="tira" data-i="${i}" aria-label="Tirar ${esc(x.nome)}">×</button></div>`;
     };
     box.innerHTML = `${l.legivel === false ? `<p class="alerta">${esc(l.aviso || 'Não deu para ler bem a foto.')} Corrija abaixo ou mande outra foto.</p>` : ''}
-${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as medidas em metros. X é a distância do lado esquerdo da casa (olhando da rua) até o cômodo, e Y é a distância da frente da casa até o cômodo. Ao tocar em Liberar, o cliente vê o projeto com marca d'água e já pode pagar.</p>` : '<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>'}
+${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as medidas em metros. X é a distância do lado esquerdo da casa (olhando da rua) até o cômodo, e Y é a distância da frente da casa até o cômodo. Ao tocar em Salvar, o projeto completo aparece logo abaixo para você conferir. O cliente só vê depois que você tocar em OK.</p>` : '<p class="mut peq" style="margin:0 0 12px">A inteligência artificial leu a foto. Confira cada medida e corrija o que estiver diferente do seu desenho. Medidas em metros.</p>'}
 <div class="lei-foto" id="leifoto"></div>
 <form id="leiform" novalidate>
 <div class="g2">${campo('Largura da casa', 'casa_l', `inputmode="decimal" value="${l.casa?.largura ? br(l.casa.largura) : ''}" placeholder="0,00"`)}${campo('Comprimento da casa', 'casa_c', `inputmode="decimal" value="${l.casa?.comprimento ? br(l.casa.comprimento) : ''}" placeholder="0,00"`)}</div>
@@ -594,7 +606,7 @@ ${LEI.adm ? `<p class="lei-adm"><b>Só você vê.</b> Olhe a foto e digite as me
 <div class="lei-l">${l.comodos.map(linha).join('')}</div>
 <button type="button" class="lk" data-lei="mais">+ Colocar cômodo</button>
 ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><ul>${l.duvidas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">${LEI.adm ? 'Liberar para o cliente' : 'Está certo'}</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
+<div class="bts2" style="margin-top:14px"><button type="submit" class="bt bt-p">${LEI.adm ? 'Salvar medidas e ver o projeto' : 'Está certo'}</button>${LEI.n < 3 ? '<button type="button" class="bt" data-lei="reler">Ler a foto de novo</button>' : ''}</div>
 </form>`;
     leituraTotal(); leituraFoto();
   }
@@ -620,13 +632,28 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     const vazio = { legivel: true, casa: { largura: 0, comprimento: 0 }, garagem: { tem: false, vagas: 1, coberta: false }, duvidas: [],
       comodos: [['Sala', 'sala'], ['Cozinha', 'cozinha'], ['Quarto 1', 'quarto'], ['Banheiro', 'banheiro']].map(([nome, tipo]) => ({ nome, tipo, largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 })) };
     LEI = { id: p.id, l: JSON.parse(JSON.stringify(d.leitura_ok || d.leitura || vazio)), n: 3, adm: true };
-    sec.hidden = false; const h = sec.querySelector('h2'); if (h) h.textContent = 'Medidas do rascunho · para liberar'; leituraForm();
+    sec.hidden = false; const h = sec.querySelector('h2'); if (h) h.textContent = 'Medidas do rascunho · só você vê'; leituraForm();
   }
-  // depois de liberar: botão para avisar o cliente
-  async function admAvisar(p) {
-    const d = p.dados || {}, sec = $('#leitura'); if (!sec || !d.whatsapp || !(await souAdm()) || sec.querySelector('.adm-av')) return;
-    const t = `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto para ver. Entre em Meus projetos: ${location.origin + location.pathname}#/p/${p.id}`;
-    sec.insertAdjacentHTML('beforeend', `<div class="adm-av"><p class="mut peq" style="margin:12px 0 6px">Liberado. O cliente já vê o projeto com marca d'água e pode pagar.</p><a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(d.whatsapp, t))}">${IZ}Avisar o cliente no WhatsApp</a></div>`);
+  // ---------- dono: conferiu o projeto completo? OK envia ao cliente (grava liberado_em) ----------
+  const avisoZap = (p, d) => `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto. Veja com a marca d'água e, se gostar, compre e baixe na hora: ${location.origin + location.pathname}#/p/${p.id}`;
+  function okHtml(p) {
+    const d = p.dados || {}, lib = !!p.liberado_em;
+    const baixa = `<div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF (AutoCAD)</button></div>`;
+    if (lib) return `<section class="cx okbox ok-on" id="okbox"><div class="ok-tt"><span class="ok-ck">${ICK}</span><div><h2>Enviado ao cliente</h2><p class="mut peq">${new Date(p.liberado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · o cliente já vê o projeto com a marca d'água e o botão de comprar (${brl(VALOR)}).</p></div></div>
+${d.whatsapp ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(d.whatsapp, avisoZap(p, d)))}">${IZ}Avisar o cliente no WhatsApp</a>` : ''}
+${baixa}<button class="lk" data-ok="tirar">Tirar do cliente para corrigir</button></section>`;
+    return `<section class="cx okbox" id="okbox"><h2>Conferiu? Dê o OK</h2><p class="mut peq" style="margin:0 0 12px">Só você está vendo este projeto. Baixe o PDF sem marca para conferir. Quando tocar em OK, ele aparece na conta do cliente com a marca d'água e o botão de comprar por ${brl(VALOR)}.</p>
+${baixa}<button class="bt bt-ok bt-w" data-ok="enviar">${ICK}OK, enviar para o cliente</button></section>`;
+  }
+  async function okAcao(t) {
+    const id = pedidoDaTela(); if (!id || !(await souAdm())) return;
+    const tirar = t.dataset.ok === 'tirar';
+    if (tirar && !confirm('Tirar o projeto da conta do cliente? Ele volta a ver "o engenheiro está conferindo".')) return;
+    const txt = t.innerHTML; t.disabled = true; t.textContent = 'Salvando…';
+    const { error } = await sb.from('projetos_pedidos').update({ liberado_em: tirar ? null : new Date().toISOString(), atualizado_em: new Date().toISOString() }).eq('id', id).is('pago_em', null);
+    if (error) { t.disabled = false; t.innerHTML = txt; return aviso('Não consegui salvar: ' + error.message); }
+    aviso(tirar ? 'Tirado do cliente.' : 'Enviado. Agora avise o cliente no WhatsApp.'); await render();
+    if (!tirar) $('#okbox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function leituraTotal() {
     const f = $('#leiform'); if (!f) return; let t = 0;
@@ -645,8 +672,8 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     try {
       const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: LEI.id, acao: 'conferir', leitura: l } });
       if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui salvar.'); }
-      const adm = LEI.adm; LEI = null; aviso(adm ? 'Liberado para o cliente.' : 'Medidas salvas.'); render();
-    } catch (x) { aviso(x.message); bt.disabled = false; bt.textContent = LEI?.adm ? 'Liberar para o cliente' : 'Está certo'; }
+      const adm = LEI.adm; LEI = null; aviso(adm ? 'Medidas salvas. Confira o projeto e toque em OK.' : 'Medidas salvas. O engenheiro vai conferir.'); render();
+    } catch (x) { aviso(x.message); bt.disabled = false; bt.textContent = LEI?.adm ? 'Salvar medidas e ver o projeto' : 'Está certo'; }
   });
   async function leituraAcao(t) {
     const a = t.dataset.lei;
@@ -758,9 +785,9 @@ ${normaBox(Lx)}
   rotas.p = async id => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return '<div class="cx vazio"><p>Projeto não encontrado.</p></div>';
     const u = await exigeConta('#/p/' + id); if (!u) return null;
-    const { data: p } = await sb.from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em').eq('id', id).maybeSingle();
+    const { data: p } = await sb.from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em,liberado_em').eq('id', id).maybeSingle();
     if (!p) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Confira se entrou com a mesma conta que enviou o rascunho.</p><a class="bt" href="#/meus">Meus projetos</a></div>';
-    const c = await cfg(), d = p.dados || {}, ped = numPed(p.id), valor = p.valor_cents || VALOR;
+    const [c, adm] = await Promise.all([cfg(), souAdm()]), d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
     const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : p.status === 'ajuste' ? 1 : 2;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico. Tenho uma dúvida:`;
@@ -770,10 +797,10 @@ ${normaBox(Lx)}
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
     else if (p.status !== 'pronto') {
-      const auto = temCompleto(d);
-      corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg) + (auto ? compraHtml(p, c, msg, valor) : '');
-      _pos.push(() => auto ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
-      if (auto && !p.pago_em) { _pos.push(() => vigiar(p.id)); _pos.push(() => admFinal()); }
+      const auto = temCompleto(d), ver = auto && (adm || p.liberado_em || p.pago_em); // o cliente só vê o projeto completo depois do OK do engenheiro
+      corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
+      _pos.push(() => ver ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
+      if (ver && !p.pago_em && !adm) _pos.push(() => vigiar(p.id));
     }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
@@ -843,7 +870,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -853,6 +880,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
+    if (t.dataset.ok) { ev.preventDefault(); return okAcao(t); }
     if (t.dataset.lei) { ev.preventDefault(); return leituraAcao(t); }
     if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }

@@ -321,3 +321,21 @@ body:has(.hero-bp) .topo::after{display:none}
 .hero-bp .bp-cab p.bp-autor{margin:4px 0 0;font-size:.74rem;font-weight:600;color:#dbe7ff;letter-spacing:.02em}
 .hero-bp .bp-cab p.bp-autor{margin:5px 0 0;font-size:.74rem;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 0 12px rgba(140,200,255,.5)}
 .hero-bp .bp-cab p.bp-autor b{font-weight:900;color:#fff}
+/* painel do dono: números, cartões de pedido e caixa do OK */
+.adm-num{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 6px}
+.an{border-radius:14px;padding:12px 8px;text-align:center;color:#fff;font-weight:800;box-shadow:var(--sh)}
+.an b{display:block;font-size:1.6rem;line-height:1.05;font-weight:900}.an span{display:block;font-size:.72rem;line-height:1.2;margin-top:4px}
+.an-er{background:#dc2626}.an-av{background:#c2620a}.an-az{background:#1f5fa8}.an-ok{background:#15803d}
+.adm-faz{margin:8px 0 4px;font-size:.92rem;font-weight:600;color:var(--ink)}
+.pcs{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.pc{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 14px 16px;border-radius:14px;background:var(--sf);border:1px solid var(--line);border-left:6px solid var(--line);box-shadow:var(--sh);text-decoration:none;color:var(--ink)}
+.pc-er{border-left-color:#dc2626}.pc-av{border-left-color:#c2620a}.pc-az{border-left-color:#1f5fa8}.pc-ok{border-left-color:#15803d}
+.pc-l{display:flex;flex-direction:column;min-width:0;gap:2px}.pc-l b{font-size:1rem;overflow-wrap:anywhere}.pc-x{font-size:.82rem;font-weight:700;color:var(--ink)}
+.selo.er{background:#dc2626;color:#fff}.selo.az{background:#1f5fa8;color:#fff}
+.pc .selo{flex:none}
+@media(max-width:430px){.an span{font-size:.66rem}.pc{flex-direction:column;align-items:flex-start}}
+.okbox{border:2px solid #dc2626}.okbox.ok-on{border-color:#15803d}
+.okbox h2{margin:0 0 6px}.okbox .bts2{margin:10px 0}
+.bt-ok{background:#15803d;border-color:#15803d;color:#fff;min-height:56px;font-size:1.05rem;font-weight:900}.bt-ok:hover{background:#166534}
+.ok-tt{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}.ok-tt h2{margin:0 0 2px}.ok-tt p{margin:0}
+.ok-ck{flex:none;width:38px;height:38px;border-radius:50%;background:#15803d;color:#fff;display:grid;place-items:center}.ok-ck .ic{width:22px;height:22px}
