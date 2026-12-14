@@ -277,3 +277,4 @@ body{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px
 .passo i{background:linear-gradient(135deg,#2563eb,#0d9488);color:#fff}
 @media(prefers-reduced-motion:reduce){.hero-bp .lj-hero,.hero-bp .car{animation:none}.lj-c,.modelo,.lj-f{transition:none}}
 .nav a.bt-p.ativo{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff}
+.lj-sob>*{position:relative}
