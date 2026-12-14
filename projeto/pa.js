@@ -96,7 +96,7 @@
   window.addEventListener('hashchange', render);
 
   // ---------- início ----------
-  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Projeto aprovado em Rio Verde · toque para ampliar', 'Folha A1 completa de projeto aprovado na Prefeitura de Rio Verde: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=1']];
+  const CAR = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-aprovada', 'Projeto aprovado · toque para ampliar', 'Folha A1 completa de projeto aprovado na Prefeitura de Rio Verde: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=1']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
