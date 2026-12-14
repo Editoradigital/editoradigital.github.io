@@ -107,7 +107,9 @@
     const lk = $('#admlk'); if (lk) lk.hidden = !ADM;
     return ADM;
   }
-  sb.auth.onAuthStateChange(() => { ADM = null; setTimeout(souAdm, 0); });
+  async function contaIc() { const u = await eu(), a = $('#contalk'); if (!a) return; a.querySelector('.conta-on').hidden = !u; a.setAttribute('aria-label', u ? 'Minha conta' : 'Entrar ou criar conta'); a.title = u ? 'Minha conta' : 'Entrar'; }
+  sb.auth.onAuthStateChange(() => { ADM = null; setTimeout(souAdm, 0); setTimeout(contaIc, 0); });
+  setTimeout(contaIc, 0);
   const LJ_CAMPOS = 'id,titulo,resumo,descricao,area,terreno,lote,quartos,suites,banheiros,vagas,tipo,preco_cents,capa,imagens,conteudo,arq_id,publicado,ordem';
   async function lojaItens() {
     try { const { data } = await sb.from('projetos_loja').select(LJ_CAMPOS).order('ordem').order('titulo'); return data || []; } catch { return []; }
@@ -458,10 +460,10 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
   let _voltar = '#/meus';
   rotas.entrar = async () => {
     const u = await eu();
-    if (u) return `<div class="cx auth"><h2>Você está na conta</h2><p class="mut">${esc(u.email)}</p><div class="acoes"><a class="bt bt-p" href="#/meus">Meus projetos</a><button class="bt" data-sair>Sair</button></div></div>`;
+    if (u) { const adm = await souAdm(); return `<div class="cx auth"><h2>Minha conta</h2><p class="mut" style="margin:0 0 14px">${esc(u.email)}</p><div class="conta-bts"><a class="bt bt-p bt-w" href="#/meus">Meus projetos</a>${adm ? '<a class="bt bt-w" href="#/admin">Painel de pedidos</a>' : ''}<button class="bt bt-w" data-sair>Sair</button></div></div>`; }
     return `<form class="cx auth" id="faut" novalidate><h2>Entrar</h2><p class="mut peq" style="margin:0 0 12px">Use seu e-mail e senha. Se ainda não tem conta, ela é criada agora.</p>
 ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" required')}${campo('Senha', 'senha', 'type="password" autocomplete="current-password" required')}
-<button class="bt bt-p bt-w">Entrar</button><p style="text-align:center;margin:10px 0 0"><button type="button" class="lk" data-esqueci>Esqueci a senha</button></p></form>`;
+<button class="bt bt-p bt-w">Entrar ou criar conta</button><p style="text-align:center;margin:10px 0 0"><button type="button" class="lk" data-esqueci>Esqueci a senha</button></p></form>`;
   };
   document.addEventListener('submit', async ev => {
     const f = ev.target; if (f.id !== 'faut' && f.id !== 'fnova') return; ev.preventDefault();
@@ -479,7 +481,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   });
   rotas.senha = async () => `<form class="cx auth" id="fnova"><h2>Nova senha</h2>${campo('Nova senha', 'senha', 'type="password" autocomplete="new-password" required')}<button class="bt bt-p bt-w">Salvar senha</button></form>`;
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/senha'; });
-  async function exigeConta(volta) { const u = await eu(); if (!u) { _voltar = volta; location.hash = '#/entrar'; return null; } return u; }
+  async function exigeConta(volta) { const u = await eu(); if (!u) { _voltar = volta; aviso('Entre na sua conta para continuar.'); location.hash = '#/entrar'; return null; } return u; }
 
   // ---------- meus projetos ----------
   const ST = { enviado: ['Recebido', 'av'], gerando: ['Engenheiro desenhando', 'av'], desenhando: ['Engenheiro desenhando', 'av'], ajuste: ['Falta uma informação', 'av'], pronto: ['Prévia pronta', 'ok'], rascunho: ['Rascunho', ''] };
