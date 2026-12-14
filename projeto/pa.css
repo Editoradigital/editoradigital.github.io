@@ -348,3 +348,5 @@ body:has(.hero-bp) .topo::after{display:none}
 .nav .conta{position:relative;display:inline-grid;place-items:center;padding:8px}.nav .conta svg{width:21px;height:21px}
 .conta-on{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid #0b1f4a}
 .conta-bts{display:grid;gap:10px}
+.pc .selo{font-weight:800}.pc .selo.av{background:#c2620a;color:#fff}.pc .selo.ok{background:#15803d;color:#fff}
+@media(max-width:600px){.nav #admlk{display:none}}
