@@ -116,7 +116,9 @@
   }
   const lojaImg = p => ARQ + String(p || '').replace(/^\/+/, '');
   const qt = (n, s, p) => `${n} ${n === 1 ? s : p}`;
-  const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', it.terreno ? 'lote ' + br(+it.terreno, 0) + ' m²' : ''].filter(Boolean).join(' · ');
+  // medida do lote como ele escreve: largura x comprimento, ex. 10x30m (nunca só m², a largura muda tudo)
+  const loteMed = it => { const n = String(it.lote || '').match(/\d+(?:[.,]\d+)?/g); if (!n || n.length < 2) return ''; const f = x => String(+x.replace(',', '.')).replace('.', ','); return f(n[0]) + 'x' + f(n[1]) + 'm'; };
+  const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', loteMed(it) ? 'lote ' + loteMed(it) : ''].filter(Boolean).join(' · ');
   const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea com muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=4'], ['folha-aprovada', 'Projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=9']];
   let _carT = 0;
   function carrossel() {
@@ -160,7 +162,7 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     if (!it || (!it.publicado && !adm)) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Ele pode ter saído da loja.</p><a class="bt" href="#/">Ver os projetos</a></div>';
     const pago = await lojaCompra(id);
     const ims = [{ t: 'Vista do projeto', p: it.capa, g: it.capa }, ...(Array.isArray(it.imagens) ? it.imagens : [])];
-    const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Terreno', it.terreno ? br(+it.terreno) + ' m²' : ''], ['Lote', it.lote || ''], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
+    const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Lote', loteMed(it)], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
     const msg = `Olá! Tenho uma dúvida sobre o projeto pronto "${it.titulo}".`;
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     const compra = pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
