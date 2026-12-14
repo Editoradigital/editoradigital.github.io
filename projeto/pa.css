@@ -379,3 +379,14 @@ body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .
 :root[data-tema=escuro] .nome-com{background:#3a2e05;color:#fff3cd}
 @media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .nome-com{background:#3a2e05;color:#fff3cd}}
 .dica-med{display:block;margin:10px 0 6px;font-size:.82rem;color:var(--mut);font-weight:700}
+
+/* bloco "Sob medida" destacado como o cabeçalho azul, mas no corpo da página (14/12) */
+.lj-sob{background:radial-gradient(500px 240px at 90% -20%,rgba(255,255,255,.14),transparent 60%),linear-gradient(180deg,#1a3fae,#2a63e0 75%,#3271ea);border:1px solid rgba(255,255,255,.25);box-shadow:0 14px 34px -16px rgba(0,0,0,.55);color:#fff}
+.lj-sob::before{display:none}
+.lj-sob h2{color:#fff}.lj-sob h2::before{background:#fff}
+.lj-sob p,.lj-sob .lj-sob-tx p{color:#fff;font-weight:500}
+.lj-sob .tag{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35)}
+.lj-sob .sob-mods{background:rgba(255,255,255,.14);border-left-color:#fbbf24;color:#fff}.lj-sob .sob-mods b{color:#fde68a}
+.lj-sob .lj-mods p{color:#fff;font-weight:700}
+.lj-mods.so1{grid-template-columns:1fr;max-width:300px}
+.lj-sob .lj-mod span{background:#fbbf24;color:#1f1300}

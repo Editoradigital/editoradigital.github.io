@@ -144,8 +144,8 @@
 <div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div></div></div>
 ${vis.length ? `<div class="lj-top" id="loja"><h2>Projetos prontos</h2><span class="mut peq">${vis.length} ${vis.length === 1 ? 'projeto' : 'projetos'}</span></div><div class="lj-grade">${vis.map(cartaoLoja).join('')}</div>` : ''}
 <div class="lj-sob" id="sobmedida"><div class="lj-sob-tx"><span class="tag">Sob medida</span><h2>Quer um projeto do seu jeito?</h2><p>Desenhe a casa no papel, tire uma foto e mande. O projeto sai no padrão da prefeitura da sua cidade, já conferido pela lei. Você vê tudo antes de pagar.</p>
-<p class="sob-mods"><b>Modelos de rascunho:</b> faça o seu parecido. Com medidas ou simples, os dois servem.</p></div>
-<div class="lj-mods"><a class="modelo lj-mod" href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="Modelo de rascunho com medidas, terreno 10 x 25 m" loading="lazy"><span>Com medidas</span></a><a class="modelo lj-mod" href="img/rascunho-simples.jpg?v=1" data-zoom><img src="img/rascunho-simples-p.jpg?v=1" alt="Modelo de rascunho simples, parede em uma linha" loading="lazy"><span>Simples</span></a><p class="mut peq">Toque para ampliar</p></div></div>
+<p class="sob-mods"><b>Modelo de rascunho:</b> faça o seu parecido. Se não souber as medidas, pode deixar sem.</p></div>
+<div class="lj-mods so1"><a class="modelo lj-mod" href="img/rascunho-10x25.jpg?v=2" data-zoom><img src="img/rascunho-10x25-p.jpg?v=2" alt="Modelo de rascunho com medidas, terreno 10 x 25 m" loading="lazy"><span>Com medidas</span></a><p class="mut peq">Toque para ampliar</p></div></div>
 ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a></p>' : ''}</section>`;
   };
 
