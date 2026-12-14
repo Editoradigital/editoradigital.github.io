@@ -520,7 +520,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 
   // ---------- meus projetos ----------
   const ST = { enviado: ['Recebido', 'av'], gerando: ['Engenheiro desenhando', 'av'], desenhando: ['Engenheiro desenhando', 'av'], ajuste: ['Falta uma informação', 'av'], pronto: ['Prévia pronta', 'ok'], rascunho: ['Rascunho', ''] };
-  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
+  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
   rotas.meus = async () => {
     const u = await exigeConta('#/meus'); if (!u) return null;
     const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
@@ -844,7 +844,7 @@ ${normaBox(Lx)}
     const [c, admReal] = await Promise.all([cfg(), souAdm()]), adm = admReal && COMOCLI !== p.id, d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
     const vcli = admReal && COMOCLI === p.id ? `<section class="cx vcli"><b>Você está vendo como o cliente vê.</b><button class="bt" data-vcli="0">Voltar para a minha tela</button></section>` : '';
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
-    const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : p.status === 'ajuste' ? 1 : 2;
+    const fase = p.pago_em ? 4 : (p.status === 'pronto' || (p.status !== 'ajuste' && temCompleto(d))) ? 3 : p.status === 'ajuste' ? 1 : 2;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico. Tenho uma dúvida:`;
     const cab = `<section class="cx"><div class="form-top" style="margin:0"><h1 style="font-size:1.35rem">Pedido ${ped}</h1>${selo(p)}</div>
 <div class="status">${['Recebido', 'Pré-projeto', 'Prévia completa', 'Liberado'].map((t, i) => `<div class="${i < fase ? 'on' : ''}">${t}</div>`).join('')}</div>
