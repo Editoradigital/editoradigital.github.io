@@ -181,3 +181,6 @@ body.trava{overflow:hidden}
 .lei-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .lei-res div{background:var(--sf2);border-radius:12px;padding:8px 12px}.lei-res b{display:block;font-size:.95rem}.lei-res span{font-size:.82rem;color:var(--mut)}
 .alerta ul{margin:6px 0 0;padding-left:18px}
+
+.zoom.zfl img{width:min(3600px,260vw);max-height:none;border-radius:10px;background:#fff}.projc figure{cursor:zoom-in}.projc img{pointer-events:auto}
+.wmsvg{position:relative;overflow:hidden}.wmsvg svg{display:block;width:100%;height:auto}.wmsvg::after{content:attr(data-wm) "\A" attr(data-wm) "\A" attr(data-wm) "\A" attr(data-wm);white-space:pre;position:absolute;inset:-50%;display:grid;place-items:center;font:800 clamp(.7rem,2.2vw,1.2rem)/4 system-ui;color:rgba(31,95,168,.22);transform:rotate(-26deg);pointer-events:none;text-align:center}

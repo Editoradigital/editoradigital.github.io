@@ -354,6 +354,11 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   const quando = c => c?.prazo ? `em até ${esc(c.prazo)}` : 'assim que ficar pronto';
   function esperando(p, c, d, msg) {
     const L = { fr: +d.testada || 0, area: +d.area_lote || (+d.testada || 0) * (+d.lado_esq || 0) }, rg = L.area ? regras(L) : { r: [], av: [] };
+    if (temCompleto(d)) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
+      ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
+      ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
+      ['', 'Quer mudar algo', 'Peça um ajuste ao engenheiro pelo WhatsApp. Conversar é grátis.']].map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol></section>
+${completoHtml(c, msg)}`;
     const passos = [
       ['ok', 'Agora', 'Recebemos o rascunho e o seu pré-projeto saiu na hora (logo abaixo).'],
       ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
@@ -487,6 +492,41 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
     if (a === 'tira') { LEI.l.comodos.splice(+t.dataset.i, 1); return leituraForm(); }
     if (a === 'mais') { LEI.l.comodos.push({ nome: 'Cômodo', tipo: 'outro', largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 }); leituraForm(); const r = [...document.querySelectorAll('.lei-c')].pop(); r?.querySelector('[name=nome]')?.select(); }
   }
+  // ---------- parte 3: projeto completo gerado aqui no navegador (folhas 01 a 03 e 3D), com marca d'água ----------
+  const temCompleto = d => !!(d && d.leitura_ok && window.__completo && window.__rv && normaCalc(d));
+  function completoHtml(c, msg) {
+    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Três folhas A1 no padrão da Prefeitura de Rio Verde. Toque numa folha para ampliar.</p>
+<div class="prev livre pre projc" id="projcf">${['Folha 01 · Implantação e situação', 'Folha 02 · Planta baixa e cobertura', 'Folha 03 · Cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
+<div id="projav"></div>
+<div style="margin-top:12px">${c?.whatsapp ? `<a class="bt bt-z" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, msg.replace('Tenho uma dúvida:', 'Quero pedir um ajuste no projeto:')))}">${IZ}Pedir ajuste ao engenheiro</a>` : ''}</div></section>`;
+  }
+  async function marcaDagua(svg, nome) {
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const W = 3600, H = Math.round(W * 594 / 841), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+      const txt = (String(nome || '').trim().toUpperCase() + ' · PROJETO ARQUITETÔNICO').replace(/^ · /, '');
+      g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 7); g.font = '800 64px system-ui, Arial, sans-serif'; g.fillStyle = 'rgba(31,95,168,0.20)'; g.textAlign = 'center';
+      const tw = g.measureText(txt).width + 260;
+      for (let y = -H; y <= H; y += 300) for (let x = -W - ((y / 300) % 2 ? tw / 2 : 0); x <= W; x += tw) g.fillText(txt, x, y);
+      g.restore();
+      const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.86)); if (!b) throw 0;
+      return URL.createObjectURL(b);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function completoIni(d) {
+    const box = $('#projcf'); if (!box) return;
+    let g;
+    try { g = window.__completo.gerar({ ...d, cpf: cpfMask(d.cpf), calcada: d.calcada || 2.5 }, normaCalc(d)); } catch (x) { console.error(x); }
+    if (!g) { box.querySelectorAll('.peq').forEach(q => q.textContent = 'Não consegui desenhar agora. Atualize a página ou fale com o engenheiro.'); return; }
+    const av = $('#projav'); if (av && g.M.avisos.length) av.innerHTML = `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.M.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+    for (const [i, f] of g.folhas.entries()) {
+      const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
+      try { const src = await marcaDagua(window.__rv.svg(f.D), d.proprietario); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
+      catch (x) { console.error(x); try { const nm = (String(d.proprietario || '').trim().toUpperCase() + ' · PROJETO ARQUITETÔNICO').replace(/^ · /, ''); fig.insertAdjacentHTML('afterbegin', `<div class="wmsvg" data-wm="${esc(Array(12).fill(nm).join('     '))}">${window.__rv.svg(f.D)}</div>`); fig.querySelector('.peq')?.remove(); } catch (y) { const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; } }
+    }
+  }
   function preProjeto(d) {
     const box = $('#preproj figure'); if (!box) return;
     try {
@@ -530,7 +570,7 @@ ${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
-    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg); _pos.push(() => preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
+    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg); _pos.push(() => temCompleto(d) ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
       const notas = cor.length ? `<section class="cx"><h2>O que ajustamos no seu rascunho</h2><p class="mut peq" style="margin:0 0 10px">Pela lei de Rio Verde. Você não precisa desenhar de novo.</p><div class="cor">${cor.map(n => `<article><h3>${esc(n.titulo)}</h3>${n.antes ? `<p><b>No rascunho:</b> ${esc(n.antes)}</p>` : ''}${n.depois ? `<p><b>No projeto:</b> ${esc(n.depois)}</p>` : ''}${n.porque ? `<p><b>Por quê:</b> ${esc(n.porque)}</p>` : ''}${n.norma ? `<p class="nm">${esc(n.norma)}</p>` : ''}</article>`).join('')}</div></section>`
@@ -606,7 +646,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       const novo = escuro ? 'claro' : 'escuro'; document.documentElement.dataset.tema = novo; try { localStorage.setItem('paTema', novo); } catch { } return;
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
-    if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = `<img src="${esc(t.getAttribute('href'))}" alt="Modelo de rascunho ampliado">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h); z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     if (t.dataset.lei) { ev.preventDefault(); return leituraAcao(t); }
     if (t.dataset.cad) { ev.preventDefault(); return abrirCad(t.dataset.cad); }
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }

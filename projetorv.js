@@ -157,6 +157,7 @@
       esc = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500].find(s => lw * 1000 / s <= area.w && lh * 1000 / s <= area.h) || 500;
       const k = 1000 / esc, ox = area.x + (area.w - bx * k) / 2, oy = area.y + (calc + 4.5) * k + (area.h - lh * k) / 2;
       const T = p => [ox + p[0] * k, oy + p[1] * k];
+      o.T = T; o.k = k;
       const P = L.P.map(T);
       // calçada padrão de Rio Verde (modelo do projeto aprovado): só na largura do lote,
       // acesso do carro só na linha do meio-fio, Ipê-mirim em canteiro junto ao meio-fio, faixa livre
@@ -206,6 +207,7 @@
         let y0 = est ? Math.min(o.edif[2][1], o.edif[3][1]) - profM : Math.max(o.edif[0][1], o.edif[1][1]);
         if (cr) { largM = cr.largura; profM = cr.comprimento; x0 = cr.x0; y0 = cr.y0; }
         if (est) { modeloEstreito(D, T, k, L, o, x0, y0, largM, profM, d); o.casaY0 = y0; o.casaX = [x0, x0 + largM]; }
+        else if (cr) { o.casaY0 = y0; o.casaX = [x0, x0 + largM]; }
         const m = [[x0, y0], [x0 + largM, y0], [x0 + largM, y0 + profM], [x0, y0 + profM]].map(T); o.fundoCasa = y0 + profM;
         D.P(m, { w: 0.5, ly: 'EDIF', fill: '#ececec' }); D.hach(m, Math.PI / 4, 2.2, { ly: 'HACH', cor: '#9a9a9a' });
         const mc = [(m[0][0] + m[2][0]) / 2, (m[0][1] + m[2][1]) / 2];
@@ -239,7 +241,7 @@
       D.cota(P[1][0], P[1][1], P[2][0], P[2][1], -6, `${br(L.Ld)}`);
       const rc = o.rc, xm = (E[0][0] + E[1][0]) / 2;
       if (o.casaY0 != null) { // modelo estreito: cota da frente até a casa (garagem no recuo)
-        const xc = T([o.casaX[0] + 0.4, 0])[0], yc = T([0, o.casaY0])[1];
+        const xc = T([d._casa && !o.estreito && d.lado_garagem === 'esq' ? o.casaX[1] - 0.4 : o.casaX[0] + 0.4, 0])[0], yc = T([0, o.casaY0])[1];
         D.cota(xc, P[0][1], xc, yc, 0.01, `${br(o.casaY0)}`, { h: 2 });
       } else {
         D.cota(xm, P[0][1], xm, E[0][1], 0.01, `${br(rc.f)}`, { h: 2 });
