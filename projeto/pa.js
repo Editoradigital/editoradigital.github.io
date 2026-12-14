@@ -97,36 +97,12 @@
 
   // ---------- início ----------
   rotas[''] = async () => {
-    const c = await cfg();
-    const it = ['Planta baixa com cotas', 'Cortes e fachada', 'Planta de situação e implantação', 'Cobertura e caixa de recarga', 'Quadro de áreas e carimbo', 'Vista 3D da casa', 'PDF pronto para imprimir', 'Arquivo do AutoCAD (DWG)'];
-    return `<section class="hero">
-<div><span class="tag">Padrão Prefeitura de Rio Verde - GO</span>
-<h1>Do seu rascunho a lápis ao projeto pronto para aprovar</h1>
-<p class="lead">Você desenha a casa no papel, do seu jeito. O engenheiro confere pela lei do município, ajusta o que precisar e explica cada mudança.</p>
-<div class="hero-bts"><a class="bt bt-p" href="#/novo">Começar meu projeto</a><a class="bt" href="#/" data-nav="como">Como funciona</a></div>
-<div class="preco-faixa"><b>${brl(VALOR)}</b><span>Você vê a prévia antes e só paga se gostar.</span></div></div>
-<figure class="hero-fig"><img src="img/casa-exemplo.jpg" srcset="img/casa-exemplo-720.jpg 720w, img/casa-exemplo.jpg 1200w" sizes="(max-width:820px) 100vw, 520px" alt="Vista 3D de uma casa térrea com muro e portão" width="1200" height="800" fetchpriority="high"><figcaption>Vista 3D de um projeto nosso</figcaption></figure>
-</section>
-<section class="sec" id="como"><h2>Como funciona</h2><p>Quatro passos, sem sair de casa.</p>
-<div class="passos"><div class="passo"><i>1</i><b>Lote e dados</b><span>Medidas do lote, proprietário e endereço.</span></div>
-<div class="passo"><i>2</i><b>Rascunho</b><span>Desenhe no papel e mande a foto.</span></div>
-<div class="passo"><i>3</i><b>Prévia</b><span>Na hora: o <a href="#/exemplo">pré-projeto do lote</a>. Depois: as folhas e o 3D, com o que ajustamos.</span></div>
-<div class="passo"><i>4</i><b>Download</b><span>Gostou? Paga e baixa PDF e DWG.</span></div></div></section>
-<section class="sec"><h2>O que você recebe</h2><p>Tudo no padrão que a prefeitura pede.</p>
-<ul class="recebe">${it.map(t => `<li>${IOK}${t}</li>`).join('')}</ul></section>
-<section class="sec" id="modelos"><h2>Modelo de rascunho</h2><p>Use papel quadriculado se tiver: 1 quadradinho = 1 metro. Toque para ampliar.</p>
-<div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="Modelo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
-<a class="modelo" href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="Modelo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div></section>
-<section class="sec faq" id="duvidas"><h2>Dúvidas</h2>
-<details><summary>Quanto tempo demora?</summary><p>O pré-projeto do lote (implantação, situação e índices) sai na hora, assim que você envia. A prévia completa, com planta, cortes, fachada e 3D, fica pronta ${quando(c)}, e avisamos no seu WhatsApp.</p></details>
-<details><summary>Quando eu pago?</summary><p>Só depois de ver a prévia do projeto. Você não paga nada para enviar o rascunho.</p></details>
-<details><summary>O que está incluso nos ${brl(VALOR)}?</summary><p>O desenho do projeto arquitetônico padrão prefeitura, em PDF e DWG. Tirar dúvidas sobre o projeto pelo WhatsApp é grátis.</p></details>
-<details><summary>E a ART e o acompanhamento da obra?</summary><p>Contratar o engenheiro para a ART ou para acompanhar a obra é um orçamento à parte, pelo WhatsApp.</p></details>
-<details><summary>Meu rascunho não segue a norma. E agora?</summary><p>Não precisa desenhar de novo. A gente ajusta pela lei de Rio Verde e explica cada mudança de um jeito simples.</p></details>
-<details><summary>Faz para outra cidade?</summary><p>O padrão é o da Prefeitura de Rio Verde - GO. Para outra cidade, fale antes com o engenheiro.</p></details></section>
-<section class="cx cta-fim"><h2>Pronto para começar?</h2><p class="mut">Leva poucos minutos. Tenha em mãos as medidas do lote e a foto do rascunho.</p><a class="bt bt-p" href="#/novo">Começar meu projeto</a>
-${c.whatsapp ? `<p class="peq" style="margin:14px 0 0"><a target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, 'Olá! Tenho uma dúvida sobre o projeto arquitetônico.'))}">Prefere conversar antes? Chame no WhatsApp</a></p>` : ''}</section>`;
+    return `<section class="sec ini" id="modelos"><h1>Exemplos de rascunho</h1>
+<div class="modelos"><a class="modelo" href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg?v=2" alt="Exemplo de rascunho, lote 12 x 30 m" loading="lazy"><span>Lote 12 x 30 m</span></a>
+<a class="modelo" href="img/rascunho-5x25.jpg?v=2" data-zoom><img src="img/rascunho-5x25-p.jpg?v=2" alt="Exemplo de rascunho, lote 5 x 25 m" loading="lazy"><span>Lote 5 x 25 m</span></a></div>
+<a class="bt bt-p bt-w ini-bt" href="#/novo">Começar meu projeto</a></section>`;
   };
+
 
   // ---------- formulário: cadastro no cabeçalho (estilo Medição de Obra) ----------
   let FOTOS = [];
@@ -219,7 +195,7 @@ ${campo('Cidade', 'cidade', v('cidade'))}
     return `<div id="cadbox"></div><div id="normabox"></div>
 <form id="paform" novalidate autocomplete="on">
 <section class="cx"><h2>Foto do rascunho</h2><p class="mut peq" style="margin:0 0 10px">Desenhe a casa no papel, a lápis, e tire uma foto. Veja os modelos:</p>
-<div class="mini-mod"><a href="img/rascunho-12x30.jpg" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="">Modelo 12 x 30</a><a href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="">Modelo 5 x 25</a></div>
+<div class="mini-mod"><a href="img/rascunho-12x30.jpg?v=2" data-zoom><img src="img/rascunho-12x30-p.jpg" alt="">Modelo 12 x 30</a><a href="img/rascunho-5x25.jpg" data-zoom><img src="img/rascunho-5x25-p.jpg" alt="">Modelo 5 x 25</a></div>
 <label class="drop">${ICAM}Tirar foto ou escolher da galeria<small>Até 4 fotos</small><input type="file" name="fotos" accept="image/*" multiple></label>
 <div class="fotos" id="fotos"></div>
 <label class="campo"><span>Algum pedido a mais?</span><textarea name="obs" rows="2" maxlength="400" placeholder="Opcional. Ex.: área gourmet no fundo">${esc(obs)}</textarea></label>

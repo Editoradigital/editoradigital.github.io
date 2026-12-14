@@ -154,3 +154,5 @@ body.trava{overflow:hidden}
 .campo input[name=terreno]::placeholder{color:#a3acbd;font-weight:600;opacity:1}
 
 .marca{flex:1 1 auto}.marca-tx b{overflow:hidden;text-overflow:ellipsis}.nav{flex:none}
+.ini{max-width:640px;margin:0 auto}.ini h1{font-size:1.5rem;margin:18px 0 14px}.ini .modelos{margin-bottom:18px}.ini-bt{display:flex;justify-content:center;width:100%;font-size:1.05rem;padding:14px}
+.ini .modelo img{aspect-ratio:auto;height:auto;object-fit:contain;background:#fff}
