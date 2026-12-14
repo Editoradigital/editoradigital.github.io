@@ -539,6 +539,35 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
       catch (x) { console.error(x); try { const nm = (String(d.proprietario || '').trim().toUpperCase() + ' · PROJETO ARQUITETÔNICO').replace(/^ · /, ''); fig.insertAdjacentHTML('afterbegin', `<div class="wmsvg" data-wm="${esc(Array(12).fill(nm).join('     '))}">${window.__rv.svg(f.D)}</div>`); fig.querySelector('.peq')?.remove(); } catch (y) { const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; } }
     }
   }
+  // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
+  function compraHtml(p, c, msg, valor) {
+    const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
+    if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
+<div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
+<button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
+<p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`;
+    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (3 folhas A1) e arquivos do AutoCAD, sem marca d'água.</span></div>
+<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
+<div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
+<div id="pix"></div><div id="admfinal"></div>
+<p class="mut peq">A liberação é automática quando o pagamento for confirmado. Tirar dúvidas com o engenheiro pelo WhatsApp é grátis.</p></section>`;
+  }
+  async function admFinal() {
+    try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
+  }
+  async function baixarFinal(tipo, btn) {
+    const id = pedidoDaTela(); if (!id) return;
+    const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando…';
+    try {
+      const { data, error } = await sb.functions.invoke('projeto-final', { body: { pedido: id, tipo } });
+      if (error) { let m = ''; try { m = (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui gerar agora. Tente de novo.'); }
+      if (!(data instanceof Blob) || !data.size) throw new Error(data?.error || 'Não consegui gerar agora. Tente de novo.');
+      const { data: pp } = await sb.from('projetos_pedidos').select('dados').eq('id', id).maybeSingle();
+      const base = 'PROJETO_' + String(pp?.dados?.proprietario || numPed(id)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().slice(0, 40);
+      baixar(new Blob([data], { type: tipo === 'pdf' ? 'application/pdf' : 'application/zip' }), base + (tipo === 'pdf' ? '.pdf' : '_DXF.zip'));
+    } catch (x) { aviso(x.message || 'Não consegui baixar.'); }
+    finally { btn.disabled = false; btn.innerHTML = txt; }
+  }
   function preProjeto(d) {
     const box = $('#preproj figure'); if (!box) return;
     try {
@@ -582,7 +611,12 @@ ${(() => { const { r, av } = regras(Lx); return `<section class="cx norma"><h3>O
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
-    else if (p.status !== 'pronto') { corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg); _pos.push(() => temCompleto(d) ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p)); }
+    else if (p.status !== 'pronto') {
+      const auto = temCompleto(d);
+      corpo = leituraHtml(d) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg) + (auto ? compraHtml(p, c, msg, valor) : '');
+      _pos.push(() => auto ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
+      if (auto && !p.pago_em) { _pos.push(() => vigiar(p.id)); _pos.push(() => admFinal()); }
+    }
     else {
       const cor = Array.isArray(p.correcoes) ? p.correcoes : [], ims = p.previa?.imagens || [];
       const notas = cor.length ? `<section class="cx"><h2>O que ajustamos no seu rascunho</h2><p class="mut peq" style="margin:0 0 10px">Pela lei de Rio Verde. Você não precisa desenhar de novo.</p><div class="cor">${cor.map(n => `<article><h3>${esc(n.titulo)}</h3>${n.antes ? `<p><b>No rascunho:</b> ${esc(n.antes)}</p>` : ''}${n.depois ? `<p><b>No projeto:</b> ${esc(n.depois)}</p>` : ''}${n.porque ? `<p><b>Por quê:</b> ${esc(n.porque)}</p>` : ''}${n.norma ? `<p class="nm">${esc(n.norma)}</p>` : ''}</article>`).join('')}</div></section>`
@@ -651,7 +685,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -664,6 +698,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.tira != null) { FOTOS.splice(+t.dataset.tira, 1); return fotosTela(); }
     if (t.dataset.pagar) { ev.preventDefault(); return pagar(t.dataset.pagar, t); }
     if (t.dataset.baixa) { ev.preventDefault(); return baixarArq(t.dataset.baixa, t); }
+    if (t.dataset.final) { ev.preventDefault(); return baixarFinal(t.dataset.final, t); }
     if (t.dataset.copia != null) { const ta = t.parentNode.querySelector('textarea'); try { await navigator.clipboard.writeText(ta.value); aviso('Código Pix copiado. Cole no app do seu banco.'); } catch { ta.select(); document.execCommand('copy'); aviso('Código copiado.'); } return; }
     if (t.dataset.sair != null) { await sb.auth.signOut(); aviso('Você saiu.'); location.hash = '#/'; return render(); }
     if (t.dataset.esqueci != null) {
