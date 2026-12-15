@@ -729,7 +729,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // ---------- parte 3: projeto completo gerado aqui no navegador (folha única A1), com marca d'água ----------
   const temCompleto = d => !!(d && d.leitura_ok && +d.testada > 0);
   function completoHtml(c, msg, adm) {
-    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde. Toque na folha para ampliar.</p>
+    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde e a planta humanizada, colorida e com móveis, com as opções de leiaute que passaram na conferência. Toque na folha para ampliar.</p>
 <div class="prev livre pre projc" id="projcf">${['Folha única A1 · Planta, cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
 <div id="projav"></div>
 <button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
@@ -791,7 +791,8 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       + (g.ajustes?.length ? `<div class="okk" style="margin-top:12px">Ajustes automáticos para a casa ficar dentro das regras:<ul>${g.ajustes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '')
       + (g.avisos?.length ? `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '');
     for (const [i, f] of g.folhas.entries()) {
-      const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
+      let fig = box.querySelector(`[data-f="${i}"]`);
+      if (!fig) { box.insertAdjacentHTML('beforeend', `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${esc(f.titulo || 'Folha ' + (i + 1))}</figcaption></figure>`); fig = box.querySelector(`[data-f="${i}"]`); }
       try { const src = await marcaDagua(f.svg); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
       catch (x) { console.error(x); const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; }
     }
@@ -803,7 +804,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
 <p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`;
-    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1) e arquivo do AutoCAD, sem marca d'água.</span></div>
+    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1), planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
