@@ -248,10 +248,10 @@ ${admBox}`;
       const its = await lojaItens();
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div class="lista">${its.map(it => `<a class="cx" href="#/loja/${esc(it.id)}"><div><b>${esc(it.titulo)}</b><div class="mut peq">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'} · ${esc(fichaTxt(it))}</div></div><span class="selo ${it.publicado ? 'ok' : 'av'}">${it.publicado ? 'Na loja' : 'Rascunho'}</span></a>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum projeto.</p></div>'}</div>`;
     }
-    const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
+    const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em,revisao').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
     // situação de cada pedido, na ordem do trabalho do dono
     const EST = { rev: ['Conferir', 'er', 'A conferência automática segurou: abra para ver o que falta'], med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Com o cliente', 'az', 'Cliente já vê e pode comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
-    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : emRev(p.dados) ? 'rev' : p.dados?.leitura_ok ? 'env' : 'med';
+    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : emRev(p) ? 'rev' : p.dados?.leitura_ok ? 'env' : 'med';
     const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { rev: 0, ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
     ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
     const n = k => ps.filter(p => p.k === k).length, faz = n('med');
@@ -522,11 +522,11 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 
   // ---------- meus projetos ----------
   const ST = { enviado: ['Recebido', 'av'], gerando: ['Engenheiro desenhando', 'av'], desenhando: ['Engenheiro desenhando', 'av'], ajuste: ['Falta uma informação', 'av'], pronto: ['Prévia pronta', 'ok'], rascunho: ['Rascunho', ''] };
-  const emRev = d => !!(d && d.revisao && !d.revisao.liberado);
-  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : emRev(p.dados) && p.status !== 'pronto' ? '<span class="selo av">Em conferência</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
+  const emRev = p => !!(p && p.revisao && !p.revisao.liberado);
+  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : emRev(p) && p.status !== 'pronto' ? '<span class="selo av">Em conferência</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
   rotas.meus = async () => {
     const u = await exigeConta('#/meus'); if (!u) return null;
-    const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
+    const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados,revisao').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
     const it = (data || []).map(p => `<a class="cx" href="#/p/${p.id}"><div><b>Pedido ${numPed(p.id)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')}</div></div>${selo(p)}</a>`).join('');
     return `<div class="form-top"><h1>Meus projetos</h1><button class="lk" data-sair>Sair</button></div><p class="mut peq" style="margin:0">${esc(u.email)}</p>
 <div class="lista">${it || '<div class="cx vazio"><p class="mut">Nenhum projeto ainda.</p></div>'}</div><a class="bt bt-p bt-w" href="#/novo">Novo projeto</a>`;
@@ -776,6 +776,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     }
     if (av) av.innerHTML = (g.revisao ? `<div class="alerta" style="margin-top:12px"><b>A conferência automática segurou este projeto. O cliente ainda não vê nem pode pagar.</b><ul>${(g.erros || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>Corrija em "Editar medidas" acima, ou libere assim mesmo.<div style="margin-top:8px"><button class="bt" data-liberar="${esc(id)}">Liberar para o cliente assim mesmo</button></div></div>` : '')
       + (g.liberado && g.erros?.length ? `<div class="alerta" style="margin-top:12px">Você liberou este projeto para o cliente mesmo com: ${g.erros.map(esc).join(' ')}</div>` : '')
+      + (g.ajustes?.length ? `<div class="okk" style="margin-top:12px">Ajustes automáticos para a casa ficar dentro das regras:<ul>${g.ajustes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '')
       + (g.avisos?.length ? `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '');
     for (const [i, f] of g.folhas.entries()) {
       const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
@@ -857,7 +858,7 @@ ${normaBox(Lx)}
   rotas.p = async id => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return '<div class="cx vazio"><p>Projeto não encontrado.</p></div>';
     const u = await exigeConta('#/p/' + id); if (!u) return null;
-    const { data: p } = await sb.from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em,liberado_em').eq('id', id).maybeSingle();
+    const { data: p } = await sb.from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em,liberado_em,revisao').eq('id', id).maybeSingle();
     if (!p) return '<div class="cx vazio"><h2>Projeto não encontrado</h2><p class="mut">Confira se entrou com a mesma conta que enviou o rascunho.</p><a class="bt" href="#/meus">Meus projetos</a></div>';
     const [c, admReal] = await Promise.all([cfg(), souAdm()]), adm = admReal && COMOCLI !== p.id, d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
     const vcli = admReal && COMOCLI === p.id ? `<section class="cx vcli"><b>Você está vendo como o cliente vê.</b><button class="bt" data-vcli="0">Voltar para a minha tela</button></section>` : '';
