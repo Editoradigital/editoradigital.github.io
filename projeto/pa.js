@@ -769,6 +769,11 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     if (!g) { box.querySelectorAll('.peq').forEach(q => q.textContent = 'Não consegui desenhar agora. Atualize a página ou fale com o engenheiro.'); return; }
     normaPreencher(g.norma);
     const av = $('#projav');
+    if (g.revisao) { // segurado: a tela inteira diz isso (selo, linha do tempo e a caixa do dono)
+      document.querySelectorAll('.selo').forEach(x => { if (/Projeto pronto/.test(x.textContent)) { x.className = 'selo av'; x.textContent = 'Em conferência'; } });
+      document.querySelectorAll('.linha li span').forEach(x => { if (/saiu na hora, já dentro/.test(x.textContent)) x.textContent = 'Seu projeto foi desenhado. O engenheiro está conferindo antes de mostrar.'; });
+      const ok = $('#okbox'); if (ok) { ok.classList.remove('ok-on'); const h = ok.querySelector('h2'), q = ok.querySelector('.ok-tt p'); if (h) h.textContent = 'O cliente ainda não vê este projeto'; if (q) q.textContent = 'A conferência automática segurou (veja o motivo acima). Corrija em Editar medidas ou libere assim mesmo.'; }
+    }
     // conferência automática: se o gerador não conseguiu deixar tudo certo sozinho, o cliente não vê nem paga; o dono vê o porquê
     if (g.revisao && (!g.folhas.length || COMOCLI)) {
       box.innerHTML = `<div class="okk" style="margin:0">O engenheiro está conferindo o seu projeto antes de mostrar. Ele fica pronto aqui na sua conta.</div>`;
