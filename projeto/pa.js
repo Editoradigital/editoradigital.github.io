@@ -250,12 +250,12 @@ ${admBox}`;
     }
     const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
     // situação de cada pedido, na ordem do trabalho do dono
-    const EST = { med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Com o cliente', 'az', 'Cliente já vê e pode comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
-    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : p.dados?.leitura_ok ? 'env' : 'med';
-    const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
+    const EST = { rev: ['Conferir', 'er', 'A conferência automática segurou: abra para ver o que falta'], med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Com o cliente', 'az', 'Cliente já vê e pode comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
+    const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : emRev(p.dados) ? 'rev' : p.dados?.leitura_ok ? 'env' : 'med';
+    const ps = (data || []).map(p => ({ ...p, k: est(p) })), ord = { rev: 0, ok: 0, med: 1, env: 2, prev: 3, pago: 4 };
     ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
     const n = k => ps.filter(p => p.k === k).length, faz = n('med');
-    const num = ['med', 'env', 'pago'].map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
+    const num = (n('rev') ? ['rev', 'med', 'env', 'pago'] : ['med', 'env', 'pago']).map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
     const card = p => { const d = p.dados || {}, [t, k, x] = EST[p.k];
       return `<a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span><span class="pc-x">${x}</span></div><span class="selo ${k}">${t}</span></a>`; };
     return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
@@ -522,7 +522,8 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 
   // ---------- meus projetos ----------
   const ST = { enviado: ['Recebido', 'av'], gerando: ['Engenheiro desenhando', 'av'], desenhando: ['Engenheiro desenhando', 'av'], ajuste: ['Falta uma informação', 'av'], pronto: ['Prévia pronta', 'ok'], rascunho: ['Rascunho', ''] };
-  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
+  const emRev = d => !!(d && d.revisao && !d.revisao.liberado);
+  const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : emRev(p.dados) && p.status !== 'pronto' ? '<span class="selo av">Em conferência</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
   rotas.meus = async () => {
     const u = await exigeConta('#/meus'); if (!u) return null;
     const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
@@ -767,7 +768,15 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id } }); g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
     if (!g) { box.querySelectorAll('.peq').forEach(q => q.textContent = 'Não consegui desenhar agora. Atualize a página ou fale com o engenheiro.'); return; }
     normaPreencher(g.norma);
-    const av = $('#projav'); if (av && g.avisos?.length) av.innerHTML = `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+    const av = $('#projav');
+    // conferência automática: se o gerador não conseguiu deixar tudo certo sozinho, o cliente não vê nem paga; o dono vê o porquê
+    if (g.revisao && (!g.folhas.length || COMOCLI)) {
+      box.innerHTML = `<div class="okk" style="margin:0">O engenheiro está conferindo o seu projeto antes de mostrar. Ele fica pronto aqui na sua conta.</div>`;
+      $('#pagar')?.remove(); document.querySelector('[data-vpdf]')?.remove(); return;
+    }
+    if (av) av.innerHTML = (g.revisao ? `<div class="alerta" style="margin-top:12px"><b>A conferência automática segurou este projeto. O cliente ainda não vê nem pode pagar.</b><ul>${(g.erros || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>Corrija em "Editar medidas" acima, ou libere assim mesmo.<div style="margin-top:8px"><button class="bt" data-liberar="${esc(id)}">Liberar para o cliente assim mesmo</button></div></div>` : '')
+      + (g.liberado && g.erros?.length ? `<div class="alerta" style="margin-top:12px">Você liberou este projeto para o cliente mesmo com: ${g.erros.map(esc).join(' ')}</div>` : '')
+      + (g.avisos?.length ? `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '');
     for (const [i, f] of g.folhas.entries()) {
       const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
       try { const src = await marcaDagua(f.svg); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
@@ -936,7 +945,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-liberar],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -950,6 +959,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
     if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
+    if (t.dataset.liberar) { ev.preventDefault(); t.disabled = true; t.textContent = 'Liberando…'; try { const { data } = await sb.functions.invoke('projeto-gera', { body: { pedido: t.dataset.liberar, liberar: true } }); if (!data?.ok) throw 0; aviso('Liberado. O cliente já vê o projeto.'); await render(); } catch { aviso('Não consegui liberar agora.'); t.disabled = false; t.textContent = 'Liberar para o cliente assim mesmo'; } return; }
     if (t.dataset.vcli != null) { ev.preventDefault(); COMOCLI = t.dataset.vcli === '1' ? pedidoDaTela() : false; await render(); scrollTo(0, 0); return; }
     if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
     if (t.dataset.ir) { ev.preventDefault(); const el = $('#' + t.dataset.ir); if (el) { el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
