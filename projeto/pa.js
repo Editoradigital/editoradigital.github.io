@@ -764,8 +764,15 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   }
   async function completoIni(id, d) {
     const box = $('#projcf'); if (!box) return;
-    let g = null;
-    try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id } }); g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
+    let g = null, pl = null;
+    try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id } }); pl = r.data?.pergunta_lote || null; g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
+    // o lote desenhado no rascunho é diferente do que foi digitado: o cliente escolhe antes de desenhar (nunca escolhemos sozinhos)
+    if (pl) {
+      const m = v => `${br(v.frente)} x ${br(v.fundo)} m`;
+      box.innerHTML = `<div class="alerta" style="margin:0"><b>Qual é a medida certa do lote?</b><p style="margin:6px 0 0">No rascunho o lote está com <b>${m(pl.desenho)}</b>, mas no formulário foi digitado <b>${m(pl.digitado)}</b>. Escolha a medida certa para desenharmos o projeto.</p>
+<div class="bts2" style="margin-top:10px"><button class="bt bt-p" data-lote="desenho" data-ped="${esc(id)}">Vale o rascunho (${m(pl.desenho)})</button><button class="bt" data-lote="digitado" data-ped="${esc(id)}">Vale o digitado (${m(pl.digitado)})</button></div></div>`;
+      $('#pagar')?.remove(); document.querySelector('[data-vpdf]')?.remove(); return;
+    }
     if (!g) { box.querySelectorAll('.peq').forEach(q => q.textContent = 'Não consegui desenhar agora. Atualize a página ou fale com o engenheiro.'); return; }
     normaPreencher(g.norma);
     const av = $('#projav');
@@ -951,7 +958,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-liberar],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -965,6 +972,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
     if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
+    if (t.dataset.lote && t.dataset.ped) { ev.preventDefault(); t.disabled = true; t.textContent = 'Salvando…'; try { const { data } = await sb.functions.invoke('ler-rascunho', { body: { pedido: t.dataset.ped, acao: 'lote', escolha: t.dataset.lote } }); if (!data?.ok) throw 0; aviso('Medida do lote salva. Desenhando o projeto.'); await render(); } catch { aviso('Não consegui salvar agora. Tente de novo.'); t.disabled = false; t.textContent = 'Tentar de novo'; } return; }
     if (t.dataset.liberar) { ev.preventDefault(); t.disabled = true; t.textContent = 'Liberando…'; try { const { data } = await sb.functions.invoke('projeto-gera', { body: { pedido: t.dataset.liberar, liberar: true } }); if (!data?.ok) throw 0; aviso('Liberado. O cliente já vê o projeto.'); await render(); } catch { aviso('Não consegui liberar agora.'); t.disabled = false; t.textContent = 'Liberar para o cliente assim mesmo'; } return; }
     if (t.dataset.vcli != null) { ev.preventDefault(); COMOCLI = t.dataset.vcli === '1' ? pedidoDaTela() : false; await render(); scrollTo(0, 0); return; }
     if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
