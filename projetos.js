@@ -52,3 +52,22 @@
 <p class="muted">Área separada da livraria. Cada projeto abre na página dele, sem mexer na loja.</p>
 <div class="proj-g">${PROJ.map(card).join('')}${(typeof isDono === 'function' && isDono()) ? card({ id: 'rv', nome: 'Projeto padrão prefeitura', txt: 'Rio Verde: questionário, foto do rascunho e pré-projeto na hora.', url: '#/projetos/rv', cor: '#c0392b', ic: '<path d="M3 21V9l9-6 9 6v12z"/><path d="M9 21v-6h6v6"/>' }).replace(' target="_blank" rel="noopener"', '') + card({ id: 'pub', nome: 'Projeto arquitetônico (público)', txt: 'Pedidos dos clientes, prévia, pagamento de R$ 500 e ajustes (WhatsApp, abrir ao público).', url: '#/projeto/admin', cor: '#1f8f4e', ic: '<path d="M3 21V9l9-6 9 6v12z"/><path d="M12 13v5M9.5 15.5h5"/>' }).replace(' target="_blank" rel="noopener"', '') : ''}</div>${await listaPdfs()}</div>`;
 })();
+// Pré-projeto do Modo dono (#/projetos/rv): o código não fica mais no site; vem do servidor (função projeto-gera) só para o dono logado.
+(function () {
+  let carga = null;
+  function rv() {
+    if (window.__rv || carga) return carga;
+    if (!(typeof isDono === 'function' && isDono()) || !window.__sb) return null;
+    carga = (async () => {
+      try {
+        const { data, error } = await window.__sb.functions.invoke('projeto-gera', { body: { codigo: true } });
+        if (error || typeof data !== 'string' || !data.includes('__rv')) throw error || new Error('sem código');
+        const s = document.createElement('script'); s.textContent = data; document.head.appendChild(s);
+        if (/^#\/projetos\/rv/.test(location.hash)) dispatchEvent(new HashChangeEvent('hashchange'));
+      } catch (e) { console.error(e); carga = null; }
+    })();
+    return carga;
+  }
+  addEventListener('hashchange', () => { if (/^#\/projetos/.test(location.hash)) rv(); });
+  let n = 0; const t = setInterval(() => { if (window.__rv || ++n > 20) return clearInterval(t); if (/^#\/projetos/.test(location.hash) && window.__sb) rv(); }, 500);
+})();

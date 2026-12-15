@@ -588,27 +588,24 @@ ${L.area ? normaBox(L) : ''}
     if (d.leitura_ok) return adm ? `<section class="cx" id="leitura">${leituraResumo(d.leitura_ok, d)}</section>` : '';
     return '<section class="cx" id="leitura" hidden><div id="leibox"></div></section>';
   }
-  // parte 2: a norma de Rio Verde aplicada às medidas conferidas (roda aqui no navegador)
-  function normaCalc(d) {
-    const N = window.__norma, l = d.leitura_ok; if (!N || !l || !(+d.testada > 0)) return null;
-    const le = +d.lado_esq || 0, ld = +d.lado_dir || le;
-    try { return N.ajustar({ fr: +d.testada, prof: Math.min(le, ld) || le, area: +d.area_lote || +d.testada * le }, l); } catch (x) { console.error(x); return null; }
-  }
-  function normaPedHtml(d) {
-    const r = normaCalc(d); if (!r) return '';
-    const q = r.quadro, c = r.casa;
-    const tx = [[br(q.to, 0) + '%', 'Ocupação do lote (máximo 70%)'], [br(q.perm, 0) + '%', 'Área de grama ou terra (mínimo 20%)'], [br(c.largura) + ' x ' + br(c.comprimento) + ' m', `Casa no chão, ${br(c.area, 1)} m²`], [br(r.rec.frente) + ' m', 'Livre na frente da casa']];
-    return `<section class="cx" id="norma"><h2>O que ajustamos pela lei de Rio Verde</h2>
-${r.lista.length ? `<p class="mut peq" style="margin:0 0 10px">Você não precisa desenhar de novo. O projeto já sai assim.</p><div class="cor">${r.lista.map(i => `<article><h3>${esc(i.t)}</h3><p>${esc(i.d)}</p></article>`).join('')}</div>` : '<p>Seu rascunho já está dentro da lei de Rio Verde. Não precisamos mudar nada.</p>'}
-${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+  // parte 2: a norma de Rio Verde aplicada às medidas conferidas (calculada no servidor, função projeto-gera)
+  function normaPedHtml() { return '<section class="cx" id="norma" hidden></section>'; }
+  function normaPreencher(r) {
+    const sec = $('#norma'); if (!sec || !r) return;
+    const q = r.quadro || {}, c = r.casa || {}, lista = r.lista || [], confere = r.confere || [], inclui = r.inclui || [];
+    const tx = [[br(q.to, 0) + '%', 'Ocupação do lote (máximo 70%)'], [br(q.perm, 0) + '%', 'Área de grama ou terra (mínimo 20%)'], [br(c.largura) + ' x ' + br(c.comprimento) + ' m', `Casa no chão, ${br(c.area, 1)} m²`], [br(r.rec?.frente) + ' m', 'Livre na frente da casa']];
+    sec.innerHTML = `<h2>O que ajustamos pela lei de Rio Verde</h2>
+${lista.length ? `<p class="mut peq" style="margin:0 0 10px">Você não precisa desenhar de novo. O projeto já sai assim.</p><div class="cor">${lista.map(i => `<article><h3>${esc(i.t)}</h3><p>${esc(i.d)}</p></article>`).join('')}</div>` : '<p>Seu rascunho já está dentro da lei de Rio Verde. Não precisamos mudar nada.</p>'}
+${confere.length ? `<div class="alerta">O engenheiro confere:<ul>${confere.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
 <div class="regras" style="margin-top:12px">${tx.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>
-<p class="peq" style="margin:12px 0 4px"><b>Também vai no projeto</b></p><ul class="peq" style="margin:0;padding-left:18px">${r.inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`;
+<p class="peq" style="margin:12px 0 4px"><b>Também vai no projeto</b></p><ul class="peq" style="margin:0;padding-left:18px">${inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    sec.hidden = false;
   }
   function leituraResumo(l, d = {}) {
     const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
-    const fonte = d.leitura_fonte || (window.__planta?.auto(l) ? 'padrao' : 'manual');
+    const fonte = d.leitura_fonte || 'manual';
     const nota = fonte === 'foto' ? '<p class="lei-adm"><b>Lido da foto do rascunho.</b> Confira com a foto antes do OK.</p>'
-      : fonte === 'padrao' ? `<p class="lei-adm"><b>Leitura pendente.</b> Saiu o layout padrão (${esc(__planta.PADRAO)}), dentro do lote. ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'A leitura da foto ainda não está ligada. Confira as medidas.'}</p>` : '';
+      : fonte === 'padrao' ? `<p class="lei-adm"><b>Leitura pendente.</b> Saiu o layout padrão do questionário, dentro do lote. ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'A leitura da foto ainda não está ligada. Confira as medidas.'}</p>` : '';
     return `<div class="form-top" style="margin:0"><h2>Medidas da casa</h2><button class="bt bt-sm" data-lei="mudar">Editar medidas</button></div>${nota}
 <p class="mut peq" style="margin:0 0 10px">Casa de ${br(l.casa?.largura)} x ${br(l.casa?.comprimento)} m · ${c.length} cômodos · ${br(tot)} m² somando os cômodos${l.garagem?.tem ? ` · garagem para ${l.garagem.vagas || 1} carro${(l.garagem.vagas || 1) > 1 ? 's' : ''}` : ''}</p>
 <div class="lei-res">${c.map(x => `<div><b>${esc(x.nome)}</b><span>${br(x.largura)} x ${br(x.comprimento)} m</span></div>`).join('')}</div>${d.leitura_pendente || fonte === 'foto' ? '<div class="bts2" style="margin-top:12px"><button class="bt" data-lei="foto">Ler a foto de novo</button></div>' : ''}`;
@@ -616,7 +613,8 @@ ${r.confere.length ? `<div class="alerta">O engenheiro confere:<ul>${r.confere.m
   // projeto completo gerado sozinho: a função lê a foto (Gemini, se a chave estiver ligada);
   // sem chave, ou se a leitura falhar, fica a planta padrão do questionário (planta.js), dentro do lote.
   async function gerarProjeto(id, d, forcar = false) {
-    const padrao = window.__planta?.gerar(d || {}) || null;
+    let padrao = null; // planta padrão do questionário, feita no servidor
+    try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id, padrao: true } }); padrao = r.data?.padrao || null; } catch { }
     try {
       const { data, error } = await sb.functions.invoke('ler-rascunho', { body: { pedido: id, acao: 'gerar', padrao, forcar } });
       if (error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui gerar agora.'); }
@@ -728,7 +726,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     if (a === 'mais') { LEI.l.comodos.push({ nome: 'Cômodo', tipo: 'outro', largura: 0, comprimento: 0, x: 0, y: 0, janelas: [], portas: 1 }); leituraForm(); const r = [...document.querySelectorAll('.lei-c')].pop(); r?.querySelector('[name=nome]')?.select(); }
   }
   // ---------- parte 3: projeto completo gerado aqui no navegador (folha única A1), com marca d'água ----------
-  const temCompleto = d => !!(d && d.leitura_ok && window.__completo && window.__rv && normaCalc(d));
+  const temCompleto = d => !!(d && d.leitura_ok && +d.testada > 0);
   function completoHtml(c, msg, adm) {
     return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde. Toque na folha para ampliar.</p>
 <div class="prev livre pre projc" id="projcf">${['Folha única A1 · Planta, cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
@@ -736,17 +734,12 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
 <button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
 <div style="margin-top:12px">${c?.whatsapp ? `<a class="bt bt-z" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, msg.replace('Tenho uma dúvida:', 'Quero pedir um ajuste no projeto:')))}">${IZ}Pedir ajuste ao engenheiro</a>` : ''}</div></section>`;
   }
-  async function marcaDagua(svg, nome) {
+  async function marcaDagua(svg) { // a marca d'água já vem dentro do SVG (servidor); aqui só vira imagem
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
       const im = new Image(); im.src = url; await im.decode();
       const W = 3600, H = Math.round(W * 594 / 841), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
-      const txt = (String(nome || '').trim().toUpperCase() + ' · WF ENGENHARIA').replace(/^ · /, '');
-      g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 7); g.font = '800 64px system-ui, Arial, sans-serif'; g.fillStyle = 'rgba(31,95,168,0.20)'; g.textAlign = 'center';
-      const tw = g.measureText(txt).width + 260;
-      for (let y = -H; y <= H; y += 300) for (let x = -W - ((y / 300) % 2 ? tw / 2 : 0); x <= W; x += tw) g.fillText(txt, x, y);
-      g.restore();
       const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.86)); if (!b) throw 0;
       return URL.createObjectURL(b);
     } finally { URL.revokeObjectURL(url); }
@@ -768,16 +761,17 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     } catch (x) { aviso(x.message || 'Não consegui montar o PDF.'); }
     finally { btn.disabled = false; btn.innerHTML = txt; }
   }
-  async function completoIni(d) {
+  async function completoIni(id, d) {
     const box = $('#projcf'); if (!box) return;
-    let g;
-    try { g = window.__completo.gerar({ ...d, cpf: cpfMask(d.cpf), calcada: d.calcada || 2.5 }, normaCalc(d)); } catch (x) { console.error(x); }
+    let g = null;
+    try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id } }); g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
     if (!g) { box.querySelectorAll('.peq').forEach(q => q.textContent = 'Não consegui desenhar agora. Atualize a página ou fale com o engenheiro.'); return; }
-    const av = $('#projav'); if (av && g.M.avisos.length) av.innerHTML = `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.M.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+    normaPreencher(g.norma);
+    const av = $('#projav'); if (av && g.avisos?.length) av.innerHTML = `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
     for (const [i, f] of g.folhas.entries()) {
       const fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
-      try { await window.__rv.logo?.(); const src = await marcaDagua(window.__rv.svg(f.D), d.proprietario); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
-      catch (x) { console.error(x); try { const nm = (String(d.proprietario || '').trim().toUpperCase() + ' · WF ENGENHARIA').replace(/^ · /, ''); fig.insertAdjacentHTML('afterbegin', `<div class="wmsvg" data-wm="${esc(Array(12).fill(nm).join('     '))}">${window.__rv.svg(f.D)}</div>`); fig.querySelector('.peq')?.remove(); } catch (y) { const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; } }
+      try { const src = await marcaDagua(f.svg); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
+      catch (x) { console.error(x); const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; }
     }
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
@@ -809,15 +803,13 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     } catch (x) { aviso(x.message || 'Não consegui baixar.'); }
     finally { btn.disabled = false; btn.innerHTML = txt; }
   }
-  function preProjeto(d) {
+  async function preProjeto(pedir) { // { pedido: id } ou { exemplo: lote }; o desenho sai do servidor (projeto-gera)
     const box = $('#preproj figure'); if (!box) return;
     try {
-      const rv = window.__rv; if (!rv) throw 0;
-      const dd = { ...d, cpf: cpfMask(d.cpf), calcada: d.calcada || 2.5 };
-      const { D } = rv.folha(dd, rv.calc(dd)), svg = rv.svg(D);
+      const { data } = await sb.functions.invoke('projeto-gera', { body: pedir }); const svg = data?.pre; if (!svg) throw 0;
+      if (!box.isConnected) return;
       box.querySelector('.peq')?.remove(); box.insertAdjacentHTML('afterbegin', svg); box.dataset.svg = '1';
-      const L = dd.testada && dd.lado_esq ? rv.lote(dd) : null;
-      if (L) { // recorte da implantação, maior, antes da folha inteira
+      if (data.lote) { // recorte da implantação, maior, antes da folha inteira
         const fig = document.createElement('figure'); fig.dataset.svg = '1';
         fig.innerHTML = svg.replace('viewBox="0 0 841 594"', 'viewBox="35 12 600 410"') + '<figcaption>Implantação do seu lote</figcaption>';
         box.parentNode.insertBefore(fig, box);
@@ -825,11 +817,26 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     } catch { const q = box.querySelector('.peq'); if (q) q.textContent = 'Não consegui montar o pré-projeto agora. Atualize a página.'; }
   }
 
+  // foto(s) do rascunho do cliente, só para o engenheiro logado (a tabela projetos_fotos só abre para o admin e para o dono do pedido)
+  async function verRascunho(id, btn) {
+    const box = $('#rascbox'); if (!box) return;
+    if (box.dataset.ok) { box.hidden = !box.hidden; btn.textContent = box.hidden ? 'Ver rascunho' : 'Esconder'; return; }
+    btn.disabled = true; btn.textContent = 'Abrindo…';
+    try {
+      const { data, error } = await sb.from('projetos_fotos').select('id,img').eq('pedido_id', id).order('criado_em').limit(4);
+      if (error) throw error;
+      const fotos = (data || []).filter(f => /^data:image\/(jpeg|png|webp);base64,/.test(String(f.img || '')));
+      box.innerHTML = fotos.length ? fotos.map((f, i) => `<a href="${esc(f.img)}" data-zoom><img src="${esc(f.img)}" alt="Rascunho ${i + 1} do cliente"></a>`).join('') : '<p class="mut peq">O cliente não mandou foto.</p>';
+      box.dataset.ok = '1'; btn.textContent = 'Esconder';
+    } catch { aviso('Não consegui abrir a foto agora.'); btn.textContent = 'Ver rascunho'; }
+    finally { btn.disabled = false; }
+  }
+
   // exemplo aberto: o que o cliente recebe na hora (lote 12 x 30)
   rotas.exemplo = async b => {
     const Lx = (b && lerTerreno(decodeURIComponent(b))) || { fr: 12, fu: 12, e: 30, d: 30, area: 360 };
     const d = { testada: Lx.fr, fundo: Lx.fu, lado_esq: Lx.e, lado_dir: Lx.d, area_lote: Lx.area, garagem: 'descoberta', proprietario: 'Seu nome', rua: 'Rua do seu lote', quadra: '10', lote: '05', bairro: 'Seu bairro', conf_esq: 'Lote 04', conf_dir: 'Lote 06', conf_fundo: 'Lote 12', calcada: 2.5, tipo: 'terrea' };
-    _pos.push(() => preProjeto(d));
+    _pos.push(() => preProjeto({ exemplo: { fr: Lx.fr, fu: Lx.fu, e: Lx.e, d: Lx.d, area: Lx.area } }));
     return `<div class="form-top"><h1>Exemplo de pré-projeto</h1><a href="#/">Voltar</a></div>
 <p class="mut" style="margin:0 0 12px">É isto que aparece na hora em que você envia o rascunho, já com as medidas do seu lote. Toque na folha para ampliar.</p>
 <section class="cx"><div class="prev pre" id="preproj"><figure><p class="peq">Montando…</p><figcaption>Folha A1 · pré-projeto de exemplo</figcaption></figure></div></section>
@@ -855,8 +862,8 @@ ${normaBox(Lx)}
     if (p.status === 'ajuste') corpo = `<section class="cx"><h2>Falta uma informação</h2><p>${esc(p.obs || 'O engenheiro vai falar com você pelo WhatsApp.')}</p>${zapBtn(c, msg, 'Responder no WhatsApp')}</section>`;
     else if (p.status !== 'pronto') {
       const auto = temCompleto(d), ver = auto; // 14/12/2026 (escolha do Willian): o cliente vê, paga e baixa na hora, sem esperar o OK
-      corpo = leituraHtml(d, adm) + (d.leitura_ok ? normaPedHtml(d) : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
-      _pos.push(() => ver ? completoIni(d) : preProjeto(d)); if (!p.pago_em) _pos.push(() => leituraIni(p));
+      corpo = leituraHtml(d, adm) + (d.leitura_ok ? normaPedHtml() : '') + esperando(p, c, d, msg, adm) + (ver ? (adm && !p.pago_em ? okHtml(p) : compraHtml(p, c, msg, valor)) : '');
+      _pos.push(() => ver ? completoIni(p.id, d) : preProjeto({ pedido: p.id })); if (!p.pago_em) _pos.push(() => leituraIni(p));
       if (ver && !p.pago_em && !admReal) _pos.push(() => vigiar(p.id));
     }
     else {
@@ -879,7 +886,9 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
     }
-    return vcli + cab + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
+    // só o engenheiro (admin): botão para ver a foto do rascunho que o cliente mandou (conferir se não é brincadeira)
+    const rasc = adm ? `<section class="cx" id="rascadm"><div class="form-top" style="margin:0"><h2>Rascunho do cliente</h2><button class="bt bt-sm" data-rasc="${esc(p.id)}">Ver rascunho</button></div><div id="rascbox" class="rasc-fotos"></div></section>` : '';
+    return vcli + cab + rasc + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
   };
   function vigiar(id) {
     if (vigia) clearInterval(vigia); let n = 0;
@@ -927,7 +936,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -940,6 +949,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
+    if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
     if (t.dataset.vcli != null) { ev.preventDefault(); COMOCLI = t.dataset.vcli === '1' ? pedidoDaTela() : false; await render(); scrollTo(0, 0); return; }
     if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
     if (t.dataset.ir) { ev.preventDefault(); const el = $('#' + t.dataset.ir); if (el) { el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
