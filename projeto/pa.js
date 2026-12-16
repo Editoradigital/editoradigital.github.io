@@ -249,7 +249,7 @@ ${admBox}`;
   rotas.admin = async aba => {
     const u = await exigeConta('#/admin'); if (!u) return null;
     if (!(await souAdm())) return '<div class="cx vazio"><h2>Só para o dono</h2><a class="bt" href="#/">Voltar</a></div>';
-    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a><a href="#/admin/pdfs" class="${aba === 'pdfs' ? 'on' : ''}">Meus PDFs</a></div>`;
+    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' || aba === 'pdfs' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a><a href="#/admin/pdfs" class="${aba === 'pdfs' ? 'on' : ''}">Meus PDFs</a></div>`;
     if (aba === 'pdfs') {
       let rows = []; try { const { data } = await sb.from('projetos_arq').select('id,nome,descricao,atualizado_em').order('atualizado_em', { ascending: false }); rows = data || []; } catch { rows = []; }
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<p class="mut peq">Projetos em PDF guardados no site. Só você vê.</p><div class="lista">${rows.map(r => `<button class="cx" data-pdfarq="${esc(r.id)}" style="text-align:left;width:100%"><div><b>${esc(r.nome)}</b><div class="mut peq">${esc(r.descricao || '')}</div></div><span class="selo az">Abrir PDF</span></button>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum PDF ainda.</p></div>'}</div>`;
