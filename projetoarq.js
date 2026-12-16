@@ -350,11 +350,10 @@ ${p.pago_em ? '' : '<p class="pa-dica">Prévia com marca d\'água e em tamanho m
     } catch { aviso('Não consegui salvar. Entre como dono e tente de novo.'); btn.disabled = false; }
   });
 
-  // O público usa o site próprio (/projeto/). Aqui fica só o painel do dono.
+  // Projeto arquitetônico saiu da Editora: tudo (inclusive o painel do dono) abre no site próprio.
   const SITE_PROJ = '/projeto/';
   R.projeto = async (qs, a, b) => {
-    if (a === 'admin') return telaAdmin();
-    location.replace(SITE_PROJ + (a === 'meus' ? '#/meus' : a === 'p' && b ? '#/p/' + b : '#/'));
+    location.replace(SITE_PROJ + (a === 'admin' ? '#/admin' : a === 'meus' ? '#/meus' : a === 'p' && b ? '#/p/' + b : '#/'));
     return '<p class="muted" style="padding:30px;text-align:center">Abrindo…</p>';
   };
   window.__paLerLote = lerLote; window.__paRegras = regras;

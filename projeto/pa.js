@@ -1,5 +1,5 @@
 // Site "Projeto Arquitetônico": pedido público de projeto padrão Prefeitura de Rio Verde.
-// Mesmo banco (Supabase) e mesmo pagamento (função mp-projeto, Mercado Pago) do site Editora Digital.
+// Mesmo banco (Supabase) e mesmo pagamento (função mp-projeto, Mercado Pago) da WF Engenharia.
 // Rotas: #/ (início), #/novo (formulário em 3 etapas), #/entrar, #/meus, #/p/<id> (pedido, prévia, pagamento, download).
 (function () {
   'use strict';
@@ -249,7 +249,11 @@ ${admBox}`;
   rotas.admin = async aba => {
     const u = await exigeConta('#/admin'); if (!u) return null;
     if (!(await souAdm())) return '<div class="cx vazio"><h2>Só para o dono</h2><a class="bt" href="#/">Voltar</a></div>';
-    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a></div>`;
+    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a><a href="#/admin/pdfs" class="${aba === 'pdfs' ? 'on' : ''}">Meus PDFs</a></div>`;
+    if (aba === 'pdfs') {
+      let rows = []; try { const { data } = await sb.from('projetos_arq').select('id,nome,descricao,atualizado_em').order('atualizado_em', { ascending: false }); rows = data || []; } catch { rows = []; }
+      return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<p class="mut peq">Projetos em PDF guardados no site. Só você vê.</p><div class="lista">${rows.map(r => `<button class="cx" data-pdfarq="${esc(r.id)}" style="text-align:left;width:100%"><div><b>${esc(r.nome)}</b><div class="mut peq">${esc(r.descricao || '')}</div></div><span class="selo az">Abrir PDF</span></button>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum PDF ainda.</p></div>'}</div>`;
+    }
     if (aba === 'loja') {
       const its = await lojaItens();
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div class="lista">${its.map(it => `<a class="cx" href="#/loja/${esc(it.id)}"><div><b>${esc(it.titulo)}</b><div class="mut peq">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'} · ${esc(fichaTxt(it))}</div></div><span class="selo ${it.publicado ? 'ok' : 'av'}">${it.publicado ? 'Na loja' : 'Rascunho'}</span></a>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum projeto.</p></div>'}</div>`;
@@ -538,6 +542,16 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
 <div class="lista">${it || '<div class="cx vazio"><p class="mut">Nenhum projeto ainda.</p></div>'}</div><a class="bt bt-p bt-w" href="#/novo">Novo projeto</a>`;
   };
 
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pdfarq]'); if (!b) return;
+    const sel = b.querySelector('.selo'), t = sel.textContent; sel.textContent = 'Abrindo…';
+    try {
+      const { data, error } = await sb.from('projetos_arq').select('arquivo,chave,nome').eq('id', b.dataset.pdfarq).single();
+      if (error || !data) throw new Error('Sem acesso a este PDF.');
+      const pdf = await abrirBin(data.arquivo, data.chave);
+      baixar(new Blob([pdf], { type: 'application/pdf' }), String(data.nome || 'projeto').replace(/[^\w.-]+/g, '_') + '.pdf');
+    } catch (x) { aviso(x.message || 'Não consegui abrir o PDF.'); } finally { sel.textContent = t; }
+  });
   // ---------- arquivos cifrados ----------
   const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
   const absArq = a => /^https?:/.test(a) ? a : ARQ + String(a).replace(/^\/+/, '');

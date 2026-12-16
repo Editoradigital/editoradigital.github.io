@@ -170,7 +170,7 @@ const IC = {
 // ---------- layout ----------
 function moldura() {
   $('#bcat').innerHTML = '<option value="">Todos</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
-  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a>${(window.__projAberto || isDono()) ? '<a href="/projeto/">Projeto arquitetônico</a>' : ''}<a href="/medicao-obra/">Medição de Obra</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
+  $('#strip').innerHTML = `<a href="#/publicar" class="bt-publicar so-cel">Publique seu livro</a><a href="#/">${IC.casa} Início</a><a href="#/catalogo">${IC.menu} Todos</a><a href="#/academia">Academia</a><a href="/medicao-obra/">Medição de Obra</a><a href="#/catalogo?cat=infantil">Infantil</a>` + CATS.filter(c => c[0] !== 'infantil').map(c => `<a href="#/catalogo?cat=${c[0]}">${c[1]}</a>`).join('');
   marcarAba(location.hash || '#/');
   const s = sessao();
   $('#conta').innerHTML = s ? `<small>Olá, ${s.role === 'dono' ? 'dono' : 'cliente'}</small><b>Minha conta</b>` : '<small>Olá, faça login</small><b>Conta</b>';
@@ -199,7 +199,7 @@ R[''] = async () => {
   const vit = b => `<a class="vbook" href="#/livro/${b.id}">${coverHtml(b)}<strong>${esc(b.title)}</strong>${precoHtml(b)}</a>`;
   const meio = adultos.length; const pr = ([nome, sub, cs, bs]) => prateleira([cs[0], nome], bs, '', sub, cs.length > 1 ? '#/catalogo' : undefined);
   return `${destaques.length > 2 ? `<section class="vitrine mini"><div class="aurora"><i></i><i></i><i></i></div><div class="v-top"><span class="live"><i></i> Destaques</span><a href="#/catalogo" class="v-all">Ver todos ›</a></div><div class="marquee"><div class="trilho">${destaques.map(vit).join('')}${destaques.map(vit).join('')}</div></div></section>` : ''}
-  ${(window.__projAberto || isDono()) ? `<a class="hm-proj" href="/projeto/"><span class="hp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span><span class="hp-tx"><b>Projeto arquitetônico</b><span>Desenhe sua casa no papel. A gente entrega o projeto no padrão da prefeitura da sua cidade.</span></span><span class="hp-bt">Começar</span></a>` : ''}
+  
   ${adultos.slice(0, meio).map(pr).join('')}
   ${adultos.slice(meio).map(pr).join('')}
   ${kids.length ? `<div class="zona-kids"><div class="zk-tit">Espaço Infantil<span>Histórias ilustradas para ler com as crianças</span></div><div class="marquee kmq"><div class="trilho">${kids.map(cartao).join('')}${kids.map(cartao).join('')}</div></div><p style="margin:2px 0 8px"><a class="v-all2" href="#/catalogo?cat=infantil">Ver todas as histórias ›</a></p></div>` : ''}
@@ -360,7 +360,7 @@ R.conta = async () => {
   const contato = await getContato();
   const temEnvios = await (window.__autTem ? window.__autTem().catch(() => false) : false);
   const mpc = s.role !== 'dono' && window.__mpPill ? await window.__mpPill('conta').catch(() => '') : '';
-  return `${mpc ? `<div class="mp-topo">${mpc}</div>` : ''}<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}${temEnvios ? '<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a>' : ''}${window.__projAberto || s.role === 'dono' ? '<a class="btn sm ghost" href="/projeto/#/meus">Projeto arquitetônico</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
+  return `${mpc ? `<div class="mp-topo">${mpc}</div>` : ''}<section><h1>Minha conta</h1><div class="conta-bar"><span class="small muted">${/@/.test(s.cpfMask || '') ? '' : 'CPF '}${esc(s.cpfMask)}</span>${s.role === 'dono' ? '<a class="btn sm ghost" href="#/admin">Painel do dono</a>' : ''}${temEnvios ? '<a class="btn sm ghost" href="#/meus-livros">Meus livros publicados</a>' : ''}<a class="btn sm sair" href="#/sair">Sair da conta</a></div>
   <form class="card" id="fent">${entregaHtml(contato, 'Receber avisos de liberação por')}<button class="btn sm">Salvar preferência</button></form><h2>Minha biblioteca</h2>
   ${bs.length ? `<div class="bib">${bs.map(b => `<div class="book">${coverHtml(b)}<strong>${esc(b.title)}</strong><div class="acoes"><a class="btn sm" href="#/ler/${b.id}">Ler</a><button class="btn ghost sm" data-dl="${b.id}">Baixar PDF</button>${bonusBt(b)}</div></div>`).join('')}</div>` : '<p class="muted">Nenhum livro liberado ainda.</p>'}
   <h2>Pedidos</h2><table class="tbl"><tr><th>Pedido</th><th>Total</th><th>Status</th><th></th></tr>${os.map(o => `<tr><td>${o.id.slice(-6).toUpperCase()}</td><td>${brl(o.totalCents)}</td><td>${o.status === 'pago' ? 'Pago ✓' : 'Aguardando'}</td><td><a href="#/pagar/${o.id}">ver</a></td></tr>`).join('') || '<tr><td colspan="4">Nenhum pedido.</td></tr>'}</table></section>`;
