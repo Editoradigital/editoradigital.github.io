@@ -816,6 +816,35 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       try { const src = await marcaDagua(f.svg); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
       catch (x) { console.error(x); const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; }
     }
+    r3dIni(id);
+  }
+  // 3D realista pelo Gemini (teste do dono, pedido do Eng. Willian em 16/12/2026). O servidor desenha só a geometria do 3D (sem nome,
+  // CPF ou endereço), aqui vira PNG e o Gemini devolve a mesma casa com cara de foto. O cliente ainda não vê esta caixa.
+  async function r3dIni(id) {
+    if (!(await souAdm()) || COMOCLI === id || $('#r3d')) return;
+    const box = $('#projcf'); if (!box) return;
+    box.insertAdjacentHTML('afterend', `<section class="cx" id="r3d" style="margin-top:14px"><h2 style="margin-top:0">3D realista (teste, só você vê)</h2>
+<p class="mut peq" style="margin:0 0 10px">O Gemini transforma o 3D desenhado deste pedido numa imagem com cara de foto, mantendo portas, janelas e volumes. Usa a chave grátis do Gemini. O cliente ainda não vê.</p>
+<div class="bts2"><button class="bt bt-p" data-r3d="${esc(id)}">Gerar 3D realista</button></div><div class="r3dout" style="margin-top:12px"></div></section>`);
+    try { const { data } = await sb.functions.invoke('render-3d', { body: { pedido: id, acao: 'ultimo' } }); if (data?.ultimo?.img) r3dMostra(data.ultimo.img, `Último gerado (${esc(data.ultimo.modelo || 'Gemini')})`); } catch { }
+  }
+  function r3dMostra(img, legenda) {
+    const o = $('#r3d .r3dout'); if (o) o.innerHTML = `<figure style="margin:0"><a data-zoom href="${img}"><img alt="3D realista" src="${img}" style="width:100%;border-radius:8px" draggable="false"></a><figcaption class="mut peq">${legenda}</figcaption></figure>`;
+  }
+  async function r3dGerar(id, t) {
+    const o = $('#r3d .r3dout'); t.disabled = true; t.textContent = 'Desenhando o 3D…';
+    try {
+      const { data: s } = await sb.functions.invoke('render-3d', { body: { pedido: id, acao: 'svg' } });
+      if (!s?.svg) throw new Error(s?.error || 'Não consegui desenhar o 3D.');
+      const url = URL.createObjectURL(new Blob([s.svg], { type: 'image/svg+xml' })); let png;
+      try { const im = new Image(); im.src = url; await im.decode(); const W = 1600, H = Math.round(W * 594 / 841), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H); png = cv.toDataURL('image/png'); } finally { URL.revokeObjectURL(url); }
+      if (o) o.innerHTML = `<figure style="margin:0"><img alt="3D desenhado" src="${png}" style="width:100%;border-radius:8px;opacity:.55"><figcaption class="mut peq">O Gemini está fazendo a foto a partir deste desenho. Pode levar até 1 minuto.</figcaption></figure>`;
+      t.textContent = 'Gemini trabalhando…';
+      const { data, error } = await sb.functions.invoke('render-3d', { body: { pedido: id, acao: 'foto', png, simples: !!s.simples } });
+      if (data?.img) { r3dMostra(data.img, `Feito agora pelo ${esc(data.modelo || 'Gemini')} em ${Math.round((data.ms || 0) / 1000)} s`); t.textContent = 'Gerar outro'; t.disabled = false; return; }
+      let msg = data?.error; if (!msg && error?.context) { try { msg = (await error.context.json())?.error; } catch { } }
+      throw new Error(msg || 'O Gemini não devolveu a imagem agora.');
+    } catch (x) { if (o) o.insertAdjacentHTML('beforeend', `<div class="alerta" style="margin-top:10px">${esc(x?.message || 'Não consegui agora.')}</div>`); t.disabled = false; t.textContent = 'Tentar de novo'; }
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
   function compraHtml(p, c, msg, valor) {
@@ -979,7 +1008,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-r3d],[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -990,6 +1019,7 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     }
     if (t.dataset.nav) { ev.preventDefault(); if (location.hash.replace(/^#\/?/, '') === '') { $('#' + t.dataset.nav)?.scrollIntoView({ behavior: 'smooth' }); } else { _rolarPara = t.dataset.nav; location.hash = '#/'; } return; }
     if (t.dataset.zoom != null) { ev.preventDefault(); const z = document.createElement('div'); const h = t.getAttribute('href'), fl = /^blob:/.test(h) || t.dataset.zoom === 'folha'; z.className = fl ? 'zoom zsvg zfl' : 'zoom'; z.innerHTML = `<img src="${esc(h)}" alt="${fl ? 'Folha do projeto ampliada' : 'Modelo de rascunho ampliado'}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    if (t.dataset.r3d) { ev.preventDefault(); return r3dGerar(t.dataset.r3d, t); }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
     if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
