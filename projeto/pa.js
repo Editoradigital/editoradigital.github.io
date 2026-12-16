@@ -3,6 +3,12 @@
 // Rotas: #/ (início), #/novo (formulário em 3 etapas), #/entrar, #/meus, #/p/<id> (pedido, prévia, pagamento, download).
 (function () {
   'use strict';
+  // página antiga guardada no celular: se o site já tem versão nova do pa.js, recarrega uma vez sozinho
+  const VER = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=(\d+)/) || [])[1];
+  if (VER) fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+    const m = (t.match(/pa\.js\?v=(\d+)/) || [])[1];
+    if (m && m !== VER && sessionStorage.getItem('pa_rel') !== m) { sessionStorage.setItem('pa_rel', m); const u = new URL(location.href); u.searchParams.set('v', m); location.replace(u.href); }
+  }).catch(() => {});
   const URL_SB = 'https://srupdryynsnkqfgzcnqm.supabase.co';
   const KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
   const ARQ = 'https://editoradigital.github.io/'; // onde ficam as prévias e os arquivos cifrados (.bin)
