@@ -19,7 +19,7 @@
   function cpfOk(c) { c = dig(c); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false; const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +c[9] && dv(10) === +c[10]; }
   const cpfMask = c => { c = dig(c); return c.length === 11 ? `***.${c.slice(3, 6)}.${c.slice(6, 9)}-**` : ''; };
   async function eu() { try { return (await sb().auth.getSession()).data.session?.user || null; } catch { return null; } }
-  const VALOR = 200000;
+  const VALOR = 30000; // 17/12/2026: R$ 300, só o projeto, sem ART
   const brl = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   // ---------- ajustes públicos ----------
@@ -123,7 +123,7 @@ ${av.map(a => `<p class="pa-av">${esc(a)}</p>`).join('')}</div>`;
     const topo = `${!c.aberto ? '<p class="pa-av"><b>Prévia, só você vê.</b> O público ainda não vê esta página. Abra em Projeto arquitetônico > Ajustes.</p>' : ''}
 <section class="card"><h1>Projeto arquitetônico</h1><p class="pa-sub">Padrão Prefeitura de Rio Verde - GO. Você desenha a casa no papel, a lápis, do seu jeito. Nós conferimos pela lei do município, ajustamos o que precisar e explicamos cada mudança.</p>
 <div class="pa-passos"><div><b>1. Dados</b>Tamanho do lote, proprietário e endereço.</div><div><b>2. Rascunho</b>Desenhe no papel e mande a foto.</div><div><b>3. Prévia</b>Você vê o 3D e as folhas do projeto, com as notas do que ajustamos.</div><div><b>4. Download</b>Gostou? Paga e baixa o projeto.</div></div>
-<div class="pa-preco"><b>${brl(VALOR)}</b><span class="muted">só o desenho: projeto padrão prefeitura em PDF e arquivo do AutoCAD (DWG).</span></div>
+<div class="pa-preco"><b>${brl(VALOR)}</b><span class="muted">só o projeto, sem ART: padrão prefeitura em PDF e arquivo do AutoCAD (DWG). Com ART, combine com o engenheiro pelo WhatsApp.</span></div>
 <p class="pa-dica">Contratar o engenheiro (ART, acompanhamento da obra) é orçamento à parte, pelo WhatsApp. Tirar dúvidas sobre o projeto é grátis.</p>
 ${zapBtn(c, 'Olá! Tenho uma dúvida sobre o projeto arquitetônico do site Editora Digital.')}</section>
 <section class="card"><h2>Modelo de rascunho a lápis</h2><p class="pa-dica" style="margin-top:0">Use papel quadriculado se tiver (1 quadradinho = 1 metro). Toque para ver grande.</p>
@@ -240,7 +240,7 @@ ${meus?.length ? '<p><a href="#/projeto/meus">Ver meus projetos</a></p>' : ''}</
     const u = await eu(); if (!u) { try { ls.set('voltar', '#/projeto/p/' + id); } catch { } location.hash = '#/entrar'; return ''; }
     const { data: p } = await sb().from('projetos_pedidos').select('id,uid,status,dados,obs,correcoes,previa,valor_cents,pago_em,projeto_id,criado_em').eq('id', id).maybeSingle();
     if (!p) return '<p class="empty">Projeto não encontrado.</p>';
-    const c = await cfg(), d = p.dados || {}, ped = numPed(p.id), valor = p.valor_cents || VALOR;
+    const c = await cfg(), d = p.dados || {}, ped = numPed(p.id), valor = VALOR;
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
     const fase = p.pago_em ? 4 : p.status === 'pronto' ? 3 : p.status === 'gerando' ? 2 : 1;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico (Editora Digital). Tenho uma dúvida:`;

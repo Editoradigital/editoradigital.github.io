@@ -12,7 +12,7 @@
   const URL_SB = 'https://srupdryynsnkqfgzcnqm.supabase.co';
   const KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
   const ARQ = 'https://editoradigital.github.io/'; // onde ficam as prévias e os arquivos cifrados (.bin)
-  const VALOR = 200000;
+  const VALOR = 30000; // 17/12/2026 (Eng. Willian): R$ 300, só o projeto, sem ART
   const sb = window.supabase.createClient(URL_SB, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
@@ -596,7 +596,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
     if (temCompleto(d) && adm) return completoHtml(c, msg, true);
     if (temCompleto(d) && !conferindo) return `<section class="cx"><h2>O que acontece agora</h2><ol class="linha">${[
       ['ok', 'Agora', 'Seu projeto saiu na hora, já dentro da lei de Rio Verde (logo abaixo).'],
-      ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
+      ['', 'Se gostar', `Paga ${brl(VALOR)} (só o projeto, sem ART) por Pix ou cartão e baixa o PDF e o DWG sem a marca d'água.`],
       ['', 'Quer mudar algo', 'Peça um ajuste ao engenheiro pelo WhatsApp. Conversar é grátis.']].map(([k, t, x]) => `<li class="${k}"><b>${t}</b><span>${x}</span></li>`).join('')}</ol></section>
 ${completoHtml(c, msg)}`;
     const passos = [
@@ -604,7 +604,7 @@ ${completoHtml(c, msg)}`;
       conferindo ? ['av', 'Agora', 'O engenheiro está conferindo o seu projeto completo, folha por folha: planta, cortes, fachada e 3D.']
         : ['av', c?.prazo ? 'Em até ' + c.prazo : 'Próximo passo', 'O engenheiro desenha a planta da casa, cortes, fachada e a vista 3D, corrigindo o que a lei pede.'],
       ['', 'Quando ficar pronto', `O projeto aparece aqui com a marca d'água e avisamos no seu WhatsApp ${esc(fmtZap(d.whatsapp))}.`],
-      ['', 'Se gostar', `Paga ${brl(VALOR)} por Pix ou cartão e baixa PDF e DWG na hora.`]];
+      ['', 'Se gostar', `Paga ${brl(VALOR)} (só o projeto, sem ART) por Pix ou cartão e baixa PDF e DWG na hora.`]];
     const arqs = `<div class="arqs"><div class="arq">${IPDF}<div><b>Projeto em PDF</b><span>Uma folha A1: planta baixa no lote, cortes, fachada, cobertura, 3D e carimbo</span></div></div><div class="arq">${ICAD}<div><b>Arquivo do AutoCAD</b><span>A folha em DXF, abre no AutoCAD e salva em DWG</span></div></div></div>`;
     const completo = adm ? `<section class="cx"><h2>Projeto completo</h2><p class="mut peq" style="margin:0 0 10px">Gerando sozinho com o lote e o questionário. Se não aparecer, toque em Tentar de novo no topo.</p>${arqs}</section>`
       : `<section class="cx"><h2>Seu projeto completo</h2><p class="mut peq" style="margin:0 0 10px">${conferindo ? 'Já está desenhado. O engenheiro está conferindo folha por folha.' : 'O engenheiro está desenhando a partir do seu rascunho.'} Assim que ficar pronto, aparece aqui com a marca d'água para você ver.</p>${arqs}<div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button></div></section>`;
@@ -863,16 +863,20 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     } catch (x) { if (o) o.insertAdjacentHTML('beforeend', `<div class="alerta" style="margin-top:10px">${esc(x?.message || 'Não consegui agora.')}</div>`); t.disabled = false; t.textContent = 'Tentar de novo'; }
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
+  // 17/12/2026: R$ 300 é só o projeto; com ART o cliente conversa com o engenheiro (WhatsApp já com o número do pedido)
+  const artTxt = p => `Olá, Eng. Willian! Quero o meu projeto com ART. Pedido ${numPed(p.id)}${p.dados?.area_casa ? ', casa de ' + br(+p.dados.area_casa) + ' m²' : ''}.`;
+  const artHtml = (p, c) => `<div class="art"><p><b>Sem ART.</b> Este valor é só o projeto. A ART é a responsabilidade técnica do engenheiro no CREA, que a prefeitura pede para aprovar. O valor da ART depende da obra, por isso é combinado com o engenheiro.</p>${c?.whatsapp ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, artTxt(p)))}">${IZ}Quero com ART</a>` : ''}</div>`;
   function compraHtml(p, c, msg, valor) {
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
-<p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`;
-    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
+${artHtml(p, c)}</section>`;
+    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
+${artHtml(p, c)}
 <p class="mut peq">A liberação é automática quando o pagamento for confirmado. Tirar dúvidas com o engenheiro pelo WhatsApp é grátis.</p></section>`;
   }
   async function admFinal() {
@@ -964,12 +968,13 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       const pagar = p.pago_em ? `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos. Eles ficam guardados aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-baixa="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <div class="bts2"><button class="bt" data-baixa="dwg">${IBX}DWG (AutoCAD)</button><button class="bt" data-baixa="dxf">${IBX}DXF</button></div>
-<p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`
-        : `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura e DWG do AutoCAD.</span></div>
+${artHtml(p, c)}</section>`
+        : `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura e DWG do AutoCAD.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div>
-<p class="mut peq">Tirar dúvidas com o engenheiro pelo WhatsApp é grátis. ART e acompanhamento da obra são orçamento à parte.</p></section>`;
+${artHtml(p, c)}
+<p class="mut peq">Tirar dúvidas com o engenheiro pelo WhatsApp é grátis.</p></section>`;
       corpo = notas + prev + pagar;
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
