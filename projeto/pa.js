@@ -110,6 +110,7 @@
     if (ADM !== null) return ADM;
     const u = await eu(); if (!u) return (ADM = false);
     try { const { data } = await sb.rpc('is_admin'); ADM = data === true; } catch { ADM = false; }
+    if (ADM) try { localStorage.setItem('paDono', '1'); } catch { } // o dono não entra na contagem de visitas
     const lk = $('#admlk'); if (lk) lk.hidden = !ADM;
     return ADM;
   }
@@ -258,7 +259,9 @@ ${admBox}`;
       const its = await lojaItens();
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div class="lista">${its.map(it => `<a class="cx" href="#/loja/${esc(it.id)}"><div><b>${esc(it.titulo)}</b><div class="mut peq">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'} · ${esc(fichaTxt(it))}</div></div><span class="selo ${it.publicado ? 'ok' : 'av'}">${it.publicado ? 'Na loja' : 'Rascunho'}</span></a>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum projeto.</p></div>'}</div>`;
     }
-    const { data } = await sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em,revisao').eq('publico', true).order('criado_em', { ascending: false }).limit(80);
+    const [{ data }, vis] = await Promise.all([
+      sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados,liberado_em,revisao').eq('publico', true).order('criado_em', { ascending: false }).limit(80),
+      sb.rpc('visitas_resumo').then(r => r.data, () => null)]);
     // situação de cada pedido, na ordem do trabalho do dono
     const EST = { rev: ['Conferir', 'er', 'A conferência automática segurou: abra para ver o que falta'], med: ['Gerando projeto', 'av', 'Abra para gerar o projeto'], ok: ['Conferir e dar OK', 'er', 'Projeto pronto, só falta o seu OK'], env: ['Com o cliente', 'az', 'Cliente já vê e pode comprar'], pago: ['Pago', 'ok', 'Cliente já baixou ou pode baixar'], prev: ['Prévia pronta', 'ok', 'Prévia feita pelo engenheiro'] };
     const est = p => p.pago_em ? 'pago' : p.status === 'pronto' ? 'prev' : emRev(p) ? 'rev' : p.dados?.leitura_ok ? 'env' : 'med';
@@ -266,10 +269,19 @@ ${admBox}`;
     ps.sort((a, b) => ord[a.k] - ord[b.k] || b.criado_em.localeCompare(a.criado_em));
     const n = k => ps.filter(p => p.k === k).length, faz = n('med');
     const num = (n('rev') ? ['rev', 'med', 'env', 'pago'] : ['med', 'env', 'pago']).map(k => `<div class="an an-${EST[k][1]}"><b>${n(k)}</b><span>${EST[k][0]}</span></div>`).join('');
-    const card = p => { const d = p.dados || {}, [t, k, x] = EST[p.k];
-      return `<a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span><span class="pc-x">${x}</span></div><span class="selo ${k}">${t}</span></a>`; };
+    // WhatsApp do cliente (o que ele preencheu nos dados do lote): o dono chama direto, ex. quem viu a prévia e não pagou
+    const dias = p => Math.floor((Date.now() - new Date(p.criado_em)) / 864e5);
+    const zapCli = p => { const d = p.dados || {}, nome = String(d.proprietario || '').trim().split(/\s+/)[0] || '';
+      const oi = `Olá${nome ? ' ' + nome : ''}! Aqui é o Eng. Willian, da WF Engenharia.`;
+      return p.pago_em ? `${oi} Sobre o seu projeto (pedido ${numPed(p.id)}): ` : `${oi} Vi que você gerou a prévia do seu projeto no site (pedido ${numPed(p.id)}). Ficou alguma dúvida? Posso te ajudar a fechar o projeto.`; };
+    const card = p => { const d = p.dados || {}, [t, k, x] = EST[p.k], dd = dias(p);
+      const parado = !p.pago_em && p.k === 'env' && dd >= 7 ? `<span class="pc-par">Viu a prévia e não pagou há ${dd} dias</span>` : '';
+      const fone = d.whatsapp ? `<span class="pc-fone">${IZ}${esc(fmtZap(d.whatsapp))}</span>` : '';
+      const zap = d.whatsapp ? `<a class="bt bt-z pc-zap" target="_blank" rel="noopener" aria-label="Chamar ${esc(d.proprietario || 'o cliente')} no WhatsApp" href="${esc(zapUrl(d.whatsapp, zapCli(p)))}">${IZ}</a>` : '';
+      return `<div class="pc-w"><a class="pc pc-${k}" href="#/p/${p.id}"><div class="pc-l"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Pedido ${numPed(p.id)} · ${new Date(p.criado_em).toLocaleDateString('pt-BR')}${dd ? ` (há ${dd} ${dd === 1 ? 'dia' : 'dias'})` : ' (hoje)'}${d.lote_txt ? ' · ' + esc(d.lote_txt) : ''}</span>${fone}<span class="pc-x">${x}</span>${parado}</div><span class="selo ${k}">${t}</span></a>${zap}</div>`; };
+    const visBox = vis ? `<div class="adm-vis"><b>Visitas ao site</b><div class="vis-n"><div><b>${vis.hoje}</b><span>hoje</span></div><div><b>${vis.d7}</b><span>7 dias</span></div><div><b>${vis.d30}</b><span>30 dias</span></div><div><b>${vis.total}</b><span>total</span></div></div><span class="mut peq">Pessoas diferentes por dia, sem contar você${vis.desde ? ' · contando desde ' + new Date(vis.desde + 'T12:00').toLocaleDateString('pt-BR') : ''}.</span></div>` : '';
     return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}
-<div class="adm-num">${num}</div>
+${visBox}<div class="adm-num">${num}</div>
 <p class="adm-faz">${faz ? `${faz} ${faz === 1 ? 'pedido precisa' : 'pedidos precisam'} de você. Abra, confira o projeto e toque em OK. O cliente só vê depois do OK.` : 'Nenhum pedido esperando você.'}</p>
 <div class="pcs">${ps.map(card).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
   };
@@ -539,6 +551,7 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : emRev(p) && p.status !== 'pronto' ? '<span class="selo av">Em conferência</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
   rotas.meus = async () => {
     const u = await exigeConta('#/meus'); if (!u) return null;
+    if (await souAdm()) return rotas.admin(); // o dono vê todos os pedidos de todos os clientes, não só os que ele mesmo fez
     const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados,revisao').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
     const it = (data || []).map(p => `<a class="cx" href="#/p/${p.id}"><div><b>${pedNome(p.id, p.dados)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')}</div></div>${selo(p)}</a>`).join('');
     return `<div class="form-top"><h1>Meus projetos</h1><button class="lk" data-sair>Sair</button></div><p class="mut peq" style="margin:0">${esc(u.email)}</p>
@@ -1056,5 +1069,13 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
     a.href = zapUrl(CFG.whatsapp, 'Olá! Tenho uma dúvida sobre o projeto arquitetônico.');
   }
   window.addEventListener('hashchange', zapFlut);
+  // contador de visitas do painel do dono: uma pessoa por aparelho por dia (o aparelho do dono não conta)
+  (function contaVisita() {
+    try {
+      if (localStorage.getItem('paDono') || /bot|crawl|spider|preview/i.test(navigator.userAgent)) return;
+      const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), nova = localStorage.getItem('paVis') !== hoje;
+      localStorage.setItem('paVis', hoje); sb.rpc('contar_visita', { nova }).then(() => { }, () => { });
+    } catch { }
+  })();
   rodape(); render().then(() => cfg(true)).then(zapFlut);
 })();
