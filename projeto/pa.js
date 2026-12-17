@@ -533,11 +533,14 @@ ${campo('E-mail', 'email', 'type="email" autocomplete="email" inputmode="email" 
   // ---------- meus projetos ----------
   const ST = { enviado: ['Recebido', 'av'], gerando: ['Engenheiro desenhando', 'av'], desenhando: ['Engenheiro desenhando', 'av'], ajuste: ['Falta uma informação', 'av'], pronto: ['Prévia pronta', 'ok'], rascunho: ['Rascunho', ''] };
   const emRev = p => !!(p && p.revisao && !p.revisao.liberado);
+  // primeiro nome do cliente junto do código do pedido (pedido do Eng. Willian, 17/12/2026)
+  const nome1 = d => { const n = String(d?.proprietario || '').trim().split(/\s+/)[0] || ''; return n ? n[0].toUpperCase() + n.slice(1).toLowerCase() : ''; };
+  const pedNome = (id, d) => `Pedido ${numPed(id)}${nome1(d) ? ' · ' + esc(nome1(d)) : ''}`;
   const selo = p => p.pago_em ? '<span class="selo ok">Pago, liberado</span>' : emRev(p) && p.status !== 'pronto' ? '<span class="selo av">Em conferência</span>' : (p.status !== 'ajuste' && p.status !== 'pronto' && temCompleto(p.dados || {})) ? '<span class="selo ok">Projeto pronto</span>' : `<span class="selo ${ST[p.status]?.[1] || ''}">${esc(ST[p.status]?.[0] || p.status)}</span>`;
   rotas.meus = async () => {
     const u = await exigeConta('#/meus'); if (!u) return null;
     const { data } = await sb.from('projetos_pedidos').select('id,titulo,status,pago_em,criado_em,dados,revisao').eq('uid', u.id).eq('publico', true).order('criado_em', { ascending: false });
-    const it = (data || []).map(p => `<a class="cx" href="#/p/${p.id}"><div><b>Pedido ${numPed(p.id)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')}</div></div>${selo(p)}</a>`).join('');
+    const it = (data || []).map(p => `<a class="cx" href="#/p/${p.id}"><div><b>${pedNome(p.id, p.dados)}</b><div class="mut peq">${new Date(p.criado_em).toLocaleDateString('pt-BR')} · ${esc(p.dados?.lote_txt || '')}</div></div>${selo(p)}</a>`).join('');
     return `<div class="form-top"><h1>Meus projetos</h1><button class="lk" data-sair>Sair</button></div><p class="mut peq" style="margin:0">${esc(u.email)}</p>
 <div class="lista">${it || '<div class="cx vazio"><p class="mut">Nenhum projeto ainda.</p></div>'}</div><a class="bt bt-p bt-w" href="#/novo">Novo projeto</a>`;
   };
@@ -749,7 +752,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // ---------- parte 3: projeto completo gerado aqui no navegador (folha única A1), com marca d'água ----------
   const temCompleto = d => !!(d && d.leitura_ok && +d.testada > 0);
   function completoHtml(c, msg, adm) {
-    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde e a planta humanizada, colorida e com móveis, com as opções de leiaute que passaram na conferência. Toque na folha para ampliar.</p>
+    return `<section class="cx" id="projc"><h2>Seu projeto</h2><p class="mut peq" style="margin:0 0 10px">Uma folha A1 no padrão da Prefeitura de Rio Verde, a fachada e o 3D humanizados e a planta humanizada, colorida e com móveis, com as opções de leiaute que passaram na conferência. Toque na folha para ampliar.</p>
 <div class="prev livre pre projc" id="projcf">${['Folha única A1 · Planta, cortes, fachada e 3D'].map((t, i) => `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${t}</figcaption></figure>`).join('')}</div>
 <div id="projav"></div>
 <button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
@@ -853,7 +856,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
 <p class="mut peq">Precisa de engenheiro para a ART ou para acompanhar a obra? Peça um orçamento pelo WhatsApp.</p></section>`;
-    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1), planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
+    return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
@@ -927,7 +930,7 @@ ${normaBox(Lx)}
     const end = [d.rua, d.numero ? 'nº ' + d.numero : '', d.quadra ? 'Qd ' + d.quadra : '', d.lote ? 'Lt ' + d.lote : '', d.bairro].filter(Boolean).join(', ');
     const fase = p.pago_em ? 4 : (p.status === 'pronto' || (p.status !== 'ajuste' && temCompleto(d))) ? 3 : p.status === 'ajuste' ? 1 : 2;
     const msg = `Olá! Sou ${d.proprietario || ''}, pedido ${ped} do projeto arquitetônico. Tenho uma dúvida:`;
-    const cab = `<section class="cx"><div class="form-top" style="margin:0"><h1 style="font-size:1.35rem">Pedido ${ped}</h1>${selo(p)}</div>
+    const cab = `<section class="cx"><div class="form-top" style="margin:0"><h1 style="font-size:1.35rem">${pedNome(p.id, d)}</h1>${selo(p)}</div>
 <div class="status">${['Recebido', 'Pré-projeto', 'Prévia completa', 'Liberado'].map((t, i) => `<div class="${i < fase ? 'on' : ''}">${t}</div>`).join('')}</div>
 <div class="dados"><div>Proprietário<b>${esc(d.proprietario || '-')}</b></div><div>CPF<b>${esc(cpfMask(d.cpf) || '-')}</b></div><div>Lote<b>${esc(d.lote_txt || '-')}</b></div><div>Endereço<b>${esc(end || '-')}</b></div><div>Cidade<b>${esc(d.cidade_uf || 'Rio Verde - GO')}</b></div></div></section>`;
     let corpo = '';
