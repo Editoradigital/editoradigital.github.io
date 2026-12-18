@@ -49,6 +49,8 @@ body.gire #gire{display:grid}
 #gire button{font:800 15px Overpass,sans-serif;color:#14202a;background:var(--ipe);border:0;border-radius:12px;padding:12px 18px;margin:0 auto}
 #gire a{display:block;margin-top:14px;color:#cfe0ee;font-size:13px}
 @media (orientation:landscape) and (max-height:520px){#bar{height:40px}#bar a,#bar button{height:30px;font-size:12px}#info{top:44px}#map{top:44px;width:76px;height:76px}#btns{top:44px;max-height:calc(100% - 54px);overflow:auto}#joy{width:110px;height:110px}.touch:not(.orb) #joy{left:96px;top:calc(100% - 92px)}#jump{bottom:28px;right:34px}}
+body.girado{position:fixed;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+body.girado #bar{height:40px}body.girado #bar a,body.girado #bar button{height:30px;font-size:12px}body.girado #info{top:44px}body.girado #map{top:44px;width:76px;height:76px}body.girado #btns{top:44px;max-height:calc(100% - 54px);overflow:auto}body.girado #joy{width:110px;height:110px}body.girado.touch:not(.orb) #joy{left:96px;top:calc(100% - 92px)}body.girado #jump{bottom:28px;right:34px}
 #load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;text-align:center;background:linear-gradient(#7fc4ec,#e9f4ea);color:#13242e}
 #load b{font-size:28px;font-weight:800}
 #load .bar{width:220px;height:8px;background:#13242e22;border-radius:4px;margin:14px auto 0;overflow:hidden}
@@ -89,7 +91,6 @@ body.orb #bOrb{display:none}
 <button id="jump" type="button">Pular</button>
 <div id="joy"><i></i></div>
 <div id="err"></div>
-<div id="gire" role="dialog" aria-label="Gire o celular"><div><div class="cel"></div><b>Gire o celular para jogar</b><p>O modo jogo fica melhor na horizontal, como nos jogos de celular.</p><button id="bGire" type="button">Tela cheia na horizontal</button><a href="#" id="bEmPe">Jogar em pé mesmo</a></div></div>
 
 <script src="supabase.js"></script>
 <script>window.PASSEIO_SITE = 1; window.CASAS = [];</script>
@@ -577,12 +578,13 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('wheel', e => { dist = Math.min(modo === 'orb' ? 70 : 14, Math.max(1.2, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
 const joy = $('joy'), joyK = joy.firstElementChild; let joyId = null, joyO = null, joyV = [0, 0];
 const drags = new Map();
-canvas.addEventListener('pointerdown', e => {
-  canvas.setPointerCapture(e.pointerId);
-  if (modo !== 'orb' && TOUCH && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.35 && joyId == null) { joyId = e.pointerId; joyO = [e.clientX, e.clientY]; joy.classList.add('ativo'); joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; joy.style.display = 'block'; joyV = [0, 0]; joyK.style.transform = ''; return; }
+canvas.addEventListener('pointerdown', ev => {
+  try { canvas.setPointerCapture(ev.pointerId); } catch (x) {} const e = { pointerId: ev.pointerId, clientX: lp(ev).x, clientY: lp(ev).y };
+  if (modo !== 'orb' && TOUCH && !document.fullscreenElement) deitar();
+  if (modo !== 'orb' && TOUCH && e.clientX < VW * 0.45 && e.clientY > VH * 0.35 && joyId == null) { joyId = e.pointerId; joyO = [e.clientX, e.clientY]; joy.classList.add('ativo'); joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; joy.style.display = 'block'; joyV = [0, 0]; joyK.style.transform = ''; return; }
   drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); ultimoArraste = performance.now();
 });
-canvas.addEventListener('pointermove', e => {
+canvas.addEventListener('pointermove', ev => { const e = { pointerId: ev.pointerId, clientX: lp(ev).x, clientY: lp(ev).y };
   if (e.pointerId === joyId) { let dx = e.clientX - joyO[0], dy = e.clientY - joyO[1]; const r = Math.hypot(dx, dy), M = 50; if (r > M) { dx *= M / r; dy *= M / r; } joyV = [dx / M, dy / M]; joyK.style.transform = `translate(${dx}px,${dy}px)`; return; }
   const d = drags.get(e.pointerId); if (!d) return;
   if (drags.size === 2) { const [p1, p2] = [...drags.values()]; const before = Math.hypot(p1.x - p2.x, p1.y - p2.y); d.x = e.clientX; d.y = e.clientY; const [q1, q2] = [...drags.values()]; const after = Math.hypot(q1.x - q2.x, q1.y - q2.y); if (before > 0) dist = Math.min(modo === 'orb' ? 70 : 14, Math.max(1.2, dist * before / after)); return; }
@@ -607,11 +609,14 @@ var emPe = false;
 var retrato = matchMedia('(orientation: portrait)');
 function deitar() { if (!TOUCH) return; const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
   try { const p = fs && !document.fullscreenElement ? fs.call(el, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {} }
-function checaGiro() { document.body.classList.toggle('gire', TOUCH && !emPe && modo !== 'orb' && retrato.matches); }
+// sempre deitado: se a janela estiver em pé (iPhone, trava de rotação, navegador do app), gira o jogo inteiro 90° por CSS
+var VW = innerWidth, VH = innerHeight, girado = false;
+function checaGiro() { girado = TOUCH && innerHeight > innerWidth; const b = document.body; b.classList.toggle('girado', girado);
+  if (girado) { b.style.width = innerHeight + 'px'; b.style.height = innerWidth + 'px'; VW = innerHeight; VH = innerWidth; } else { b.style.width = b.style.height = ''; VW = innerWidth; VH = innerHeight; }
+  try { resize(); } catch (e) {} }
+function lp(e) { return girado ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
 retrato.addEventListener ? retrato.addEventListener('change', checaGiro) : retrato.addListener(checaGiro);
 addEventListener('resize', checaGiro);
-$('bGire').onclick = () => { deitar(); setTimeout(checaGiro, 600); };
-$('bEmPe').onclick = e => { e.preventDefault(); emPe = true; checaGiro(); };
 const bJump = $('jump'); bJump.addEventListener('pointerdown', e => { e.preventDefault(); pularPedido = true; });
 function atualizaModo() { document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.3; dist = 5.6; } else pitch = 0; }
 function irRua() { fimPara(true); pl.x = spawn.x; pl.y = spawn.y; pl.z = alturaPiso(spawn.x, spawn.y); pl.vz = 0; pl.chao = true; pl.dir = 0; yaw = 0; modo = modo === 'top' ? '3p' : modo; atualizaModo(); }
@@ -732,10 +737,10 @@ function frame(t) {
   rotulo();
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
-function resize() { renderer.setSize(innerWidth, innerHeight, false); const a = innerWidth / innerHeight; camera.aspect = a;
+function resize() { renderer.setSize(VW, VH, false); const a = VW / VH; camera.aspect = a;
   // campo de visão aberto, como câmera de jogo: ~78° na horizontal; em pé no celular sobe até 92° na vertical
   camera.fov = a >= 1 ? Math.min(75, Math.max(62, 2 * Math.atan(Math.tan(78 * Math.PI / 360) / a) * 180 / Math.PI)) : Math.min(92, 2 * Math.atan(Math.tan(78 * Math.PI / 360) / a) * 180 / Math.PI); camera.updateProjectionMatrix(); }
-addEventListener('resize', resize);
+addEventListener('resize', () => { checaGiro(); resize(); }); setTimeout(checaGiro, 0);
 
 // ---------- casas de exemplo
 const casasBox = $('casas');
