@@ -11,8 +11,9 @@
 <style>
 :root{color-scheme:dark;--ink:#fff;--blue:#1f5fd6;--ipe:#ffc928;--panel:rgba(10,22,32,.62)}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#0d1c24;color:var(--ink);font:15px/1.4 Overpass,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+html{position:fixed;inset:0;overscroll-behavior:none}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0d1c24;color:var(--ink);font:15px/1.4 Overpass,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c,#joy,#jump,#agacha,#bar,#map{touch-action:none;-webkit-touch-callout:none}
 .hud{position:fixed;pointer-events:none;z-index:2}
 #bar{left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:8px;padding:0 10px;padding-top:env(safe-area-inset-top);background:linear-gradient(#0a1620cc,#0a162000);pointer-events:auto}
 #bar h1{flex:1;margin:0;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000a}
@@ -578,6 +579,10 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('wheel', e => { dist = Math.min(modo === 'orb' ? 70 : 14, Math.max(1.2, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
 const joy = $('joy'), joyK = joy.firstElementChild; let joyId = null, joyO = null, joyV = [0, 0];
 const drags = new Map();
+const travaToque = e => { if (!e.target.closest || !e.target.closest('#btns,.rolar')) e.preventDefault(); };
+document.addEventListener('touchmove', travaToque, { passive: false });
+canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
 canvas.addEventListener('pointerdown', ev => {
   try { canvas.setPointerCapture(ev.pointerId); } catch (x) {} const e = { pointerId: ev.pointerId, clientX: lp(ev).x, clientY: lp(ev).y };
   if (modo !== 'orb' && TOUCH && !document.fullscreenElement) deitar();
