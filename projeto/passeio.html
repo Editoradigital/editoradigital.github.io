@@ -37,6 +37,7 @@ body.menu #btns{display:flex}
 .touch #jump{display:block}
 #bHeli{position:fixed;right:24px;bottom:132px;z-index:3;min-width:96px;height:44px;padding:0 16px;border-radius:22px;font:800 15px Overpass,sans-serif;color:#fff;background:#14284fee;border:2px solid #d9a62a;box-shadow:0 3px 10px #0007;pointer-events:auto}
 body.orb #bHeli{display:none!important}
+body.dirigindo #jump,body.dirigindo #agacha{display:none!important}
 body.voando #agacha svg{display:none}body.voando #agacha::after{content:'Descer';font:800 11px Overpass,sans-serif}body.voando.touch #agacha{display:grid}
 #agacha{position:fixed;right:118px;bottom:30px;z-index:3;width:54px;height:54px;border-radius:50%;color:#fff;background:#14202acc;border:2px solid #ffffffcc;box-shadow:0 3px 10px #0006;display:none;pointer-events:auto;padding:0}
 .touch #agacha{display:grid;place-items:center}
@@ -230,17 +231,26 @@ function montar(G) {
   const naCasa = (x, y) => x > 0 && x < W && y > 0 && y < C;
   // ----- terreno, calçada, rua
   const solo = (x0, y0, x1, y1, mat, h = 0.02) => { const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); const m = caixa(x1 - x0, h, y1 - y0, mat, (X0 + X1) / 2, h / 2 - 0.01, (Z0 + Z1) / 2); m.castShadow = false; add(m); return m; };
-  { const g0 = solo(-80, -calc - 9 - calc - 60, fr + 80, prof + 80, MAT.lote); g0.position.y = -0.03; }
+  // bairro para dirigir e voar: rua da frente, duas ruas laterais, rua do fundo e rua de trás dos lotes da frente
+  const xO = -3 * fr - 0.5, xL = 4 * fr + 0.5, yFr = -calc - 9 - calc - prof - 0.5, yFd = prof + 5;
+  Object.assign(lotInfo, { xO, xL, yFr, yFd });
+  { const g0 = solo(xO - 60, yFr - 60, xL + 60, yFd + 70, MAT.lote); g0.position.y = -0.03; }
+  const amarelo = new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: .6 });
+  const tracos = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.floor(L / 4), dx = (x1 - x0) / L, dy = (y1 - y0) / L, horiz = Math.abs(dx) > 0.5;
+    for (let i = 0; i < n; i++) { const [X, Z] = P(x0 + dx * (i * 4 + 1), y0 + dy * (i * 4 + 1)); const m = caixa(horiz ? 2 : 0.12, 0.01, horiz ? 0.12 : 2, amarelo, X, 0.015, Z); m.castShadow = false; add(m); } };
+  solo(xO - 9, yFr - 9, xO, yFd + 9, MAT.asf, 0.02); tracos(xO - 4.5, yFr - 9, xO - 4.5, yFd + 9);
+  solo(xL, yFr - 9, xL + 9, yFd + 9, MAT.asf, 0.02); tracos(xL + 4.5, yFr - 9, xL + 4.5, yFd + 9);
+  solo(xO, yFd, xL, yFd + 9, MAT.asf, 0.02); tracos(xO, yFd + 4.5, xL, yFd + 4.5);
+  solo(xO, yFr - 9, xL, yFr, MAT.asf, 0.02); tracos(xO, yFr - 4.5, xL, yFr - 4.5);
   solo(0, 0, fr, prof, MAT.grama, 0.03);
   solo(cx0 - 0.4, 0, cx0 + W + 0.4, cy0 + 0.02, MAT.inter, 0.05); // entrada calçada até a casa
   solo(cx0 + W, cy0, Math.min(fr, cx0 + W + 1.0), cy0 + C, MAT.conc, 0.045); // passeio lateral
   if (cx0 > 1.0) solo(Math.max(0, cx0 - 1.0), cy0, cx0, cy0 + C, MAT.conc, 0.045);
   solo(cx0 - 0.4, cy0 + C, cx0 + W + 0.4, Math.min(prof, cy0 + C + 2.0), MAT.conc, 0.045); // área do fundo
-  solo(-60, -calc, fr + 60, 0, MAT.inter, 0.15); // calçada
-  const meioFio = caixa(fr + 120, 0.15, 0.15, MAT.conc, fr / 2, 0.075, calc + 0.075); add(meioFio);
-  solo(-60, -calc - 9, fr + 60, -calc, MAT.asf, 0.02); // rua
-  for (let x = -58; x < fr + 58; x += 4) { const m = caixa(2, 0.01, 0.12, new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: .6 }), x, 0.015, calc + 4.5); m.castShadow = false; add(m); }
-  solo(-60, -calc - 9 - calc, fr + 60, -calc - 9, MAT.inter, 0.15);
+  solo(xO, -calc, xL, 0, MAT.inter, 0.15); // calçada
+  const meioFio = caixa(xL - xO, 0.15, 0.15, MAT.conc, (xO + xL) / 2, 0.075, calc + 0.075); add(meioFio);
+  solo(xO, -calc - 9, xL, -calc, MAT.asf, 0.02); tracos(xO, -calc - 4.5, xL, -calc - 4.5); // rua
+  solo(xO, -calc - 9 - calc, xL, -calc - 9, MAT.inter, 0.15);
   // ----- muros (frente baixo, laterais e fundo 2,0 m)
   const muro = (x0, y0, x1, y1, h) => { const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); add(caixa(Math.abs(X1 - X0), h, Math.abs(Z1 - Z0), MAT.muro, (X0 + X1) / 2, h / 2, (Z0 + Z1) / 2), true); obst(x0, y0, x1, y1, 'muro', h); };
   muro(-0.15, 0, 0, prof, 2.0); muro(fr, 0, fr + 0.15, prof, 2.0); muro(-0.15, prof, fr + 0.15, prof + 0.15, 2.0);
@@ -249,8 +259,8 @@ function montar(G) {
   if (fr - gr > 0.3) muro(gr, 0, fr, 0.15, 0.6);
   // vizinhança e limites (não dá para entrar no lote do vizinho)
   // limites do passeio: dá para andar na rua e nos lotes vizinhos; o mundo acaba numa cerca invisível
-  const yFim = -calc - 9 - calc - 17;
-  obst(-41, yFim, -40, prof + 1, 'viz'); obst(fr + 40, yFim, fr + 41, prof + 1, 'viz'); obst(-41, yFim - 1, fr + 41, yFim, 'viz'); obst(-41, prof + 0.15, fr + 41, prof + 1.5, 'viz');
+  const yFim = yFr - 22, xA = xO - 22, xB = xL + 22, yB = yFd + 30;
+  obst(xA - 1, yFim, xA, yB, 'viz'); obst(xB, yFim, xB + 1, yB, 'viz'); obst(xA, yFim - 1, xB, yFim, 'viz'); obst(xA, yB, xB, yB + 1, 'viz');
   lotInfo.yFim = yFim;
   // ----- piso da casa: grade de células para cada material
   const xs = [...new Set([0, W, ...rooms.flatMap(q => [q.x0, q.x1]), ...(alto ? [alto.x0, alto.x1] : [])])].filter(v => v >= 0 && v <= W).sort((a, b) => a - b);
@@ -400,7 +410,7 @@ function mobiliar(G, rooms, K) {
   const PIA = (g, w, d) => { bx(g, w, 0.04, d, MAT.granito, 0, 0.86, d / 2); bx(g, w * 0.9, 0.6, d * 0.9, MAT.mad, 0, 0.5, d / 2); bx(g, w * 0.7, 0.6, 0.02, new THREE.MeshStandardMaterial({ color: '#cfe3ea', metalness: 0.9, roughness: 0.05 }), 0, 1.4, 0.01); };
   const TANQ = (g, w, d) => { bx(g, w, 0.85, d, MAT.branco, 0, 0.425, d / 2); };
   const MAQ = (g, w, d) => { bx(g, w, 0.9, d, MAT.branco, 0, 0.45, d / 2); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24), MAT.preto); c.rotation.x = Math.PI / 2; c.position.set(0, 0.5, d + 0.01); g.add(c); };
-  const CARRO = (g, w, d) => carro(g, d);
+  const CARRO = (g, w, d) => { carro(g, d); carrosG.push(g); };
   const CAD = (g, w, d) => { bx(g, w, 0.45, d, MAT.mad, 0, 0.225, d / 2); bx(g, w, 0.5, 0.06, MAT.mad, 0, 0.7, 0.03); };
   const PLANTA = (g, w, d) => { bx(g, 0.4, 0.4, 0.4, MAT.graf, 0, 0.2, d / 2); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: '#3f7d2c', flatShading: true })); f.position.set(0, 0.85, d / 2); g.add(f); };
   rooms.forEach(q => {
@@ -692,7 +702,7 @@ function desenharMapa() {
 }
 
 // ---------- jogador, câmera e controles
-const pl = { x: 0, y: 0, z: 0, vz: 0, dir: 0, vel: 0, chao: true, para: false, fecha: 0, agacha: false, heli: false };
+const pl = { x: 0, y: 0, z: 0, vz: 0, dir: 0, vel: 0, chao: true, para: false, fecha: 0, agacha: false, heli: false, carro: false };
 function agachar(v) { pl.agacha = v === undefined ? !pl.agacha : v; const b = document.getElementById('agacha'); if (b) b.classList.toggle('on', pl.agacha); }
 let pularPedido = false;
 const olhar = new THREE.Vector3(); let PISO_VIEW = 0.15, PD_VIEW = 2.8, fantasmaV = 1;
@@ -751,7 +761,7 @@ $('agacha').addEventListener('pointerdown', e => { e.preventDefault(); if (pl.he
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('agacha').addEventListener(t, () => { descendo = false; }));
 const bJump = $('jump'); bJump.addEventListener('pointerdown', e => { e.preventDefault(); pularPedido = true; subindo = true; });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bJump.addEventListener(t, () => { subindo = false; }));
-$('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else helicoptero(true); });
+$('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else if (pl.carro) sairCarro(); else if (CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8) dirigir(); else helicoptero(true); });
 function atualizaModo() { document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.2; dist = 5.0; } else pitch = 0; }
 function irRua() { fimPara(true); pl.x = spawn.x; pl.y = spawn.y; pl.z = alturaPiso(spawn.x, spawn.y); pl.vz = 0; pl.chao = true; pl.dir = 0; yaw = 0; modo = modo === 'top' ? '3p' : modo; atualizaModo(); }
 
@@ -837,13 +847,13 @@ function colideHeli(x, y, z) { // corpo do helicóptero (raio 1,1 m) contra pare
     const nx = Math.max(c.x0, Math.min(x, c.x1)), ny = Math.max(c.y0, Math.min(y, c.y1)), dx = x - nx, dy = y - ny, d2 = dx * dx + dy * dy; if (d2 < 1.21 && d2 > 1e-9) { const d = Math.sqrt(d2); x += dx / d * (1.1 - d); y += dy / d * (1.1 - d); } }
   return [x, y]; }
 function helicoptero(ja) { // chega voando do alto da rua, você pilota
-  const L = lotInfo; if (!L) return; fimPara(true); agachar(false);
+  const L = lotInfo; if (!L) return; if (pl.carro) sairCarro(); fimPara(true); agachar(false);
   if (!ja) { H.x = L.fr / 2; H.y = -L.calc - 14; H.z = 26; H.dir = 0; H.giro = 1; }
   pl.heli = true; pl.x = H.x; pl.y = H.y; pl.z = H.z; pl.vz = 0; pl.chao = H.z <= chaoHeli(H.x, H.y, H.z) + 0.05; pl.dir = H.dir; H.ok = true; H.noChao = 0;
   heliG.visible = true; yaw = H.dir; if (modo === 'top' || modo === '1p') modo = '3p'; atualizaModo(); if (!ja) { pitch = 0.75; dist = 22; } else { pitch = 0.35; dist = 13; }
   voltaCam = false; $('bPara').classList.add('on'); botoesHeli();
 }
-function areaAPe(x, y) { const L = lotInfo; return x > -39.5 && x < L.fr + 39.5 && y < L.prof + 0.1 && y > -L.calc - 9 - L.prof + 0.5; }
+function areaAPe(x, y) { const L = lotInfo; return x > L.xO - 21.5 && x < L.xL + 21.5 && y < L.yFd + 29.5 && y > L.yFr - 21.5; }
 function sairHeli() {
   if (!pl.heli) return; H.chegando = false; pl.heli = false; H.x = pl.x; H.y = pl.y; H.z = pl.z; H.dir = pl.dir; H.noChao = 0;
   // o boneco desce do lado do helicóptero, onde couber
@@ -853,10 +863,12 @@ function sairHeli() {
   voltaCam = true; $('bPara').classList.remove('on'); botoesHeli();
 }
 function botoesHeli() {
-  const perto = !pl.heli && H.ok && Math.hypot(pl.x - H.x, pl.y - H.y) < 4 && Math.abs(pl.z - H.z) < 1.5, b = $('bHeli');
+  const perto = !pl.heli && !pl.carro && H.ok && Math.hypot(pl.x - H.x, pl.y - H.y) < 4 && Math.abs(pl.z - H.z) < 1.5, b = $('bHeli');
+  const pertoCarro = !pl.heli && !pl.carro && CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8 && Math.abs(pl.z - CR.z) < 1;
+  document.body.classList.toggle('dirigindo', !!pl.carro);
   document.body.classList.toggle('voando', !!pl.heli);
   bJump.textContent = pl.heli ? 'Subir' : 'Pular';
-  if (b) { const tx = pl.heli ? (pl.chao && areaAPe(pl.x, pl.y) ? 'Sair' : '') : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
+  if (b) { const tx = pl.heli ? (pl.chao && areaAPe(pl.x, pl.y) ? 'Sair' : '') : pl.carro ? (Math.abs(CR.v) < 0.6 ? 'Sair do carro' : '') : pertoCarro ? 'Dirigir' : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
 }
 function heliPasso(dt) {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -879,7 +891,7 @@ function heliPasso(dt) {
   } else { pl.vel *= 0.9; H.incl = 0; }
   // pousou: espera um pouco sem mexer e o boneco desce sozinho
   if (pl.chao && !sobe && mag < 0.08 && areaAPe(pl.x, pl.y)) { H.noChao += dt; if (H.noChao > 1.5) sairHeli(); } else H.noChao = 0;
-  { const L = lotInfo; pl.x = Math.max(-70, Math.min(L.fr + 70, pl.x)); pl.y = Math.max(-L.calc - 80, Math.min(L.prof + 70, pl.y)); }
+  { const L = lotInfo; pl.x = Math.max(L.xO - 40, Math.min(L.xL + 40, pl.x)); pl.y = Math.max(L.yFr - 40, Math.min(L.yFd + 45, pl.y)); }
   H.x = pl.x; H.y = pl.y; H.z = pl.z; H.dir = pl.dir; H.giro += (1 - H.giro) * Math.min(1, dt * 1.5);
 }
 function heliQuadro(dt) {
@@ -890,6 +902,58 @@ function heliQuadro(dt) {
   const [X, Z] = P(H.x, H.y); heliG.position.set(X, H.z + (pl.heli && !pl.chao ? Math.sin(performance.now() / 400) * 0.06 : 0), Z);
   heliG.rotation.set(0, Math.atan2(Math.sin(H.dir), -Math.cos(H.dir)) + Math.PI, 0); heliG.rotateX(-(H.incl || 0));
   botoesHeli();
+}
+// ---------- carro da garagem: entrar, dirigir pelas ruas do bairro e estacionar onde quiser
+const CR = { x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas: [] };
+let carG = null, carrosG = [];
+function montarCarro() {
+  const L = lotInfo; CR.ok = false; CR.rodas = []; pl.carro = false; if (!L || !world) return;
+  let g0 = carrosG[0]; carG = new THREE.Group(); world.add(carG);
+  if (g0) { // o carro que o gerador pôs na garagem
+    g0.updateMatrixWorld(true); const wp = g0.localToWorld(new THREE.Vector3(0, 0, 2.18)), f = new THREE.Vector3(0, 0, -1).transformDirection(g0.matrixWorld);
+    CR.dir = Math.atan2(f.x, -f.z); CR.x = wp.x; CR.y = -wp.z; CR.z = g0.getWorldPosition(new THREE.Vector3()).y;
+    const i = colis.findIndex(c => c.tag === 'movel' && CR.x > c.x0 && CR.x < c.x1 && CR.y > c.y0 && CR.y < c.y1); if (i >= 0) colis.splice(i, 1);
+    g0.parent.remove(g0);
+  } else { // casa sem garagem: o carro fica estacionado na rua, em frente ao lote
+    g0 = new THREE.Group(); carro(g0, 4.3); CR.dir = Math.PI / 2; CR.x = L.fr / 2 + 5; CR.y = -L.calc - 1.8; CR.z = 0.02;
+  }
+  g0.position.set(0, 0, -2.18); g0.rotation.set(0, 0, 0); g0.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.geometry === CARGEO.pneu || o.geometry === CARGEO.aro || o.geometry === CARGEO.disco) { o.rotation.order = 'YXZ'; CR.rodas.push([o, o.position.z < 1.5]); } } });
+  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro();
+}
+function posCarro() { carG.position.set(CR.x, CR.z, -CR.y); carG.rotation.y = -CR.dir; }
+function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra parede, muro, pilar, árvore e o fim do mapa
+  const s = Math.sin(dir), c = Math.cos(dir);
+  for (const k of [-1.45, 0, 1.45]) { const px = x + s * k, py = y + c * k;
+    for (const o of colis) { if (o.tag === 'movel') continue; const top = o.top ?? 99; if (top <= z + 0.35 || (o.bot || 0) > z + 1.4) continue;
+      const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < 0.85 * 0.85) { CR.ultimo = o; return true; } } }
+  return false;
+}
+function dirigir() { if (!CR.ok || pl.heli) return; pl.carro = true; agachar(false); pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; yaw = -CR.dir; pitch = 0.22; dist = 7.5; voltaCam = false; botoesHeli(); }
+function sairCarro() {
+  if (!pl.carro) return; pl.carro = false; CR.v = 0;
+  const s = Math.sin(CR.dir), c = Math.cos(CR.dir);
+  for (const lado of [1, -1]) { const nx = CR.x - c * 1.5 * lado, ny = CR.y + s * 1.5 * lado, [qx, qy] = colide(nx, ny, 0.22, CR.z); if (Math.hypot(qx - nx, qy - ny) < 0.05 && !bateCarro(qx, qy, CR.dir, 99)) { pl.x = qx; pl.y = qy; break; } else { pl.x = qx; pl.y = qy; } }
+  pl.z = chaoEm(pl.x, pl.y, CR.z + 0.4); pl.vz = 0; pl.chao = true; pl.dir = CR.dir; voltaCam = true; botoesHeli();
+}
+function carroPasso(dt) {
+  let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
+  ix += joyV[0]; iy -= joyV[1]; ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy));
+  const vmax = correr || keys.ShiftLeft ? 19 : 13;
+  if (iy > 0.08) CR.v += iy * (CR.v < 0 ? 12 : 5.5) * dt; else if (iy < -0.08) CR.v += iy * (CR.v > 0.3 ? 11 : 3.5) * dt; else CR.v *= 1 - Math.min(1, dt * 0.9);
+  CR.v = Math.max(-4.5, Math.min(vmax, CR.v)); if (Math.abs(CR.v) < 0.03 && Math.abs(iy) < 0.08) CR.v = 0;
+  CR.ester += (ix * 0.55 - CR.ester) * Math.min(1, dt * 6);
+  const nd = CR.dir + CR.v * Math.tan(CR.ester) / 2.5 * dt, nx = CR.x + Math.sin(nd) * CR.v * dt, ny = CR.y + Math.cos(nd) * CR.v * dt;
+  if (bateCarro(nx, ny, nd, CR.z)) CR.v *= -0.25; else { CR.x = nx; CR.y = ny; CR.dir = nd; }
+  const ch = chaoEm(CR.x, CR.y, CR.z + 0.45); CR.z += (ch - CR.z) * Math.min(1, dt * 10);
+  pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; pl.dir = CR.dir; pl.vel = Math.abs(CR.v); pl.chao = true;
+  // câmera vai para trás do carro sozinha, a não ser que você esteja girando a vista
+  if (performance.now() - ultimoArraste > 1500 && Math.abs(CR.v) > 0.5) { const alvoY = CR.v >= 0 ? -CR.dir : -CR.dir; let d = alvoY - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 2.2); }
+}
+function carroQuadro(dt) {
+  if (!H.ok) botoesHeli();
+  if (!CR.ok || !carG) return;
+  CR.gira += CR.v * dt / 0.35; for (const [m, frente] of CR.rodas) { m.rotation.x = CR.gira; m.rotation.y = frente ? -CR.ester : 0; }
+  posCarro();
 }
 function paraquedas() {
   const L = lotInfo; if (!L) return;
@@ -909,7 +973,7 @@ function colide(x, y, r, z = 0) { // empurra o círculo para fora das caixas (pu
 // chão sob o boneco: piso, calçada ou laje (telhado plano) que esteja abaixo dele
 function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.top <= z + 0.35 && s.top > h) h = s.top; return h; }
 function tetoEm(x, y, z) { let t = 99; for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.bot >= z + 0.5 && s.bot < t) t = s.bot; return t; }
-function alturaPiso(x, y) { const L = lotInfo; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } return 0.04; }
+function alturaPiso(x, y) { const L = lotInfo; if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } return 0.04; }
 let comodoAtual = '';
 function rotulo() {
   const q = roomsAbs.find(q => pl.x > q.x0 && pl.x < q.x1 && pl.y > q.y0 && pl.y < q.y1), L = lotInfo;
@@ -920,6 +984,7 @@ function rotulo() {
   else if (q) { nome = q.nome; sub = (q.x1 - q.x0).toFixed(2).replace('.', ',') + ' × ' + (q.y1 - q.y0).toFixed(2).replace('.', ',') + ' m · ' + ((q.x1 - q.x0) * (q.y1 - q.y0)).toFixed(1).replace('.', ',') + ' m²'; }
   else if (pl.x > L.cx0 && pl.x < L.cx0 + L.W && pl.y > L.cy0 && pl.y < L.cy0 + L.C) { nome = 'Circulação'; sub = 'Dentro da casa'; }
   else if (pl.y < 0) { nome = 'Na rua'; sub = 'Ande até a porta da frente'; } else { nome = pl.y > L.cy0 + L.C ? 'Quintal' : 'Lote'; sub = 'Terreno ' + L.fr + ' × ' + L.prof + ' m'; }
+  if (modo !== 'orb' && pl.carro) { nome = 'Carro'; sub = 'Joystick: para cima acelera, para baixo freia e dá ré'; }
   if (modo !== 'orb' && pl.heli) { nome = 'Helicóptero'; sub = pl.chao ? 'Pousado · Subir para decolar' : 'Joystick para voar · Subir e Descer'; }
   if (modo !== 'orb' && pl.para && pl.z > 2.4) { nome = 'Paraquedas'; sub = 'Mire no telhado da casa'; }
   const k = nome + sub; if (k === comodoAtual) return; comodoAtual = k; const r = $('room'); r.textContent = nome; const s = document.createElement('small'); s.textContent = sub; r.appendChild(s);
@@ -929,7 +994,7 @@ let tAnt = performance.now(), fase = 0; const qps = { n: 0, t: 0 };
 function frame(t) {
   const dt = document.body.classList.contains('gire') ? 0.0001 : Math.min(0.05, (t - tAnt) / 1000); tAnt = t;
   // entrada
-  if (pl.heli) heliPasso(dt); else {
+  if (pl.heli) heliPasso(dt); else if (pl.carro) carroPasso(dt); else {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   ix += joyV[0]; iy -= joyV[1]; const mag = Math.min(1, Math.hypot(ix, iy));
   const run = correr || keys.ShiftLeft || keys.ShiftRight || Math.hypot(...joyV) > 0.95;
@@ -955,7 +1020,7 @@ function frame(t) {
     if (pl.fecha > 0) { pl.fecha -= dt; const k = Math.max(0, pl.fecha / 0.45); paraG.scale.set(k, k, k); paraG.position.y = 3.7 - (1 - k) * 2.0; if (pl.fecha <= 0) { paraG.visible = false; paraG.position.y = 3.7; } }
   }
   } // fim do andar a pé
-  heliQuadro(dt);
+  heliQuadro(dt); carroQuadro(dt);
   // animação de andar
   const u = heroi.userData; fase += dt * pl.vel * 3.2; const amp = anim ? 0 : Math.min(0.7, pl.vel * 0.25);
   if (anim) { // andar humano: parado, andando, correndo, agachado, pulando
@@ -985,14 +1050,14 @@ function frame(t) {
     if (modo === '3p' && pl.heli && pl.z > 6 && voltaCam === false && H.chegando) { const f = Math.max(0, Math.min(1, (pl.z - 6) / 20)), k = Math.min(1, dt * 1.2); pitch += (0.35 + 0.4 * f - pitch) * k; dist += (13 + 9 * f - dist) * k; }
     else if (modo === '3p' && pl.para) { const f = Math.max(0, Math.min(1, (pl.z - 4) / 28)), k = Math.min(1, dt * 1.6); pitch += (0.5 + 0.6 * f - pitch) * k; dist += (7 + 13 * f - dist) * k; }
     else if (modo === '3p' && voltaCam) { const k = Math.min(1, dt * 2.2); pitch += (0.2 - pitch) * k; dist += (5.0 - dist) * k; if (Math.abs(dist - 5.0) < 0.05) voltaCam = false; }
-    const ombro = modo === 'top' || pl.heli ? 0 : (dentro ? 0.55 : 0.6);
+    const ombro = modo === 'top' || pl.heli || pl.carro ? 0 : (dentro ? 0.55 : 0.6);
     if (modo === 'top') { const [hx, hz] = P(L.cx0 + L.W / 2, L.cy0 + L.C / 2); alvo.set((hx + X) / 2, 0, (hz + Z) / 2); }
     else { // ponto do ombro; se a parede estiver do lado, o ombro encolhe para a câmera não sair da casa
-      const ay = pl.z + (pl.heli ? 1.8 : pl.agacha && pl.chao ? 1.0 : 1.38); let om = ombro;
+      const ay = pl.z + (pl.heli ? 1.8 : pl.carro ? 1.5 : pl.agacha && pl.chao ? 1.0 : 1.38); let om = ombro;
       if (om > 0) { tmpV2.set(X, ay, Z); tmpV3.set(Math.cos(yaw), 0, -Math.sin(yaw)); ray.set(tmpV2, tmpV3); ray.far = om + 0.25; const h = ray.intersectObjects(rayAlvos, false)[0]; if (h) om = Math.max(0, h.distance - 0.25); }
       alvo.set(X + Math.cos(yaw) * om, ay, Z - Math.sin(yaw) * om);
     }
-    let dd = modo === 'top' ? dist : (dentro && !pl.heli ? Math.min(dist, 3.6) : dist), pp = modo === 'top' ? pitch : pitch;
+    let dd = modo === 'top' ? dist : (dentro && !pl.heli && !pl.carro ? Math.min(dist, 3.6) : dist), pp = modo === 'top' ? pitch : pitch;
     if (dentro && modo !== 'top') { const forro = PISO_VIEW + PD_VIEW - 0.22 - alvo.y; if (dd * Math.sin(pp) > forro) pp = Math.max(0.05, Math.asin(Math.max(0, Math.min(1, forro / dd)))); }
     tmpV.set(Math.sin(yaw) * Math.cos(pp), Math.sin(pp), Math.cos(yaw) * Math.cos(pp)); // atrás e acima do boneco
     let d = dd;
@@ -1010,7 +1075,7 @@ function frame(t) {
     camera.position.copy(alvo).addScaledVector(tmpV, dCam);
     if (modo === 'top') camera.lookAt(alvo);
     else { const fx = -Math.sin(yaw), fz = -Math.cos(yaw), k = Math.min(3.2, dCam * 0.7); olhar.set(alvo.x + fx * k, alvo.y - tmpV.y * k * (tmpV.y < 0 ? 1.6 : 0.5) - 0.2, alvo.z + fz * k); camera.lookAt(olhar); }
-    heroi.visible = dCam > 0.55 && !pl.heli;
+    heroi.visible = dCam > 0.55 && !pl.heli && !pl.carro;
     { const fb = camera.userData.fovBase || camera.fov, fa = Math.min(100, fb * (dentro && !pl.heli ? 1.16 : 1)); if (Math.abs(camera.fov - fa) > 0.05) { camera.fov += (fa - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } } // dentro da casa a lente abre um pouco: mais noção de espaço
     for (const [ag, cy, cr] of arvoresG) { const dx = camera.position.x - ag.position.x, dz = camera.position.z - ag.position.z, dy = camera.position.y - cy; ag.visible = dx * dx + dz * dz + dy * dy * 0.6 > cr * cr && (dx * dx + dz * dz > 0.36 || camera.position.y > cy + 2); } fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
   }
@@ -1028,7 +1093,7 @@ addEventListener('resize', () => { checaGiro(); resize(); }); setTimeout(checaGi
 const casasBox = $('casas');
 function carregar(i) {
   [...casasBox.children].forEach((b, k) => b.classList.toggle('on', k === i));
-  acessoOk.base = null; montar(window.CASAS[i].g);
+  acessoOk.base = null; carrosG = []; montar(window.CASAS[i].g); montarCarro();
   const r = acessoOk(true); acessoOk.base = r.falta.length;
   $('check').textContent = r.falta.length ? `Conferidor: ${r.ok}/${r.total} cômodos com acesso · falta ${r.falta.join(', ')}` : `Conferidor: ${r.total}/${r.total} cômodos com acesso pela porta da frente ✓`;
   irRua();
@@ -1054,7 +1119,7 @@ async function iniciar() {
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb') { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; } prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100);
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { pl, colis, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, H, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo };
+  window.__passeio = { pl, colis, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo };
 }
 iniciar();
 }
