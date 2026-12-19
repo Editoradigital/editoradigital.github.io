@@ -217,7 +217,7 @@ const P = (x, y) => [x, -y]; // planta (x,y) -> cena (X,Z): a rua fica para +Z
 let vizG = [], lajes = [], paraG = null, moveisG = null, comMoveis = true, world, colis = [], rayAlvos = [], tetos = [], roomsAbs = [], porta0 = null, spawn = null, lotInfo = null, interiorLuzes = [], mapaFundo = null, conferido = '';
 function montar(G) {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  world = new THREE.Group(); scene.add(world); colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = [];
+  world = new THREE.Group(); scene.add(world); colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
   lotInfo = { fr, prof, calc, cx0, cy0, W, C };
@@ -461,7 +461,7 @@ const MATFOLHA = {};
 function matFolha(tipo) {
   return MATFOLHA[tipo] || (MATFOLHA[tipo] = new THREE.MeshStandardMaterial({ map: texFolhas(tipo), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0 }));
 }
-const COPAS = {};
+const COPAS = {}; let arvoresG = []; // árvores perto da câmera somem (a câmera não fica presa na folhagem)
 function copaGeo(tipo, k, poucos) {
   const key = tipo + k + (poucos ? 'p' : ''); if (COPAS[key]) return COPAS[key];
   const cfg = tipo === 'ipe' ? { n: 150, rx: 2.0, ry: 1.25, y0: 4.1, card: 1.25 }
@@ -502,12 +502,12 @@ function tronco(g, h, r0, r1, galhos, yG) {
 function ipe(add, X, Z, esc = 1, amarelo) {
   const g = new THREE.Group(); tronco(g, 3.3, 0.11, 0.19, 4, 3.0);
   const tipo = amarelo ? 'ipe' : 'verde', c = new THREE.Mesh(copaGeo(tipo, Math.floor(rnd() * 4)), matFolha(tipo)); c.position.y = amarelo ? 0 : 1.0; c.rotation.y = rnd() * 6.28; g.add(c);
-  g.position.set(X, 0, Z); g.scale.setScalar(esc); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); add(g); return g;
+  g.position.set(X, 0, Z); g.scale.setScalar(esc); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); add(g); arvoresG.push([g, (amarelo ? 4.1 : 4.0) * esc, 2.6 * esc]); return g;
 }
 function arvore(add, X, Z, esc = 1, cor) {
   const g = new THREE.Group(); tronco(g, 2.3, 0.1, 0.16, 3, 2.0);
   const tipo = cor === '#c9a227' ? 'ipe' : 'verde', longe = esc > 1.3, c = new THREE.Mesh(copaGeo(tipo, Math.floor(rnd() * 4), longe), matFolha(tipo)); c.position.y = tipo === 'ipe' ? -1.0 : 0; c.rotation.y = rnd() * 6.28; g.add(c);
-  g.position.set(X, 0, Z); g.scale.setScalar(esc); g.traverse(o => { if (o.isMesh) o.castShadow = !longe; }); add(g);
+  g.position.set(X, 0, Z); g.scale.setScalar(esc); g.traverse(o => { if (o.isMesh) o.castShadow = !longe; }); add(g); if (!longe) arvoresG.push([g, 3.0 * esc, 2.4 * esc]);
 }
 // carro nosso: carroceria arredondada (perfil extrudado com chanfro), vidros escuros, rodas com aro
 let CARGEO = null;
@@ -519,13 +519,27 @@ function carro(g, d) {
     const corpo = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 4, curveSegments: 18 }); corpo.translate(0, 0, -0.8); corpo.rotateY(-Math.PI / 2);
     const gv = new THREE.Shape(); gv.moveTo(1.08, 0.92); gv.lineTo(1.5, 1.25); gv.quadraticCurveTo(1.66, 1.33, 1.85, 1.33); gv.lineTo(3.25, 1.32); gv.quadraticCurveTo(3.55, 1.27, 3.95, 0.98); gv.lineTo(3.95, 0.92); gv.lineTo(1.08, 0.92);
     const vid = new THREE.ExtrudeGeometry(gv, { depth: 1.77, bevelEnabled: false, curveSegments: 10 }); vid.translate(0, 0, -0.885); vid.rotateY(-Math.PI / 2);
-    CARGEO = { corpo, vid, pneu: new THREE.CylinderGeometry(0.35, 0.35, 0.24, 26).rotateZ(Math.PI / 2), aro: new THREE.CylinderGeometry(0.21, 0.21, 0.25, 18).rotateZ(Math.PI / 2) };
+    // pneu com ombro arredondado (torno) e roda de liga com 5 raios
+    const perfil = []; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + i / 12 * Math.PI; perfil.push(new THREE.Vector2(0.26 + Math.cos(a) * 0.09, Math.sin(a) * 0.115)); }
+    const pneu = new THREE.LatheGeometry(perfil, 32); pneu.rotateZ(Math.PI / 2);
+    const raios = []; for (let i = 0; i < 5; i++) { const b = new THREE.BoxGeometry(0.04, 0.2, 0.06); b.translate(0, 0.11, 0); b.rotateX(i / 5 * Math.PI * 2); raios.push(b); }
+    raios.push(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 14).rotateZ(Math.PI / 2), new THREE.TorusGeometry(0.235, 0.02, 8, 30).rotateY(Math.PI / 2));
+    const aro = mergeGeometries(raios.map(g => g.index ? g.toNonIndexed() : g));
+    CARGEO = { corpo, vid, pneu, aro, disco: new THREE.CylinderGeometry(0.2, 0.2, 0.03, 20).rotateZ(Math.PI / 2) };
   }
-  const tinta = new THREE.MeshStandardMaterial({ color: '#eef0f2', roughness: 0.22, metalness: 0.35 }), vidro = new THREE.MeshStandardMaterial({ color: '#16202a', roughness: 0.08, metalness: 0.6 });
+  const tinta = new THREE.MeshPhysicalMaterial({ color: '#eceff1', roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3 }), vidro = new THREE.MeshPhysicalMaterial({ color: '#0f171f', roughness: 0.03, metalness: 0.7, clearcoat: 1, envMapIntensity: 1.6 });
+  const preto = new THREE.MeshStandardMaterial({ color: '#15181b', roughness: 0.55, metalness: 0.2 }), cromo = new THREE.MeshStandardMaterial({ color: '#d9dde1', roughness: 0.12, metalness: 1 }), borracha = new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.9 });
   const z0 = (d - 4.3) / 2 + 0.03, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   add(CARGEO.corpo, tinta, 0, 0, z0); add(CARGEO.vid, vidro, 0, 0, z0);
   add(new THREE.BoxGeometry(1.79, 0.36, 0.08), vidro, 0, 1.1, z0 + 2.3); // coluna do meio
-  for (const sx of [-1, 1]) for (const u of [0.88, 3.35]) { add(CARGEO.pneu, MAT.pneu, sx * 0.78, 0.35, z0 + u); add(CARGEO.aro, MAT.inox, sx * 0.79, 0.35, z0 + u); }
+  for (const sx of [-1, 1]) for (const u of [0.88, 3.35]) { add(CARGEO.pneu, borracha, sx * 0.79, 0.35, z0 + u); add(CARGEO.disco, preto, sx * 0.76, 0.35, z0 + u); add(CARGEO.aro, cromo, sx * 0.84, 0.35, z0 + u); }
+  // para-choques escuros, grade, placa, retrovisores e frisos das portas
+  add(new THREE.BoxGeometry(1.7, 0.16, 0.12), preto, 0, 0.42, z0 + 0.0); add(new THREE.BoxGeometry(1.7, 0.16, 0.12), preto, 0, 0.44, z0 + 4.3);
+  add(new THREE.BoxGeometry(0.9, 0.12, 0.05), preto, 0, 0.62, z0 - 0.01); add(new THREE.BoxGeometry(0.9, 0.015, 0.06), cromo, 0, 0.69, z0 - 0.01);
+  add(new THREE.BoxGeometry(0.42, 0.13, 0.02), new THREE.MeshStandardMaterial({ color: '#f4f6f8', roughness: 0.5 }), 0, 0.42, z0 + 4.37);
+  for (const sx of [-1, 1]) { const r = add(new THREE.BoxGeometry(0.16, 0.1, 0.2), tinta, sx * 0.98, 1.0, z0 + 1.2); add(new THREE.BoxGeometry(0.01, 0.08, 0.17), vidro, sx * 1.065, 1.0, z0 + 1.2);
+    for (const u of [1.5, 2.55]) add(new THREE.BoxGeometry(0.01, 0.48, 0.012), preto, sx * 0.865, 0.68, z0 + u); add(new THREE.BoxGeometry(0.012, 0.02, 0.14), cromo, sx * 0.87, 0.8, z0 + 2.0); add(new THREE.BoxGeometry(0.012, 0.02, 0.14), cromo, sx * 0.87, 0.8, z0 + 3.0); }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const farol = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d8', emissiveIntensity: 0.6, roughness: 0.1 }), lant = new THREE.MeshStandardMaterial({ color: '#b31d22', emissive: '#7a0d10', emissiveIntensity: 0.5, roughness: 0.2 });
   for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.34, 0.08, 0.06), farol, sx * 0.58, 0.7, z0 + 0.04); add(new THREE.BoxGeometry(0.32, 0.08, 0.06), lant, sx * 0.6, 0.86, z0 + 4.24); }
   add(new THREE.BoxGeometry(0.7, 0.16, 0.04), MAT.preto, 0, 0.52, z0 - 0.01); // grade
@@ -533,12 +547,17 @@ function carro(g, d) {
 
 // tufo de capim (folhas finas, verde escuro na base e claro na ponta)
 let TUFO = null;
-function tufoGeo() {
-  if (TUFO) return TUFO; const pos = [], col = [], cb = new THREE.Color('#2f5a1c'), ct = new THREE.Color('#9cc35a');
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + (i % 3) * 0.3, r = 0.04 + (i % 4) * 0.025, w = 0.035, h = 0.55 + (i % 5) * 0.12, lean = 0.18 + (i % 3) * 0.08;
-    const cx = Math.cos(a) * r, cz = Math.sin(a) * r, tx = Math.cos(a + 1.57) * w, tz = Math.sin(a + 1.57) * w;
-    pos.push(cx - tx, 0, cz - tz, cx + tx, 0, cz + tz, cx + Math.cos(a) * lean, h, cz + Math.sin(a) * lean); col.push(cb.r, cb.g, cb.b, cb.r, cb.g, cb.b, ct.r, ct.g, ct.b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+function tufoGeo() { // tufo de capim: 16 folhinhas curvadas, verde mais escuro embaixo e claro na ponta, luz macia de cima
+  if (TUFO) return TUFO; const pos = [], col = [], nor = [], cb = new THREE.Color('#2a4d18'), cm = new THREE.Color('#4f8a2c'), ct = new THREE.Color('#a9c964');
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + (i % 3) * 0.4, r = 0.03 + (i % 4) * 0.022, w = 0.03 - (i % 3) * 0.004, h = 0.45 + ((i * 7) % 5) * 0.11, lean = 0.12 + (i % 4) * 0.07;
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r, tx = Math.cos(a + 1.57) * w, tz = Math.sin(a + 1.57) * w, mx = cx + Math.cos(a) * lean * 0.35, mz = cz + Math.sin(a) * lean * 0.35;
+    const tc = ct.clone().lerp(cm, (i % 4) * 0.15);
+    // duas partes por folha: base larga e ponta fina e caída
+    pos.push(cx - tx, 0, cz - tz, cx + tx, 0, cz + tz, mx + tx * 0.7, h * 0.55, mz + tz * 0.7, cx - tx, 0, cz - tz, mx + tx * 0.7, h * 0.55, mz + tz * 0.7, mx - tx * 0.7, h * 0.55, mz - tz * 0.7,
+      mx - tx * 0.7, h * 0.55, mz - tz * 0.7, mx + tx * 0.7, h * 0.55, mz + tz * 0.7, cx + Math.cos(a) * lean, h, cz + Math.sin(a) * lean);
+    for (const c of [cb, cb, cm, cb, cm, cm, cm, cm, tc]) col.push(c.r, c.g, c.b);
+    for (let k = 0; k < 9; k++) nor.push(Math.cos(a) * 0.25, 0.95, Math.sin(a) * 0.25); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return (TUFO = g);
 }
 const MATTUFO = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
@@ -566,7 +585,7 @@ function paisagem(fr, prof, calc, add, obst) {
   { const [X, Z] = P(1.5, prof + 2.4); arvore(add, X, Z, 1.1, '#3d6f2a'); }
   // jardim do lote: capim junto aos muros e canteiro com arbustos e flores na frente da casa
   const naCasaOuPiso = (x, y) => (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
-  const pts = []; for (let i = 0; i < (LOW ? 260 : 600); i++) { const x = 0.2 + rnd() * (fr - 0.4), y = 0.2 + rnd() * (prof - 0.4); if (naCasaOuPiso(x, y)) continue; const borda = Math.min(x, fr - x, prof - y) < 0.6; if (!borda && rnd() < 0.55) continue; const [X, Z] = P(x, y); pts.push([X, Z]); }
+  const pts = []; for (let i = 0; i < (LOW ? 700 : 1800); i++) { const x = 0.2 + rnd() * (fr - 0.4), y = 0.2 + rnd() * (prof - 0.4); if (naCasaOuPiso(x, y)) continue; const borda = Math.min(x, fr - x, prof - y) < 0.6; if (!borda && rnd() < 0.25) continue; const [X, Z] = P(x, y); pts.push([X, Z]); }
   tufos(add, pts);
   const canteiro = []; if (L.cx0 > 1.0) canteiro.push([0.5, L.cx0 - 0.6]); if (fr - (L.cx0 + L.W) > 1.0) canteiro.push([L.cx0 + L.W + 0.6, fr - 0.5]);
   for (const [a, b] of canteiro) for (let x = a; x <= b; x += 0.9) { const y = 0.5 + rnd() * 0.25; const [X, Z] = P(x, y); arbusto(add, X, Z, 0.8 + rnd() * 0.35, rnd() < 0.45); obst(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 'arv', 0.7); }
@@ -981,7 +1000,8 @@ function frame(t) {
     camera.position.copy(alvo).addScaledVector(tmpV, dCam);
     if (modo === 'top') camera.lookAt(alvo);
     else { const fx = -Math.sin(yaw), fz = -Math.cos(yaw), k = Math.min(3.2, dCam * 0.7); olhar.set(alvo.x + fx * k, alvo.y - tmpV.y * k * (tmpV.y < 0 ? 1.6 : 0.5) - 0.2, alvo.z + fz * k); camera.lookAt(olhar); }
-    heroi.visible = dCam > 0.55 && !pl.heli; fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
+    heroi.visible = dCam > 0.55 && !pl.heli;
+    for (const [ag, cy, cr] of arvoresG) { const dx = camera.position.x - ag.position.x, dz = camera.position.z - ag.position.z, dy = camera.position.y - cy; ag.visible = dx * dx + dz * dz + dy * dy * 0.6 > cr * cr && (dx * dx + dz * dz > 0.36 || camera.position.y > cy + 2); } fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
   }
   qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
   if ((qps.k = (qps.k || 0) + 1) % 3 === 0) desenharMapa();
