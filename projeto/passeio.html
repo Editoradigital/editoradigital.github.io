@@ -38,6 +38,15 @@ body.menu #btns{display:flex}
 #bHeli{position:fixed;right:24px;bottom:132px;z-index:3;min-width:96px;height:44px;padding:0 16px;border-radius:22px;font:800 15px Overpass,sans-serif;color:#fff;background:#14284fee;border:2px solid #d9a62a;box-shadow:0 3px 10px #0007;pointer-events:auto}
 body.orb #bHeli{display:none!important}
 body.dirigindo #jump,body.dirigindo #agacha{display:none!important}
+#pedalA,#pedalF{position:fixed;z-index:3;display:none;pointer-events:auto;touch-action:none;font:800 14px Overpass,sans-serif;border:2px solid #ffffffcc;box-shadow:0 3px 10px #0007;color:#fff;border-radius:16px}
+#pedalA{right:22px;bottom:26px;width:86px;height:118px;background:#1f8a3bdd}
+#pedalF{right:122px;bottom:26px;width:76px;height:84px;background:#b3261edd;display:none;flex-direction:column;align-items:center;justify-content:center}
+#pedalF small{font-size:11px;opacity:.85}
+#pedalA.on,#pedalF.on{transform:scale(.94);filter:brightness(1.25)}
+body.dirigindo.touch #pedalA{display:block}body.dirigindo.touch #pedalF{display:flex}
+body.dirigindo #bHeli{bottom:160px}
+body.dirigindo #joy::after{content:'Virar'}body.voando #joy::after{content:'Voar'}
+body.orb #pedalA,body.orb #pedalF{display:none!important}
 body.voando #agacha svg{display:none}body.voando #agacha::after{content:'Descer';font:800 11px Overpass,sans-serif}body.voando.touch #agacha{display:grid}
 #agacha{position:fixed;right:118px;bottom:30px;z-index:3;width:54px;height:54px;border-radius:50%;color:#fff;background:#14202acc;border:2px solid #ffffffcc;box-shadow:0 3px 10px #0006;display:none;pointer-events:auto;padding:0}
 .touch #agacha{display:grid;place-items:center}
@@ -99,6 +108,8 @@ body.orb #bOrb{display:none}
 <div class="hud" id="help">Andar: W A S D ou setas · Correr: Shift · Pular: espaço · Paraquedas: P · Girar a câmera: arraste · Zoom: roda do mouse</div>
 <button id="jump" type="button">Pular</button>
 <button id="bHeli" type="button" style="display:none">Entrar</button>
+<button id="pedalF" type="button" aria-label="Freio e ré">Freio<small>ré</small></button>
+<button id="pedalA" type="button" aria-label="Acelerar">Acelerar</button>
 <button id="agacha" type="button" aria-label="Agachar"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="13" cy="4.5" r="2.3" fill="currentColor"/><path d="M11 8h4l1.5 5-3 1.5 2 6h-2.5l-2-5.5-3 .5-1 5H5.5l1.2-6.5L11 11z" fill="currentColor"/></svg></button>
 <div id="joy"><i></i></div>
 <div id="err"></div>
@@ -761,6 +772,7 @@ $('agacha').addEventListener('pointerdown', e => { e.preventDefault(); if (pl.he
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('agacha').addEventListener(t, () => { descendo = false; }));
 const bJump = $('jump'); bJump.addEventListener('pointerdown', e => { e.preventDefault(); pularPedido = true; subindo = true; });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bJump.addEventListener(t, () => { subindo = false; }));
+for (const [id, k] of [['pedalA', 'a'], ['pedalF', 'f']]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); pedal[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { pedal[k] = false; b.classList.remove('on'); }); }
 $('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else if (pl.carro) sairCarro(); else if (CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8) dirigir(); else helicoptero(true); });
 function atualizaModo() { document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.2; dist = 5.0; } else pitch = 0; }
 function irRua() { fimPara(true); pl.x = spawn.x; pl.y = spawn.y; pl.z = alturaPiso(spawn.x, spawn.y); pl.vz = 0; pl.chao = true; pl.dir = 0; yaw = 0; modo = modo === 'top' ? '3p' : modo; atualizaModo(); }
@@ -904,6 +916,7 @@ function heliQuadro(dt) {
   botoesHeli();
 }
 // ---------- carro da garagem: entrar, dirigir pelas ruas do bairro e estacionar onde quiser
+const pedal = { a: false, f: false };
 const CR = { x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas: [] };
 let carG = null, carrosG = [];
 function montarCarro() {
@@ -930,14 +943,14 @@ function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra p
 }
 function dirigir() { if (!CR.ok || pl.heli) return; pl.carro = true; agachar(false); pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; yaw = -CR.dir; pitch = 0.22; dist = 7.5; voltaCam = false; botoesHeli(); }
 function sairCarro() {
-  if (!pl.carro) return; pl.carro = false; CR.v = 0;
+  if (!pl.carro) return; pl.carro = false; CR.v = 0; pedal.a = pedal.f = false;
   const s = Math.sin(CR.dir), c = Math.cos(CR.dir);
   for (const lado of [1, -1]) { const nx = CR.x - c * 1.5 * lado, ny = CR.y + s * 1.5 * lado, [qx, qy] = colide(nx, ny, 0.22, CR.z); if (Math.hypot(qx - nx, qy - ny) < 0.05 && !bateCarro(qx, qy, CR.dir, 99)) { pl.x = qx; pl.y = qy; break; } else { pl.x = qx; pl.y = qy; } }
   pl.z = chaoEm(pl.x, pl.y, CR.z + 0.4); pl.vz = 0; pl.chao = true; pl.dir = CR.dir; voltaCam = true; botoesHeli();
 }
 function carroPasso(dt) {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
-  ix += joyV[0]; iy -= joyV[1]; ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy));
+  ix += joyV[0]; if (pedal.a) iy += 1; if (pedal.f) iy -= 1; ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy)); // joystick da esquerda só vira; pedais na direita
   const vmax = correr || keys.ShiftLeft ? 19 : 13;
   if (iy > 0.08) CR.v += iy * (CR.v < 0 ? 12 : 5.5) * dt; else if (iy < -0.08) CR.v += iy * (CR.v > 0.3 ? 11 : 3.5) * dt; else CR.v *= 1 - Math.min(1, dt * 0.9);
   CR.v = Math.max(-4.5, Math.min(vmax, CR.v)); if (Math.abs(CR.v) < 0.03 && Math.abs(iy) < 0.08) CR.v = 0;
@@ -984,7 +997,7 @@ function rotulo() {
   else if (q) { nome = q.nome; sub = (q.x1 - q.x0).toFixed(2).replace('.', ',') + ' × ' + (q.y1 - q.y0).toFixed(2).replace('.', ',') + ' m · ' + ((q.x1 - q.x0) * (q.y1 - q.y0)).toFixed(1).replace('.', ',') + ' m²'; }
   else if (pl.x > L.cx0 && pl.x < L.cx0 + L.W && pl.y > L.cy0 && pl.y < L.cy0 + L.C) { nome = 'Circulação'; sub = 'Dentro da casa'; }
   else if (pl.y < 0) { nome = 'Na rua'; sub = 'Ande até a porta da frente'; } else { nome = pl.y > L.cy0 + L.C ? 'Quintal' : 'Lote'; sub = 'Terreno ' + L.fr + ' × ' + L.prof + ' m'; }
-  if (modo !== 'orb' && pl.carro) { nome = 'Carro'; sub = 'Joystick: para cima acelera, para baixo freia e dá ré'; }
+  if (modo !== 'orb' && pl.carro) { nome = 'Carro'; sub = TOUCH ? 'Joystick vira · Acelerar e Freio na direita' : 'W acelera · S freia e dá ré · A e D viram'; }
   if (modo !== 'orb' && pl.heli) { nome = 'Helicóptero'; sub = pl.chao ? 'Pousado · Subir para decolar' : 'Joystick para voar · Subir e Descer'; }
   if (modo !== 'orb' && pl.para && pl.z > 2.4) { nome = 'Paraquedas'; sub = 'Mire no telhado da casa'; }
   const k = nome + sub; if (k === comodoAtual) return; comodoAtual = k; const r = $('room'); r.textContent = nome; const s = document.createElement('small'); s.textContent = sub; r.appendChild(s);
