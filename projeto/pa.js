@@ -834,7 +834,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     }
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=7&p=${encodeURIComponent(id)}&m=jogo">Entrar no modo jogo</a><a class="bt" href="passeio.html?v=7&p=${encodeURIComponent(id)}&m=3d">Visualizar 3D</a></div></div>`);
+    $('.p3d')?.remove(); box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=8&p=${encodeURIComponent(id)}&m=jogo">Entrar no modo jogo</a><a class="bt" href="passeio.html?v=8&p=${encodeURIComponent(id)}&m=3d">Visualizar 3D</a></div></div>`);
     r3dIni(id);
   }
   // 3D realista pelo Gemini (teste do dono, pedido do Eng. Willian em 16/12/2026). O servidor desenha só a geometria do 3D (sem nome,
