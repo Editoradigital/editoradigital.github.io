@@ -584,7 +584,7 @@ function paisagem(fr, prof, calc, add, obst) {
   for (let k = 1; k <= 3; k++) { loteVazio(-k * fr - 0.15, 0, -(k - 1) * fr - 0.15, prof); loteVazio(fr + 0.15 + (k - 1) * fr, 0, fr + 0.15 + k * fr, prof); }
   for (let k = -3; k <= 3; k++) loteVazio(k * fr + 0.05, yOposto - prof, (k + 1) * fr - 0.05, yOposto);
   // ipês na calçada (nossa árvore do cerrado), um em frente ao lote e outros pela rua
-  for (let x = -44; x <= fr + 44; x += 11) { if (Math.abs(x - fr / 2) < 2.5) continue; const [X, Z] = P(x + (rnd() - .5), -calc + 0.7); ipe(add, X, Z, 0.85 + rnd() * 0.3, Math.round(x / 11) % 3 === 0); obst(x - 0.25, -calc + 0.45, x + 0.25, -calc + 0.95, 'arv'); }
+  for (let x = -44; x <= fr + 44; x += 11) { if (Math.abs(x - fr / 2) < 2.5) continue; const [X, Z] = P(x + (rnd() - .5), -calc + 0.7); ipe(add, X, Z, 0.85 + rnd() * 0.3, Math.round(x / 11) % 3 === 0); obst(x - 0.25, -calc + 0.45, x + 0.25, -calc + 0.95, 'arv', 5.5); }
   { const [X, Z] = P(fr - 1.5, prof + 2.6); ipe(add, X, Z, 1.1); }
   { const [X, Z] = P(1.5, prof + 2.4); arvore(add, X, Z, 1.1, '#3d6f2a'); }
   // jardim do lote: capim junto aos muros e canteiro com arbustos e flores na frente da casa
@@ -831,7 +831,11 @@ function fazHeli() {
   g.visible = false; return g;
 }
 function chaoHeli(x, y, z) { let h = 0; for (const [a, b] of [[0, 0], [0.9, 1.2], [-0.9, 1.2], [0.9, -1.2], [-0.9, -1.2]]) h = Math.max(h, chaoEm(x + a, y + b, z)); return h; }
-function rotorAlto(x, y, z) { return colis.some(c => c.tag !== 'viz' && x > c.x0 - 3.6 && x < c.x1 + 3.6 && y > c.y0 - 3.6 && y < c.y1 + 3.6 && (c.top ?? 99) > z + 2.6); }
+function rotorAlto(x, y, z) { return colis.some(c => c.tag !== 'viz' && c.tag !== 'arv' && c.tag !== 'movel' && x > c.x0 - 1.6 && x < c.x1 + 1.6 && y > c.y0 - 1.6 && y < c.y1 + 1.6 && (c.top ?? 99) > z + 2.6 && (c.top ?? 99) < 50); }
+function colideHeli(x, y, z) { // corpo do helicóptero (raio 1,1 m) contra paredes e muros que estejam na altura dele
+  for (let it = 0; it < 3; it++) for (const c of colis) { if (c.tag === 'viz' || c.tag === 'arv' || c.tag === 'movel') continue; const top = c.top ?? 99; if (top > 50 || z >= top - 0.05 || z + 2.4 < (c.bot || 0)) continue;
+    const nx = Math.max(c.x0, Math.min(x, c.x1)), ny = Math.max(c.y0, Math.min(y, c.y1)), dx = x - nx, dy = y - ny, d2 = dx * dx + dy * dy; if (d2 < 1.21 && d2 > 1e-9) { const d = Math.sqrt(d2); x += dx / d * (1.1 - d); y += dy / d * (1.1 - d); } }
+  return [x, y]; }
 function helicoptero(ja) { // chega voando do alto da rua, você pilota
   const L = lotInfo; if (!L) return; fimPara(true); agachar(false);
   if (!ja) { H.x = L.fr / 2; H.y = -L.calc - 14; H.z = 26; H.dir = 0; H.giro = 1; }
@@ -839,6 +843,7 @@ function helicoptero(ja) { // chega voando do alto da rua, você pilota
   heliG.visible = true; yaw = H.dir; if (modo === 'top' || modo === '1p') modo = '3p'; atualizaModo(); if (!ja) { pitch = 0.75; dist = 22; } else { pitch = 0.35; dist = 13; }
   voltaCam = false; $('bPara').classList.add('on'); botoesHeli();
 }
+function areaAPe(x, y) { const L = lotInfo; return x > -39.5 && x < L.fr + 39.5 && y < L.prof + 0.1 && y > -L.calc - 9 - L.prof + 0.5; }
 function sairHeli() {
   if (!pl.heli) return; H.chegando = false; pl.heli = false; H.x = pl.x; H.y = pl.y; H.z = pl.z; H.dir = pl.dir; H.noChao = 0;
   // o boneco desce do lado do helicóptero, onde couber
@@ -851,7 +856,7 @@ function botoesHeli() {
   const perto = !pl.heli && H.ok && Math.hypot(pl.x - H.x, pl.y - H.y) < 4 && Math.abs(pl.z - H.z) < 1.5, b = $('bHeli');
   document.body.classList.toggle('voando', !!pl.heli);
   bJump.textContent = pl.heli ? 'Subir' : 'Pular';
-  if (b) { const tx = pl.heli ? (pl.chao ? 'Sair' : '') : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
+  if (b) { const tx = pl.heli ? (pl.chao && areaAPe(pl.x, pl.y) ? 'Sair' : '') : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
 }
 function heliPasso(dt) {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -866,14 +871,15 @@ function heliPasso(dt) {
   if (mag > 0.08 && !pl.chao) {
     const fx = -Math.sin(yaw), fy = Math.cos(yaw), rx = Math.cos(yaw), ry = Math.sin(yaw);
     let mx = fx * iy + rx * ix, my = fy * iy + ry * ix; const n = Math.hypot(mx, my); mx /= n; my /= n;
-    const sp = (correr || keys.ShiftLeft ? 13 : 7.5) * mag; let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colide(nx, ny, 1.3, pl.z);
-    if (rotorAlto(nx, ny, pl.z)) { nx = pl.x; ny = pl.y; } // a hélice não entra na parede
+    const sp = (correr || keys.ShiftLeft ? 13 : 7.5) * mag; let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colideHeli(nx, ny, pl.z);
+    if (rotorAlto(nx, ny, pl.z) && !rotorAlto(pl.x, pl.y, pl.z)) { nx = pl.x; ny = pl.y; } // a hélice não entra na parede
     pl.vel = Math.hypot(nx - pl.x, ny - pl.y) / dt; pl.x = nx; pl.y = ny;
     const alvoDir = Math.atan2(mx, my); let dd = alvoDir - pl.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); pl.dir += dd * Math.min(1, dt * 2.2);
     H.incl = Math.min(0.22, sp * 0.02);
   } else { pl.vel *= 0.9; H.incl = 0; }
   // pousou: espera um pouco sem mexer e o boneco desce sozinho
-  if (pl.chao && !sobe && mag < 0.08) { H.noChao += dt; if (H.noChao > 1.5) sairHeli(); } else H.noChao = 0;
+  if (pl.chao && !sobe && mag < 0.08 && areaAPe(pl.x, pl.y)) { H.noChao += dt; if (H.noChao > 1.5) sairHeli(); } else H.noChao = 0;
+  { const L = lotInfo; pl.x = Math.max(-70, Math.min(L.fr + 70, pl.x)); pl.y = Math.max(-L.calc - 80, Math.min(L.prof + 70, pl.y)); }
   H.x = pl.x; H.y = pl.y; H.z = pl.z; H.dir = pl.dir; H.giro += (1 - H.giro) * Math.min(1, dt * 1.5);
 }
 function heliQuadro(dt) {
