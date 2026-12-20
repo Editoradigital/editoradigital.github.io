@@ -99,8 +99,9 @@ body.orb #bOrb{display:none}
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
   <button id="bMov" type="button" class="on">Móveis</button>
-  <button id="bPers" type="button">Personagem: Adulto</button>
+  <button id="bPers" type="button">Personagem: Engenheiro WF</button>
   <button id="bLuz" type="button">Luz: fim de tarde</button>
+  <button id="bCarro" type="button">Carro: branco com faixas</button>
   <button id="bRun" type="button">Correr</button>
   <button id="bFp" type="button">1ª pessoa</button>
   <button id="bTop" type="button">Vista de cima</button>
@@ -478,7 +479,7 @@ function mobiliar(G, rooms, K) {
   const PIA = (g, w, d) => { bx(g, w, 0.04, d, MAT.granito, 0, 0.86, d / 2); bx(g, w * 0.9, 0.6, d * 0.9, MAT.mad, 0, 0.5, d / 2); bx(g, w * 0.7, 0.6, 0.02, new THREE.MeshStandardMaterial({ color: '#cfe3ea', metalness: 0.9, roughness: 0.05 }), 0, 1.4, 0.01); };
   const TANQ = (g, w, d) => { bx(g, w, 0.85, d, MAT.branco, 0, 0.425, d / 2); };
   const MAQ = (g, w, d) => { bx(g, w, 0.9, d, MAT.branco, 0, 0.45, d / 2); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24), MAT.preto); c.rotation.x = Math.PI / 2; c.position.set(0, 0.5, d + 0.01); g.add(c); };
-  const CARRO = (g, w, d) => { carro(g, d); carrosG.push(g); };
+  const CARRO = (g, w, d) => { carroEsportivo(g, d); carrosG.push(g); };
   const CAD = (g, w, d) => { bx(g, w, 0.45, d, MAT.mad, 0, 0.225, d / 2); bx(g, w, 0.5, 0.06, MAT.mad, 0, 0.7, 0.03); };
   const PLANTA = (g, w, d) => { bx(g, 0.4, 0.4, 0.4, MAT.graf, 0, 0.2, d / 2); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: '#3f7d2c', flatShading: true })); f.position.set(0, 0.85, d / 2); g.add(f); };
   rooms.forEach(q => {
@@ -591,7 +592,85 @@ function arvore(add, X, Z, esc = 1, cor) {
   const tipo = cor === '#c9a227' ? 'ipe' : 'verde', longe = esc > 1.3, c = new THREE.Mesh(copaGeo(tipo, Math.floor(rnd() * 4), longe), matFolha(tipo)); c.position.y = tipo === 'ipe' ? -1.0 : 0; c.rotation.y = rnd() * 6.28; g.add(c);
   g.position.set(X, 0, Z); g.scale.setScalar(esc); g.traverse(o => { if (o.isMesh) o.castShadow = !longe; }); add(g); if (!longe) arvoresG.push([g, 3.0 * esc, 2.4 * esc]);
 }
-// carro nosso: carroceria arredondada (perfil extrudado com chanfro), vidros escuros, rodas com aro
+// carro esportivo WF (desenho nosso): cupê baixo, capô comprido, teto caindo para trás, faixas de corrida,
+// rodas pretas com pinça vermelha, faróis de LED, grade colmeia, aerofólio. Branco com faixas pretas ou preto inteiro.
+let corCarro = (() => { try { return localStorage.getItem('wf_carro') === 'preto' ? 'preto' : 'branco'; } catch (e) { return 'branco'; } })();
+let GTGEO = null, GTMAT = null;
+function gtGeo() {
+  if (GTGEO) return GTGEO;
+  const L = 4.6, AR = [[0.98, 0.37], [3.62, 0.37]], RA = 0.43;
+  // contorno de cima (frente para trás): u ao longo do carro, v altura
+  const topo = [[0.0, 0.46], [0.08, 0.64], [0.3, 0.7], [0.9, 0.78], [1.6, 0.86], [1.78, 0.9], [2.2, 1.12], [2.55, 1.27], [2.8, 1.31], [3.1, 1.3], [3.5, 1.16], [3.95, 1.0], [4.3, 0.98], [4.52, 0.96], [4.6, 0.84], [4.6, 0.5]];
+  const sh = new THREE.Shape(); sh.moveTo(0.06, 0.24); sh.lineTo(0.0, 0.32);
+  topo.forEach(([u, v]) => sh.lineTo(u, v));
+  sh.lineTo(4.54, 0.26); sh.lineTo(AR[1][0] + RA, 0.26); sh.absarc(AR[1][0], AR[1][1], RA, 0, Math.PI, false); sh.lineTo(AR[0][0] + RA, 0.26); sh.absarc(AR[0][0], AR[0][1], RA, 0, Math.PI, false); sh.lineTo(0.06, 0.24);
+  const W = 1.9, corpo = new THREE.ExtrudeGeometry(sh, { depth: W - 0.16, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 5, curveSegments: 22 }); corpo.translate(0, 0, -(W - 0.16) / 2); corpo.rotateY(-Math.PI / 2);
+  // vidros (para-brisa, laterais e vigia) um pouco para fora da lataria
+  const gv = new THREE.Shape(); gv.moveTo(1.8, 0.925); gv.lineTo(2.22, 1.15); gv.lineTo(2.5, 1.275); gv.lineTo(2.62, 1.24); gv.lineTo(3.02, 1.24); gv.lineTo(3.14, 1.29); gv.lineTo(3.5, 1.172); gv.lineTo(3.92, 1.012); gv.lineTo(3.9, 0.95); gv.lineTo(1.82, 0.9); gv.lineTo(1.8, 0.925);
+  const vid = new THREE.ExtrudeGeometry(gv, { depth: W + 0.07, bevelEnabled: false }); vid.translate(0, 0, -(W + 0.07) / 2); vid.rotateY(-Math.PI / 2);
+  // cintura: a cabine afina para cima e a frente e a traseira arredondam (sem cara de caixa)
+  const afina = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); let f = 1;
+      if (y > 0.86) f *= 1 - Math.min(0.42, y - 0.86) * 0.55; if (z < 0.7) f *= 0.84 + 0.16 * Math.max(0, z) / 0.7; if (z > 4.1) f *= 1 - (z - 4.1) * 0.2; p.setX(i, p.getX(i) * f); } g.computeVertexNormals(); };
+  afina(corpo); afina(vid);
+  // faixas de corrida: tiras finas que seguem o capô, o teto e a tampa
+  const faixa = (pts, larg) => { const s2 = new THREE.Shape(); s2.moveTo(pts[0][0], pts[0][1] + 0.012); pts.forEach(([u, v]) => s2.lineTo(u, v + 0.012)); [...pts].reverse().forEach(([u, v]) => s2.lineTo(u, v - 0.02));
+    const g = new THREE.ExtrudeGeometry(s2, { depth: larg, bevelEnabled: false }); g.translate(0, 0.075, -larg / 2); g.rotateY(-Math.PI / 2); return g; };
+  const capo = [[0.12, 0.67], [0.3, 0.7], [0.9, 0.78], [1.6, 0.86], [1.78, 0.9]], teto = [[2.56, 1.27], [2.8, 1.31], [3.1, 1.3], [3.3, 1.24]], tampa = [[3.95, 1.0], [4.3, 0.98], [4.52, 0.96]];
+  const faixas = []; for (const x of [-0.2, 0.2]) for (const p of [capo, teto, tampa]) { const g = faixa(p, 0.26); g.translate(x, 0, 0); faixas.push(g); }
+  // roda preta de 10 raios, pinça vermelha e pneu de perfil baixo
+  const perfil = []; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + i / 12 * Math.PI; perfil.push(new THREE.Vector2(0.3 + Math.cos(a) * 0.065, Math.sin(a) * 0.13)); }
+  const pneu = new THREE.LatheGeometry(perfil, 36); pneu.rotateZ(Math.PI / 2);
+  const raios = []; for (let i = 0; i < 10; i++) { const b = new THREE.BoxGeometry(0.03, 0.27, 0.035); b.translate(0, 0.135, 0); b.rotateX(i / 10 * Math.PI * 2 + (i % 2) * 0.12); raios.push(b.toNonIndexed()); }
+  raios.push(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 16).rotateZ(Math.PI / 2).toNonIndexed(), new THREE.TorusGeometry(0.285, 0.018, 8, 36).rotateY(Math.PI / 2).toNonIndexed());
+  const aro = mergeGeometries(raios);
+  const fx = mergeGeometries(faixas.map(g => g.index ? g.toNonIndexed() : g)); afina(fx);
+  GTGEO = { corpo, vid, faixas: fx, pneu, aro, disco: new THREE.CylinderGeometry(0.24, 0.24, 0.025, 28).rotateZ(Math.PI / 2), pinca: new THREE.BoxGeometry(0.06, 0.16, 0.12), AR };
+  return GTGEO;
+}
+function colmeia() { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#0a0b0c'; x.fillRect(0, 0, 256, 96); x.strokeStyle = '#2b2e33'; x.lineWidth = 3;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 18; i++) { const cx = i * 15 + (j % 2) * 7.5, cy = j * 14 + 6; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; x.lineTo(cx + Math.cos(a) * 6.5, cy + Math.sin(a) * 6.5); } x.closePath(); x.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function carroEsportivo(g, d) {
+  const G = gtGeo(); if (!GTMAT) GTMAT = {
+    branco: new THREE.MeshPhysicalMaterial({ color: '#f3f5f7', roughness: 0.18, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 }),
+    preto: new THREE.MeshPhysicalMaterial({ color: '#0c0d0f', roughness: 0.15, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 }),
+    faixa: new THREE.MeshPhysicalMaterial({ color: '#0d0e10', roughness: 0.2, metalness: 0.3, clearcoat: 1 }), faixaP: new THREE.MeshPhysicalMaterial({ color: '#2a2c30', roughness: 0.35, metalness: 0.2, clearcoat: 0.6 }),
+    vidro: new THREE.MeshPhysicalMaterial({ color: '#07090b', roughness: 0.02, metalness: 0.75, clearcoat: 1, envMapIntensity: 1.8 }),
+    roda: new THREE.MeshPhysicalMaterial({ color: '#111214', roughness: 0.25, metalness: 0.7, clearcoat: 0.8 }), pneu: new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.92 }),
+    disco: new THREE.MeshStandardMaterial({ color: '#6b6e72', roughness: 0.35, metalness: 0.9 }), pinca: new THREE.MeshStandardMaterial({ color: '#c4121a', roughness: 0.35, metalness: 0.2 }),
+    preto2: new THREE.MeshStandardMaterial({ color: '#0e0f11', roughness: 0.45, metalness: 0.3 }), grade: new THREE.MeshStandardMaterial({ map: colmeia(), roughness: 0.6 }),
+    led: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#cfe6ff', emissiveIntensity: 2.4, roughness: 0.1 }), lant: new THREE.MeshStandardMaterial({ color: '#7a0a0f', emissive: '#ff1a24', emissiveIntensity: 1.6, roughness: 0.2 })
+  };
+  const M = GTMAT, z0 = (d - 4.6) / 2, add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const tinta = corCarro === 'preto' ? M.preto : M.branco; g.userData.esportivo = true;
+  add(G.corpo, tinta, 0, 0, z0).userData.tinta = true; add(G.vid, M.vidro, 0, 0, z0); add(G.faixas, corCarro === 'preto' ? M.faixaP : M.faixa, 0, 0, z0).userData.faixa = true;
+  for (const sx of [-1, 1]) for (const [u] of G.AR) { const fr = u < 2;
+    const p = add(G.pneu, M.pneu, sx * 0.84, 0.37, z0 + u); p.userData.roda = fr ? 'frente' : 'tras';
+    const a = add(G.aro, M.roda, sx * 0.88, 0.37, z0 + u); a.userData.roda = fr ? 'frente' : 'tras';
+    add(G.disco, M.disco, sx * 0.8, 0.37, z0 + u); add(G.pinca, M.pinca, sx * 0.81, 0.47, z0 + u + (fr ? 0.12 : -0.12)); }
+  // frente: grade colmeia, para-choque, splitter, faróis de LED e luz diurna
+  add(new THREE.BoxGeometry(1.2, 0.24, 0.04), M.grade, 0, 0.44, z0 - 0.075);
+  add(new THREE.BoxGeometry(1.7, 0.04, 0.26), M.preto2, 0, 0.22, z0 + 0.0);
+  for (const sx of [-1, 1]) { const f = add(new THREE.BoxGeometry(0.36, 0.05, 0.05), M.led, sx * 0.58, 0.6, z0 - 0.045); f.rotation.z = sx * 0.1; f.rotation.y = sx * -0.3;
+    add(new THREE.BoxGeometry(0.2, 0.022, 0.03), M.led, sx * 0.62, 0.34, z0 - 0.08);
+    add(new THREE.BoxGeometry(0.24, 0.1, 0.05), M.preto2, sx * 0.62, 0.42, z0 - 0.07); }
+  // traseira: lanternas finas, difusor e aerofólio
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.46, 0.06, 0.04), M.lant, sx * 0.48, 0.82, z0 + 4.69);
+  add(new THREE.BoxGeometry(1.4, 0.12, 0.08), M.preto2, 0, 0.32, z0 + 4.66);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.26, 0.12), M.preto2, sx * 0.62, 1.1, z0 + 4.42);
+  const asa = add(new THREE.BoxGeometry(1.86, 0.03, 0.32), M.preto2, 0, 1.24, z0 + 4.48); asa.rotation.x = -0.08;
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.02, 0.12, 0.36), M.preto2, sx * 0.93, 1.22, z0 + 4.48);
+  // saias laterais e retrovisores
+  for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.05, 0.08, 2.0), M.preto2, sx * 0.96, 0.27, z0 + 2.3);
+    add(new THREE.BoxGeometry(0.16, 0.08, 0.18), tinta, sx * 1.02, 0.98, z0 + 1.95).userData.tinta = true; add(new THREE.BoxGeometry(0.01, 0.07, 0.15), M.vidro, sx * 1.105, 0.98, z0 + 1.95); }
+  // marca WF pequena na tampa traseira
+  const lg = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.16), new THREE.MeshBasicMaterial({ map: marcaWF(256, 160), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); lg.position.set(0, 0.66, z0 + 4.69); g.add(lg);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
+function pintaCarro(cor) { corCarro = cor; try { localStorage.setItem('wf_carro', cor); } catch (e) {}
+  if (carG) carG.traverse(o => { if (o.userData.tinta) o.material = cor === 'preto' ? GTMAT.preto : GTMAT.branco; if (o.userData.faixa) o.material = cor === 'preto' ? GTMAT.faixaP : GTMAT.faixa; });
+  const b = document.getElementById('bCarro'); if (b) b.textContent = 'Carro: ' + (cor === 'preto' ? 'preto' : 'branco com faixas'); }
+// carro nosso (antigo): carroceria arredondada (perfil extrudado com chanfro), vidros escuros, rodas com aro
 let CARGEO = null;
 function carro(g, d) {
   if (!CARGEO) {
@@ -700,33 +779,103 @@ function boneco() {
 
 // boneco com movimento humano: manequim CC0 (Quaternius, Universal Animation Library) com roupa pintada aqui
 let anim = null; const gc = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i);
-// personagens: o adulto e o menino WF (original nosso: camiseta branca, bermuda azul-marinho, tênis vermelho e boné azul de aba dourada)
+// engenheiro WF: capacete branco com a marca, óculos escuros, barba, polo preta com friso amarelo, luvas, cinto de ferramentas,
+// calça preta com detalhes amarelos e bota preta com solado amarelo (tudo feito por código, preso nos ossos do boneco)
+function marcaWF(larg = 256, alt = 160, fundo = null) {
+  const cv = document.createElement('canvas'); cv.width = larg; cv.height = alt; const x = cv.getContext('2d');
+  if (fundo) { x.fillStyle = fundo; x.fillRect(0, 0, larg, alt); }
+  const cx = larg / 2; x.strokeStyle = '#f2c200'; x.lineWidth = alt * 0.05; x.lineJoin = 'round';
+  x.beginPath(); x.moveTo(cx - larg * 0.26, alt * 0.36); x.lineTo(cx, alt * 0.12); x.lineTo(cx + larg * 0.26, alt * 0.36); x.stroke(); // telhado
+  x.fillStyle = '#f2c200'; for (let i = 0; i < 3; i++) x.fillRect(cx - larg * 0.14 + i * larg * 0.1, alt * 0.22 + (i % 2) * alt * 0.04, larg * 0.05, alt * 0.16 - (i % 2) * alt * 0.04);
+  x.textAlign = 'center'; x.fillStyle = fundo ? '#ffffff' : '#141414'; x.font = `900 ${alt * 0.36}px Arial,sans-serif`; x.fillText('WF', cx, alt * 0.72);
+  x.font = `800 ${alt * 0.13}px Arial,sans-serif`; x.fillText('ENGENHARIA', cx, alt * 0.9);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function caixaOsso(sk, re) {
+  const hb = new THREE.Box3(), v = new THREE.Vector3(); let osso = null;
+  for (const o of sk) { const bones = o.skeleton.bones, ib = bones.findIndex(b => re.test(b.name)); if (ib < 0) continue; osso = bones[ib];
+    const g = o.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    for (let i = 0; i < si.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) { const wq = gc(sw, i, q); if (wq > w) { w = wq; b = gc(si, i, q); } } if (b === ib) { o.getVertexPosition(i, v); hb.expandByPoint(v.applyMatrix4(o.matrixWorld)); } } }
+  return { osso, box: hb, c: hb.getCenter(new THREE.Vector3()), s: hb.getSize(new THREE.Vector3()) };
+}
+function vesteEngenheiro(sk) { // medido com o boneco na origem: frente = -Z, lado direito dele = +X
+  const grupos = [], M = (geo, mat, x, y, z, osso, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; scene.add(m); osso.attach(m); grupos.push(m); return m; };
+  const preto = new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.7 }), amarelo = new THREE.MeshStandardMaterial({ color: '#f2c200', roughness: 0.5 });
+  const couro = new THREE.MeshStandardMaterial({ color: '#2a2219', roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.25, metalness: 0.9 });
+  const H = caixaOsso(sk, /head/i);
+  if (H.osso) { const { c, s } = H, r = Math.max(s.x, s.z) * 0.6;
+    const casco = new THREE.MeshPhysicalMaterial({ color: '#f4f5f6', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 });
+    const topo = c.y + s.y * 0.14;
+    M(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), casco, c.x, topo, c.z, H.osso).scale.set(1, 0.92, 1.08);
+    M(new THREE.BoxGeometry(r * 0.22, r * 0.12, r * 1.9), casco, c.x, topo + r * 0.86, c.z, H.osso); // friso de cima
+    M(new THREE.CylinderGeometry(r * 1.1, r * 1.12, r * 0.05, 32), casco, c.x, topo + r * 0.02, c.z - r * 0.05, H.osso).scale.set(1, 1, 1.12); // aba em volta
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.95, r * 0.6), new THREE.MeshBasicMaterial({ map: marcaWF(256, 160), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
+    logo.position.set(c.x, topo + r * 0.42, c.z - r * 0.98); logo.rotation.set(-0.42, Math.PI, 0); scene.add(logo); H.osso.attach(logo); grupos.push(logo);
+    const lente = new THREE.MeshPhysicalMaterial({ color: '#0b0c0e', roughness: 0.05, metalness: 0.6, clearcoat: 1 });
+    const yo = c.y - s.y * 0.02, zo = c.z - s.z * 0.5;
+    for (const sx of [-1, 1]) { M(new THREE.BoxGeometry(r * 0.4, r * 0.24, r * 0.05), lente, c.x + sx * r * 0.33, yo, zo, H.osso); M(new THREE.BoxGeometry(r * 0.03, r * 0.04, s.z * 0.55), lente, c.x + sx * r * 0.6, yo + r * 0.06, c.z - s.z * 0.22, H.osso); }
+    M(new THREE.BoxGeometry(r * 0.26, r * 0.04, r * 0.04), lente, c.x, yo + r * 0.06, zo, H.osso);
+    const barba = M(new THREE.SphereGeometry(r * 0.7, 22, 12, Math.PI * 1.02, Math.PI * 0.96, Math.PI * 0.6, Math.PI * 0.32), new THREE.MeshStandardMaterial({ color: '#2a2019', roughness: 1, side: THREE.DoubleSide }), c.x, c.y - s.y * 0.04, c.z - s.z * 0.02, H.osso);
+    barba.scale.set(1.02, 1.05, 1.08); // só no queixo e na mandíbula
+  }
+  const N = caixaOsso(sk, /neck/i);
+  if (N.osso) M(new THREE.TorusGeometry(Math.max(N.s.x, N.s.z) * 0.56, 0.022, 8, 24), preto, N.c.x, N.c.y - N.s.y * 0.25, N.c.z, N.osso, Math.PI / 2 - 0.15, 0, 0); // gola da polo
+  const T = caixaOsso(sk, /spine\.?003/i);
+  if (T.osso) { const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.085), new THREE.MeshBasicMaterial({ map: marcaWF(256, 168), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
+    logo.position.set(T.c.x - T.s.x * 0.2, T.c.y + T.s.y * 0.05, T.box.min.z - 0.006); logo.rotation.y = Math.PI; scene.add(logo); T.osso.attach(logo); grupos.push(logo); }
+  const Q = caixaOsso(sk, /hips/i);
+  if (Q.osso) { const { c, s, box } = Q, yb = box.max.y - s.y * 0.12, rx = s.x * 0.53, rz = s.z * 0.58;
+    M(new THREE.CylinderGeometry(1, 1, 0.055, 28, 1, true), couro, c.x, yb, c.z, Q.osso).scale.set(rx, 1, rz);
+    M(new THREE.BoxGeometry(0.07, 0.05, 0.015), metal, c.x, yb, c.z - rz - 0.008, Q.osso); // fivela
+    M(new THREE.BoxGeometry(0.085, 0.085, 0.045), amarelo, c.x + rx * 0.95, yb - 0.07, c.z - rz * 0.35, Q.osso); // trena
+    M(new THREE.BoxGeometry(0.05, 0.05, 0.05), preto, c.x + rx * 0.95, yb - 0.07, c.z - rz * 0.35 - 0.012, Q.osso).scale.set(0.9, 0.9, 0.2);
+    M(new THREE.BoxGeometry(0.06, 0.12, 0.11), couro, c.x - rx * 0.97, yb - 0.08, c.z - rz * 0.3, Q.osso); // bolsa das canetas
+    ['#2f5fd0', '#d63a2a', '#f2c200'].forEach((cor, i) => M(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 6), new THREE.MeshStandardMaterial({ color: cor, roughness: 0.4 }), c.x - rx * 0.97, yb - 0.01, c.z - rz * 0.3 - 0.03 + i * 0.025, Q.osso));
+  }
+  const C = caixaOsso(sk, /thigh\.?R$/i);
+  if (C.osso) { const { c, s, box } = C, y = box.max.y - s.y * 0.38;
+    M(new THREE.BoxGeometry(0.05, 0.17, 0.1), amarelo, box.max.x + 0.012, y, c.z, C.osso); M(new THREE.BoxGeometry(0.052, 0.15, 0.085), preto, box.max.x + 0.016, y, c.z, C.osso);
+    M(new THREE.CylinderGeometry(1, 1, 0.035, 20, 1, true), couro, c.x, y + 0.04, c.z, C.osso).scale.set(s.x * 0.56, 1, s.z * 0.56); }
+  return grupos;
+}
+// personagens: o engenheiro WF (padrão) e o menino WF (original nosso: camiseta branca, bermuda azul-marinho, tênis vermelho e boné azul de aba dourada)
 const ESTILOS = {
-  adulto: { PELE: '#c68a5e', CAMISA: '#1f5fd6', CALCA: '#2b3a55', TENIS: '#1b1d21', bermuda: false, alt: 1, cabeca: 1, bone: '#ffc928', aba: '#ffc928' },
+  adulto: { PELE: '#bf8660', CAMISA: '#151618', CALCA: '#1a1b1e', TENIS: '#111214', LUVA: '#121212', AMARELO: '#f2c200', engenheiro: true, bermuda: false, alt: 1, cabeca: 1, bone: '#ffc928', aba: '#ffc928' },
   menino: { PELE: '#e2b48e', CAMISA: '#f3f5f7', CALCA: '#1f3a6b', TENIS: '#d64534', bermuda: true, alt: 0.74, cabeca: 1.3, bone: '#14284f', aba: '#d9a62a' }
 };
-let estiloHeroi = (() => { try { return localStorage.getItem('wf_pers') === 'menino' ? 'menino' : 'adulto'; } catch (e) { return 'adulto'; } })();
+let estiloHeroi = (() => { try { return localStorage.getItem('wf_pers2') === 'menino' ? 'menino' : 'adulto'; } catch (e) { return 'adulto'; } })();
 function pintaHeroi(o, est = estiloHeroi) {
   const g = o.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), n = g.getAttribute('position').count, cor = new Float32Array(n * 3), c = new THREE.Color();
   const E = ESTILOS[est], PELE = E.PELE, CAMISA = E.CAMISA, CALCA = E.CALCA, TENIS = E.TENIS, pos = g.getAttribute('position');
   if (!g.boundingBox) g.computeBoundingBox(); const y0 = g.boundingBox.min.y, yh = g.boundingBox.max.y - y0;
+  const bones = o.skeleton.bones, osBind = bones.map((b, i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(o.skeleton.boneInverses[i]).invert())), vb = new THREE.Vector3();
+  const filho = (b, re) => bones.findIndex(x => x.parent === bones[b] && re.test(x.name));
   for (let i = 0; i < n; i++) {
     let b = 0, w = -1; for (let k = 0; k < 4; k++) { const wk = gc(sw, i, k); if (wk > w) { w = wk; b = gc(si, i, k); } }
     const nm = o.skeleton.bones[b]?.name || '';
-    c.set(/head|neck|hand|f_|thumb|forearm/.test(nm) || (E.bermuda && /shin|calf|thigh/.test(nm) && (pos.getY(i) - y0) / yh < 0.3) ? PELE : /thigh|shin|hips|pelvis/.test(nm) ? CALCA : /foot|toe/.test(nm) ? TENIS : CAMISA).convertSRGBToLinear();
+    if (E.engenheiro) { vb.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); const h = (vb.y - y0) / yh; let cor = CAMISA;
+      if (/hand|f_|thumb/.test(nm)) cor = E.LUVA;
+      else if (/forearm/.test(nm)) cor = h > 0 && /forearm/.test(nm) ? PELE : PELE;
+      else if (/upper_arm|upperarm/.test(nm)) { const fb = filho(b, /forearm/i), L = fb >= 0 ? osBind[b].distanceTo(osBind[fb]) : 0.3, t = vb.distanceTo(osBind[b]) / L; cor = t < 0.48 ? CAMISA : t < 0.56 ? E.AMARELO : PELE; }
+      else if (/head|neck/.test(nm)) cor = PELE;
+      else if (/foot|toe/.test(nm)) cor = h < 0.012 ? E.AMARELO : TENIS;
+      else if (/thigh|shin|hips|pelvis/.test(nm)) cor = (h > 0.265 && h < 0.3 && /shin|thigh/.test(nm)) || (h > 0.08 && h < 0.14 && /shin/.test(nm) && Math.abs(vb.x - osBind[b].x) > 0.055) ? E.AMARELO : CALCA;
+      c.set(cor).convertSRGBToLinear(); cor && cor; }
+    else c.set(/head|neck|hand|f_|thumb|forearm/.test(nm) || (E.bermuda && /shin|calf|thigh/.test(nm) && (pos.getY(i) - y0) / yh < 0.3) ? PELE : /thigh|shin|hips|pelvis/.test(nm) ? CALCA : /foot|toe/.test(nm) ? TENIS : CAMISA).convertSRGBToLinear();
     cor.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
   if (!o.material || !o.material.vertexColors) o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 }
 function vestir(est) { // troca de personagem sem recarregar
-  estiloHeroi = est; try { localStorage.setItem('wf_pers', est); } catch (e) {}
-  const b = document.getElementById('bPers'); if (b) b.textContent = 'Personagem: ' + (est === 'menino' ? 'Menino WF' : 'Adulto');
+  estiloHeroi = est; try { localStorage.setItem('wf_pers2', est); } catch (e) {}
+  const b = document.getElementById('bPers'); if (b) b.textContent = 'Personagem: ' + (est === 'menino' ? 'Menino WF' : 'Engenheiro WF');
   if (!anim || !anim.m) return; const E = ESTILOS[est];
   for (const o of anim.sk) pintaHeroi(o, est);
   anim.m.scale.setScalar(anim.k * E.alt); anim.m.position.copy(anim.pos0).multiplyScalar(E.alt);
   if (anim.cab) anim.cab.scale.setScalar(E.cabeca);
   if (anim.capM) { anim.capM.color.set(E.bone); anim.abaM.color.set(E.aba); }
+  if (anim.capG) anim.capG.visible = !E.engenheiro; (anim.acess || []).forEach(g => { g.visible = !!E.engenheiro; });
 }
 async function vesteHeroi() {
   try {
@@ -753,13 +902,19 @@ async function vesteHeroi() {
         const cp = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), capM); cp.position.y = s.y * 0.12; bone.add(cp);
         const aba = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, r * 0.08, 18, 1, false, -Math.PI / 2, Math.PI), abaM); aba.position.set(0, s.y * 0.12, r * 0.55); bone.add(aba);
         const olho = new THREE.MeshStandardMaterial({ color: '#15181c' }); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * 0.1, 8, 6), olho); e.position.set(sx * r * 0.33, -s.y * 0.02, s.z * 0.47); bone.add(e); }
-        bone.traverse(o => { if (o.isMesh) o.castShadow = true; }); cab.attach(bone);
+        bone.traverse(o => { if (o.isMesh) o.castShadow = true; }); cab.attach(bone); window.__capG = bone;
         window.__heroiMed = { altura: +(box.max.y - box.min.y).toFixed(3), k: +k.toFixed(4), cab: [ct.x, ct.y, ct.z].map(n => +n.toFixed(2)) };
       }
     }
+    const acess = vesteEngenheiro(sk);
+    // velocidade natural de cada passo (para o pé não escorregar): mede quanto o pé anda para trás em um ciclo
+    const vClip = {}, pe = (() => { let p = null; m.traverse(o => { if (o.isBone && /foot\.?L$/i.test(o.name)) p = o; }); return p; })(), vp = new THREE.Vector3();
+    if (pe) for (const nm of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Crouch_Fwd_Loop']) { const a = acts[nm]; if (!a) continue; mixer.stopAllAction(); a.reset().play(); let z0 = 1e9, z1 = -1e9; const d = a.getClip().duration;
+      for (let i = 0; i <= 40; i++) { mixer.setTime(d * i / 40); m.updateMatrixWorld(true); pe.getWorldPosition(vp); z0 = Math.min(z0, vp.z); z1 = Math.max(z1, vp.z); } vClip[nm] = Math.max(0.3, 2 * (z1 - z0) / d); a.stop(); }
+    mixer.stopAllAction(); acts.Idle_Loop?.reset().play(); mixer.setTime(0.01);
     heroi.position.copy(guarda[0]); heroi.quaternion.copy(guarda[1]); heroi.scale.copy(guarda[2]);
     heroi.userData.velho.visible = false;
-    anim = { mixer, acts, atual: 'Idle_Loop', m, k, pos0: m.position.clone(), sk, cab, capM: window.__capM, abaM: window.__abaM }; vestir(estiloHeroi);
+    anim = { mixer, acts, atual: 'Idle_Loop', m, k, pos0: m.position.clone(), sk, cab, capM: window.__capM, abaM: window.__abaM, capG: window.__capG, acess, vClip, vel: 0 }; console.log('passos ' + JSON.stringify(vClip)); vestir(estiloHeroi);
     tocar('Idle_Loop');
     console.log('heroi animado ok ' + Object.keys(acts).length);
   } catch (e) { console.log('heroi simples: ' + e.message); }
@@ -826,6 +981,7 @@ const bRun = $('bRun'), bFp = $('bFp'), bTop = $('bTop');
 const fechaMenu = () => { document.body.classList.remove('menu'); $('bMenu').setAttribute('aria-expanded', false); $('bMenu').textContent = '☰'; };
 $('bMenu').onclick = () => { const on = document.body.classList.toggle('menu'); $('bMenu').setAttribute('aria-expanded', on); $('bMenu').textContent = on ? '✕' : '☰'; };
 $('btns').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(fechaMenu, 120); });
+$('bCarro').onclick = () => pintaCarro(corCarro === 'preto' ? 'branco' : 'preto');
 $('bLuz').onclick = () => aplicaLuz(luzModo === 'tarde' ? 'dia' : 'tarde');
 $('bPers').onclick = () => vestir(estiloHeroi === 'menino' ? 'adulto' : 'menino');
 $('bMov').onclick = () => { comMoveis = !comMoveis; $('bMov').classList.toggle('on', comMoveis); if (moveisG) moveisG.visible = comMoveis; };
@@ -896,9 +1052,9 @@ const H = { x: 0, y: 0, z: 0, dir: 0, giro: 0, rot: 0, ok: false, noChao: 0 };
 let heliG = null, heliRotor = null, heliCauda = null, heliDisco = null, subindo = false, descendo = false;
 function fazHeli() {
   const g = new THREE.Group(), NAV = '#14284f', OURO = '#d9a62a';
-  const tinta = new THREE.MeshPhysicalMaterial({ color: NAV, roughness: 0.28, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 });
-  const ouro = new THREE.MeshPhysicalMaterial({ color: OURO, roughness: 0.3, metalness: 0.6, clearcoat: 0.8 });
-  const branco = new THREE.MeshPhysicalMaterial({ color: '#f1f3f5', roughness: 0.3, metalness: 0.1, clearcoat: 0.8 });
+  const tinta = new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.16, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.7 });
+  const ouro = new THREE.MeshPhysicalMaterial({ color: '#c9ccd1', roughness: 0.15, metalness: 1, clearcoat: 0.8 }); // friso cromado
+  const branco = new THREE.MeshPhysicalMaterial({ color: '#0b0c0e', roughness: 0.2, metalness: 0.4, clearcoat: 1 });
   const vidro = new THREE.MeshPhysicalMaterial({ color: '#1d2b36', roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.62, envMapIntensity: 1.6 });
   const metal = new THREE.MeshStandardMaterial({ color: '#2b2f33', roughness: 0.45, metalness: 0.8 });
   const M = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
@@ -907,6 +1063,14 @@ function fazHeli() {
   M(new THREE.SphereGeometry(1, 32, 6, 0, Math.PI * 2, Math.PI * 0.47, Math.PI * 0.08), ouro, 0, 1.3, 0.1, 1.06, 0.96, 1.76);
   const bolha = M(new THREE.SphereGeometry(1, 32, 20, -Math.PI * 0.42, Math.PI * 0.84, 0, Math.PI * 0.62), vidro, 0, 1.36, -0.35, 1.0, 0.9, 1.45); bolha.rotation.y = Math.PI; bolha.castShadow = false;
   M(new THREE.SphereGeometry(1, 24, 14), tinta, 0, 2.05, 0.75, 0.62, 0.36, 0.95); // capô do motor
+  // janelas laterais escuras com moldura cromada, nariz alongado, farol de pouso e luzes de navegação
+  for (const sx of [-1, 1]) for (const [z, w] of [[-0.55, 0.62], [0.2, 0.62], [0.85, 0.42]]) {
+    const j = M(new THREE.BoxGeometry(0.03, 0.5, w), vidro, sx * 1.0, 1.45, z); j.rotation.z = sx * 0.12; j.castShadow = false;
+    const fr = M(new THREE.BoxGeometry(0.02, 0.56, w + 0.06), ouro, sx * 0.985, 1.45, z); fr.rotation.z = sx * 0.12; fr.scale.set(1, 1, 1); }
+  M(new THREE.SphereGeometry(1, 24, 14), tinta, 0, 1.12, -1.25, 0.7, 0.5, 0.75); // nariz
+  M(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff6dd', emissiveIntensity: 2 }), 0, 0.78, -1.6);
+  M(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: '#f22', emissive: '#ff1010', emissiveIntensity: 3 }), 0, 2.58, 5.45); // farol vermelho da cauda
+  for (const [sx, cor] of [[-1, '#ff2020'], [1, '#20ff40']]) M(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 2.5 }), sx * 0.62, 1.73, 4.9);
   // cauda
   const boom = M(new THREE.CylinderGeometry(0.11, 0.3, 4.3, 16), tinta, 0, 1.62, 3.4); boom.rotation.x = Math.PI / 2 - 0.06;
   M(new THREE.BoxGeometry(0.07, 1.0, 0.62), branco, 0, 2.05, 5.4).rotation.x = -0.35;
@@ -1002,17 +1166,17 @@ const CR = { x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas
 let carG = null, carrosG = [];
 function montarCarro() {
   const L = lotInfo; CR.ok = false; CR.rodas = []; pl.carro = false; if (!L || !world) return;
-  let g0 = carrosG[0]; carG = new THREE.Group(); world.add(carG);
+  let g0 = carrosG[0], zc = 2.15; carG = new THREE.Group(); world.add(carG);
   if (g0) { // o carro que o gerador pôs na garagem
-    g0.updateMatrixWorld(true); const wp = g0.localToWorld(new THREE.Vector3(0, 0, 2.18)), f = new THREE.Vector3(0, 0, -1).transformDirection(g0.matrixWorld);
+    g0.updateMatrixWorld(true); const wp = g0.localToWorld(new THREE.Vector3(0, 0, zc)), f = new THREE.Vector3(0, 0, -1).transformDirection(g0.matrixWorld);
     CR.dir = Math.atan2(f.x, -f.z); CR.x = wp.x; CR.y = -wp.z; CR.z = g0.getWorldPosition(new THREE.Vector3()).y;
     const i = colis.findIndex(c => c.tag === 'movel' && CR.x > c.x0 && CR.x < c.x1 && CR.y > c.y0 && CR.y < c.y1); if (i >= 0) colis.splice(i, 1);
     g0.parent.remove(g0);
   } else { // casa sem garagem: o carro fica estacionado na rua, em frente ao lote
-    g0 = new THREE.Group(); carro(g0, 4.3); CR.dir = Math.PI / 2; CR.x = L.fr / 2 + 5; CR.y = -L.calc - 1.8; CR.z = 0.02;
+    g0 = new THREE.Group(); carroEsportivo(g0, 4.6); zc = 2.3; CR.dir = Math.PI / 2; CR.x = L.fr / 2 + 5; CR.y = -L.calc - 1.8; CR.z = 0.02;
   }
-  g0.position.set(0, 0, -2.18); g0.rotation.set(0, 0, 0); g0.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.geometry === CARGEO.pneu || o.geometry === CARGEO.aro || o.geometry === CARGEO.disco) { o.rotation.order = 'YXZ'; CR.rodas.push([o, o.position.z < 1.5]); } } });
-  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro();
+  g0.position.set(0, 0, -zc); g0.rotation.set(0, 0, 0); g0.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.userData.roda) { o.rotation.order = 'YXZ'; CR.rodas.push([o, o.userData.roda === 'frente']); } } });
+  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro(); pintaCarro(corCarro);
 }
 function posCarro() { carG.position.set(CR.x, CR.z, -CR.y); carG.rotation.y = -CR.dir; }
 function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra parede, muro, pilar, árvore e o fim do mapa
@@ -1119,10 +1283,11 @@ function frame(t) {
   const u = heroi.userData; fase += dt * pl.vel * 3.2; const amp = anim ? 0 : Math.min(0.7, pl.vel * 0.25);
   if (anim) { // andar humano: parado, andando, correndo, agachado, pulando
     let nome = 'Idle_Loop', ts = 1;
+    anim.vel += (pl.vel - anim.vel) * Math.min(1, dt * 8); const va = anim.vel, esc = heroi.scale.x * ESTILOS[estiloHeroi].alt, passo = n => va / ((anim.vClip[n] || 1.2) * esc);
     if (pl.para || !pl.chao) nome = 'Jump_Loop';
-    else if (pl.agacha) { nome = pl.vel > 0.2 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop'; ts = pl.vel > 0.2 ? Math.min(1.5, Math.max(0.6, pl.vel / 1.0)) : 1; }
-    else if (pl.vel > 3.0) { nome = 'Jog_Fwd_Loop'; ts = Math.min(1.5, Math.max(0.7, pl.vel / 3.6)); }
-    else if (pl.vel > 0.25) { nome = 'Walk_Loop'; ts = Math.min(1.5, Math.max(0.6, pl.vel / 1.5)); }
+    else if (pl.agacha) { nome = va > 0.2 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop'; ts = va > 0.2 ? Math.min(2, Math.max(0.5, passo('Crouch_Fwd_Loop'))) : 1; }
+    else if (va > 2.9) { nome = 'Jog_Fwd_Loop'; ts = Math.min(1.8, Math.max(0.7, passo('Jog_Fwd_Loop'))); }
+    else if (va > 0.3) { nome = 'Walk_Loop'; ts = Math.min(1.8, Math.max(0.55, passo('Walk_Loop'))); }
     tocar(nome); anim.acts[nome].timeScale = ts; anim.mixer.update(dt);
   }
   if (!anim) u.velho.scale.y = pl.agacha && pl.chao ? 0.72 : 1;
@@ -1176,6 +1341,7 @@ function frame(t) {
   qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
   if ((qps.k = (qps.k || 0) + 1) % 3 === 0) desenharMapa();
   rotulo();
+  if (window.__camFix) { const f = window.__camFix; camera.position.set(...f.p); camera.lookAt(...f.l); heroi.visible = true; }
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 function resize() { renderer.setSize(VW, VH, false); const a = VW / VH; camera.aspect = a;
@@ -1213,7 +1379,7 @@ async function iniciar() {
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb') { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; } prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100);
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { pl, colis, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo };
+  window.__passeio = { pl, colis, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo };
 }
 iniciar();
 }
