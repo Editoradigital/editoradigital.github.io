@@ -362,10 +362,10 @@ function montar(G) {
   const topoParede = (e, a, b) => { const mid = (a + b) / 2; const px = e.o === 'h' ? mid : e.at, py = e.o === 'h' ? e.at : mid;
     if (dentroAlto(px, py)) return e.fora ? G.Hs : PISO + PDs + 0.12; return e.fora ? G.Hp : PISO + PD + 0.12; };
   const naPonta = (e, v) => G.ops.some(o => o.o === e.o && Math.abs(o.at - e.at) < 0.03 && (Math.abs(o.a - v) < 0.03 || Math.abs(o.a + o.w - v) < 0.03));
-  const parede = (e, a, b, z0, z1, extend, topObst) => { // trecho de parede entre a e b, de z0 a z1
+  const parede = (e, a, b, z0, z1, extend, topObst, rect) => { // trecho de parede entre a e b, de z0 a z1 (rect: sólido pronto do gerador)
     if (b - a < 0.005 || z1 - z0 < 0.005) return;
     const [f0, f1] = faixa(e), ex = extend && !e.fora ? EI / 2 : 0; if (ex && !naPonta(e, a)) a -= ex; if (ex && !naPonta(e, b)) b += ex;
-    let x0, x1, y0, y1; if (e.o === 'h') { x0 = a; x1 = b; y0 = f0; y1 = f1; } else { x0 = f0; x1 = f1; y0 = a; y1 = b; }
+    let x0, x1, y0, y1; if (rect) [x0, y0, x1, y1] = rect; else if (e.o === 'h') { x0 = a; x1 = b; y0 = f0; y1 = f1; } else { x0 = f0; x1 = f1; y0 = a; y1 = b; }
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     let mats;
     if (e.o === 'h') { const mA = faceMat(mx, y0 - 0.25, true), mB = faceMat(mx, y1 + 0.25); mats = [MAT.reb, MAT.reb, MAT.laje, MAT.reb, mA, mB]; } // pz = lado de y menor
@@ -374,7 +374,10 @@ function montar(G) {
     const m = caixa(x1 - x0, z1 - z0, y1 - y0, mats, (X0 + X1) / 2, (z0 + z1) / 2, (Z0 + Z1) / 2); add(m, true);
     if (z0 < 1.2) obst(cx0 + x0, cy0 + y0, cx0 + x1, cy0 + y1, 'parede', topObst ?? z1);
   };
-  G.paredes.forEach(e => parede(e, e.a, e.b, 0, topoParede(e, e.a, e.b), true));
+  // 20/12/2026 (Fase 2, geometria única): o gerador manda as paredes já recortadas nos encontros em L, T e cruz
+  // (G.solidos, nenhuma dentro da outra), o que tira as listras e a tremulação. Sem G.solidos, monta do jeito antigo.
+  if (G.solidos && G.solidos.length) G.solidos.forEach(s => { const e = { o: s.o, at: s.at, fora: !!s.fora }, a = s.o === 'h' ? s.r[0] : s.r[1], b = s.o === 'h' ? s.r[2] : s.r[3]; parede(e, a, b, 0, topoParede(e, a, b), false, undefined, s.r); });
+  else G.paredes.forEach(e => parede(e, e.a, e.b, 0, topoParede(e, e.a, e.b), true));
   // ----- portas (abertas, com folha e batente), vãos e janelas
   G.ops.forEach(o => {
     const e = { o: o.o, at: o.at, fora: !!o.fora }, a = o.a, b = o.a + o.w, top = topoParede(e, a, b), [f0, f1] = faixa(e);
