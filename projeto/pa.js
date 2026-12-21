@@ -703,6 +703,7 @@ ${confere.length ? `<div class="alerta">O engenheiro confere:<ul>${confere.map(t
       return data;
     } catch (x) { console.error(x); return { erro: x.message }; }
   }
+  let LEI_TENTA = 0;
   async function leituraIni(p, acao = 'ler') {
     if (p.dados?.leitura_ok && acao === 'ler') return;
     const sec = $('#leitura'); if (!sec) return;
@@ -710,6 +711,16 @@ ${confere.length ? `<div class="alerta">O engenheiro confere:<ul>${confere.map(t
     let d = p.dados; if (!d) { const { data } = await sb.from('projetos_pedidos').select('dados').eq('id', p.id).maybeSingle(); d = data?.dados || {}; }
     sec.hidden = false; sec.innerHTML = '<p class="lei-load">Aguarde, gerando o projeto completo<span class="pts"><i></i><i></i><i></i></span></p><p class="env-av">Não feche esta página. Leva cerca de 1 minuto.</p>';
     const r = await gerarProjeto(p.id, d, acao === 'reler');
+    // 21/12/2026 (Eng. Willian: "tem que ler o rascunho"): com foto, o site não usa a planta padrão; espera e tenta de novo sozinho
+    if (r?.aguardando) {
+      if (!$('#leitura')) return;
+      LEI_TENTA = (LEI_TENTA || 0) + 1;
+      const seg = LEI_TENTA <= 3 ? 60 : 180;
+      sec.innerHTML = `<p class="lei-load">Estamos lendo o seu rascunho<span class="pts"><i></i><i></i><i></i></span></p><p class="env-av">O leitor de rascunhos está ocupado agora. O site tenta de novo sozinho em ${seg >= 120 ? Math.round(seg / 60) + ' minutos' : '1 minuto'}. Pode deixar esta página aberta ou voltar mais tarde: o projeto só sai do seu desenho.</p>`;
+      if (LEI_TENTA <= 8) setTimeout(() => { if ($('#leitura') && location.hash.includes(p.id)) leituraIni(p, acao === 'reler' ? 'reler' : 'ler'); }, seg * 1000);
+      return;
+    }
+    LEI_TENTA = 0;
     if (r?.ok) { aviso(r.fonte === 'foto' ? 'Projeto gerado pela foto do rascunho.' : 'Projeto gerado com as medidas padrão.'); return render(); }
     if (!$('#leitura')) return;
     sec.innerHTML = `<p class="alerta">${esc(r?.erro || 'Não consegui gerar o projeto agora.')}</p><div class="bts2"><button class="bt" data-lei="tentar">Tentar de novo</button></div>`;
