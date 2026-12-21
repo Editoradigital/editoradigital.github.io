@@ -301,6 +301,66 @@ function materiais() {
   MAT.luz = new THREE.MeshBasicMaterial({ color: '#fff6e0' });
 }
 
+// 21/12/2026 (Eng. Willian): edícula e área coberta no lote, escada e 2º andar do sobrado, com as mesmas medidas das plantas
+function extrasSobrado(G, k) {
+  const { cx0, cy0, PISO, PD, EP, EI, add, obst, matPiso, ESC } = k, ZL = PISO + PD + 0.12; // ZL: em cima da laje do térreo
+  const bx = (x0, y0, x1, y1, z0, z1, mat, alvo = true) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return null; const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); return add(caixa(Math.abs(X1 - X0), z1 - z0, Math.abs(Z1 - Z0), mat, (X0 + X1) / 2, (z0 + z1) / 2, (Z0 + Z1) / 2), alvo); };
+  const laje = (x0, y0, x1, y1, z) => { const m = bx(x0, y0, x1, y1, z, z + 0.12, [MAT.laje, MAT.laje, MAT.laje, MAT.teto, MAT.laje, MAT.laje]); if (m) { tetos.push(m); lajes.push({ x0: x0 - 0.06, y0: y0 - 0.06, x1: x1 + 0.06, y1: y1 + 0.06, bot: z, top: z + 0.12 }); } };
+  const luz = (x, y, z) => { const [X, Z] = P(x, y); const L = new THREE.PointLight('#ffe9c7', 12, 8, 2); L.position.set(X, z - 0.35, Z); add(L); interiorLuzes.push(L); };
+  // edícula (fechada) e área coberta (aberta) no lote
+  for (const a of G.anexos || []) {
+    const zt = PISO + PD;
+    { const m = bx(a.x0, a.y0, a.x1, a.y1, 0, PISO, matPiso({ tipo: a.aberto ? 'varanda' : a.tipo, aberto: a.aberto })); if (m) m.castShadow = false; }
+    laje(a.x0, a.y0, a.x1, a.y1, zt);
+    const pb = 0.5; // platibanda em volta
+    for (const [x0, y0, x1, y1] of [[a.x0, a.y0, a.x1, a.y0 + 0.12], [a.x0, a.y1 - 0.12, a.x1, a.y1], [a.x0, a.y0, a.x0 + 0.12, a.y1], [a.x1 - 0.12, a.y0, a.x1, a.y1]]) bx(x0, y0, x1, y1, zt + 0.12, zt + 0.12 + pb, MAT.ext);
+    if (a.aberto) { (a.pilares || []).forEach(([x, y]) => { bx(x - 0.1, y - 0.1, x + 0.1, y + 0.1, 0, zt, MAT.graf); obst(x - 0.1, y - 0.1, x + 0.1, y + 0.1, 'pilar', zt); }); continue; }
+    const pt = a.porta || { o: 'v', at: a.x1, m: (a.y0 + a.y1) / 2 }, pw = 0.8, hv = PISO + 2.1;
+    for (const [o, at, u0, u1, f0, f1] of [['h', a.y0, a.x0, a.x1, a.y0, a.y0 + EP], ['h', a.y1, a.x0, a.x1, a.y1 - EP, a.y1], ['v', a.x0, a.y0, a.y1, a.x0, a.x0 + EP], ['v', a.x1, a.y0, a.y1, a.x1 - EP, a.x1]]) {
+      const temP = pt.o === o && Math.abs(pt.at - at) < 0.06, pa = temP ? Math.max(u0 + 0.15, pt.m - pw / 2) : 0, pz = temP ? Math.min(u1 - 0.15, pt.m + pw / 2) : 0;
+      const seg = temP ? [[u0, pa], [pz, u1]] : [[u0, u1]];
+      for (const [s0, s1] of seg) { const r = o === 'h' ? [s0, f0, s1, f1] : [f0, s0, f1, s1]; bx(...r, 0, zt + 0.12, MAT.reb); obst(...r, 'parede', zt + 0.12); }
+      if (temP) { const r = o === 'h' ? [pa, f0, pz, f1] : [f0, pa, f1, pz]; bx(...r, hv, zt + 0.12, MAT.reb);
+        const lw = pz - pa - 0.06, dentro = o === 'h' ? (Math.abs(at - a.y0) < 0.06 ? 1 : -1) : (Math.abs(at - a.x0) < 0.06 ? 1 : -1), v = o === 'h' ? at : at;
+        const r2 = o === 'h' ? [pa + 0.02, v, pa + 0.055, v + dentro * lw] : [v, pa + 0.02, v + dentro * lw, pa + 0.055];
+        bx(Math.min(r2[0], r2[2]), Math.min(r2[1], r2[3]), Math.max(r2[0], r2[2]), Math.max(r2[1], r2[3]), PISO, PISO + 2.08, MAT.porta, false); }
+    }
+    luz((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2, zt);
+  }
+  const S = G.sup; if (!S) return;
+  const sx = cx0 + S.ox, sy = cy0 + S.oy, z0 = ZL, zt = z0 + PD;
+  // escada: degraus de 18 cm, subindo para o lado da porta do andar de cima
+  if (ESC) {
+    const E = { x0: cx0 + ESC.x0, y0: cy0 + ESC.y0, x1: cx0 + ESC.x1, y1: cy0 + ESC.y1 };
+    const portas = (S.ops || []).filter(o => o.t === 'P').map(o => o.o === 'h' ? [sx + o.a + o.w / 2, sy + o.at] : [sx + o.at, sy + o.a + o.w / 2]);
+    const pd = portas.find(([x, y]) => x > E.x0 - 0.25 && x < E.x1 + 0.25 && y > E.y0 - 0.25 && y < E.y1 + 0.25);
+    let eixoX = E.x1 - E.x0 >= E.y1 - E.y0, sobe = 1;
+    if (pd) { const dx = Math.min(Math.abs(pd[0] - E.x0), Math.abs(pd[0] - E.x1)), dy = Math.min(Math.abs(pd[1] - E.y0), Math.abs(pd[1] - E.y1)); eixoX = dx <= dy; sobe = eixoX ? (Math.abs(pd[0] - E.x1) < Math.abs(pd[0] - E.x0) ? 1 : -1) : (Math.abs(pd[1] - E.y1) < Math.abs(pd[1] - E.y0) ? 1 : -1); }
+    const n = Math.ceil((z0 - PISO) / 0.18), Lr = eixoX ? E.x1 - E.x0 : E.y1 - E.y0, t = Lr / n, dg = new THREE.MeshStandardMaterial({ color: '#d9d2c4', roughness: 0.8 });
+    for (let i = 1; i <= n; i++) { const h = PISO + (z0 - PISO) * i / n, a0 = sobe > 0 ? (i - 1) * t : Lr - i * t, a1 = a0 + t;
+      const r = eixoX ? [E.x0 + a0, E.y0, E.x0 + a1, E.y1] : [E.x0, E.y0 + a0, E.x1, E.y0 + a1];
+      bx(...r, 0, h, dg); lajes.push({ x0: r[0], y0: r[1], x1: r[2], y1: r[3], bot: 0, top: h }); }
+  }
+  // 2º andar: piso, paredes (com platibanda de fora), janelas, portas e laje de cima
+  const esc2 = (S.rooms || []).find(q => q.nome === 'Escada');
+  for (const q of S.rooms || []) { if (q === esc2) continue; const m = bx(sx + q.x0, sy + q.y0, sx + q.x1, sy + q.y1, z0 - 0.02, z0 + 0.02, matPiso(q)); if (m) m.castShadow = false; }
+  const fx = e => e.fora ? (e.at <= 0.001 ? [0, EP] : [e.at - EP, e.at]) : [e.at - EI / 2, e.at + EI / 2];
+  const ehFora = (o, at) => o === 'h' ? (at < 0.01 || at > S.C - 0.01) : (at < 0.01 || at > S.W - 0.01);
+  const topo = fora => fora ? zt + 0.12 + 0.5 : zt + 0.12;
+  const wall = (x0, y0, x1, y1, za, zb, fora, col = true) => { bx(sx + x0, sy + y0, sx + x1, sy + y1, za, zb, fora ? [MAT.ext, MAT.ext, MAT.laje, MAT.reb, MAT.ext, MAT.ext] : MAT.reb); if (col) obst(sx + x0, sy + y0, sx + x1, sy + y1, 'parede', zb, za); };
+  (S.solidos || []).forEach(s => { const fora = !!s.fora || ehFora(s.o, s.at); wall(s.r[0], s.r[1], s.r[2], s.r[3], z0, topo(fora), fora); });
+  (S.ops || []).forEach(o => { const fora = !!o.fora || ehFora(o.o, o.at), [f0, f1] = fx({ at: o.at, fora }), a = o.a, b = o.a + o.w, r = o.o === 'h' ? [a, f0, b, f1] : [f0, a, f1, b], top = topo(fora);
+    if (o.t === 'J') { const pe = z0 + (o.pe ?? 1), h = o.h ?? 1.2; wall(...r, z0, pe, fora); wall(...r, pe + h, top, fora, false);
+      const v = o.o === 'h' ? [a, (f0 + f1) / 2 - 0.01, b, (f0 + f1) / 2 + 0.01] : [(f0 + f1) / 2 - 0.01, a, (f0 + f1) / 2 + 0.01, b]; const g = bx(sx + v[0], sy + v[1], sx + v[2], sy + v[3], pe, pe + h, MAT.vidro, false); if (g) g.castShadow = false; return; }
+    wall(...r, z0 + 2.1, top, fora, false);
+    if (o.t === 'P') { const side = o.s >= 0 ? 1 : -1, vv = side > 0 ? f1 : f0, lw = o.w - 0.06, q = o.o === 'h' ? [a + 0.04, vv, a + 0.075, vv + side * lw] : [vv, a + 0.04, vv + side * lw, a + 0.075];
+      bx(sx + Math.min(q[0], q[2]), sy + Math.min(q[1], q[3]), sx + Math.max(q[0], q[2]), sy + Math.max(q[1], q[3]), z0, z0 + 2.08, MAT.porta, false); } });
+  laje(sx, sy, sx + S.W, sy + S.C, zt);
+  (S.rooms || []).filter(q => !q.aberto && q !== esc2).forEach(q => luz(sx + (q.x0 + q.x1) / 2, sy + (q.y0 + q.y1) / 2, zt));
+  // guarda-corpo em volta do vão da escada no andar de cima (o lado da subida fica livre)
+  if (ESC && esc2) { const E = { x0: cx0 + ESC.x0, y0: cy0 + ESC.y0, x1: cx0 + ESC.x1, y1: cy0 + ESC.y1 }; }
+}
+
 // ---------- utilitários de geometria (UV em metros)
 function caixa(w, h, d, mats, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -316,7 +376,7 @@ function montar(G) {
   world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
-  lotInfo = { fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null, piscina: G.piscina && G.piscina.x1 > G.piscina.x0 ? G.piscina : null };
+  lotInfo = { anexos: G.anexos || [], fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null, piscina: G.piscina && G.piscina.x1 > G.piscina.x0 ? G.piscina : null };
   const add = (m, alvo) => { world.add(m); if (alvo) rayAlvos.push(m); return m; };
   const obst = (x0, y0, x1, y1, tag, top = 99, bot = 0) => colis.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), tag, top, bot });
   const alto = G.alto ? { x0: G.alto.a, x1: G.alto.b, y0: G.alto.f, y1: G.alto.t } : null;
@@ -373,8 +433,9 @@ function montar(G) {
   obst(xA - 1, yFim, xA, yB, 'viz'); obst(xB, yFim, xB + 1, yB, 'viz'); obst(xA, yFim - 1, xB, yFim, 'viz'); obst(xA, yB, xB, yB + 1, 'viz');
   lotInfo.yFim = yFim;
   // ----- piso da casa: grade de células para cada material
-  const xs = [...new Set([0, W, ...rooms.flatMap(q => [q.x0, q.x1]), ...(alto ? [alto.x0, alto.x1] : [])])].filter(v => v >= 0 && v <= W).sort((a, b) => a - b);
-  const ys = [...new Set([0, C, ...rooms.flatMap(q => [q.y0, q.y1]), ...(alto ? [alto.y0, alto.y1] : [])])].filter(v => v >= 0 && v <= C).sort((a, b) => a - b);
+  const ESC = G.escada && G.escada.x1 > G.escada.x0 ? G.escada : null, naEscada = (x, y) => ESC && x > ESC.x0 && x < ESC.x1 && y > ESC.y0 && y < ESC.y1;
+  const xs = [...new Set([0, W, ...rooms.flatMap(q => [q.x0, q.x1]), ...(alto ? [alto.x0, alto.x1] : []), ...(ESC ? [ESC.x0, ESC.x1] : [])])].filter(v => v >= 0 && v <= W).sort((a, b) => a - b);
+  const ys = [...new Set([0, C, ...rooms.flatMap(q => [q.y0, q.y1]), ...(alto ? [alto.y0, alto.y1] : []), ...(ESC ? [ESC.y0, ESC.y1] : [])])].filter(v => v >= 0 && v <= C).sort((a, b) => a - b);
   const matPiso = q => !q ? MAT.porc : q.aberto ? (q.tipo === 'garagem' ? MAT.conc : MAT.porc) : /banheiro|lavanderia/.test(q.tipo) ? MAT.cer : q.tipo === 'cozinha' ? MAT.porc : /quarto|suite/.test(q.tipo) ? MAT.mad : MAT.porc;
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
     const a = xs[i], b = xs[i + 1], c = ys[j], d = ys[j + 1]; if (b - a < 0.01 || d - c < 0.01) continue;
@@ -383,6 +444,7 @@ function montar(G) {
     const hp = q && q.tipo === 'garagem' ? 0.06 : PISO;
     const fl = caixa(b - a, hp, d - c, matPiso(q), (X0 + X1) / 2, hp / 2, (Z0 + Z1) / 2); fl.castShadow = false; add(fl);
     // teto e laje (forro em cômodo aberto também: varanda forrada, garagem coberta)
+    if (G.sup && naEscada(mx, my)) continue; // 21/12/2026: vão da escada do sobrado (sem laje em cima)
     const alt = dentroAlto(mx, my);
     const z = (alt ? PISO + PDs : PISO + PD);
     // 21/12/2026 (Eng. Willian: "a cor da platibanda passa pro lado um pouco"): a laje para 2 cm antes da face de fora da parede,
@@ -484,6 +546,8 @@ function montar(G) {
     const [X, Z] = P(cx0 + xC, cy0 + yFront); const h = (yFront < 0.01 ? G.Hs : PISO + PDs + 0.12) - PISO - 0.3;
     if (!bate) add(caixa(w, h, 0.04, MAT.rip, X, PISO + 0.3 + h / 2, Z + 0.02));
   }
+  // ----- 21/12/2026 (Eng. Willian: "o sobrado nem apareceu", "você não fez nem a área de lazer"): edícula, área coberta, escada e 2º andar
+  extrasSobrado(G, { cx0, cy0, W, C, PISO, PD, EP, EI, add, obst, matPiso, ESC });
   // ----- luzes internas (uma por cômodo fechado) e luminária no teto
   const fechados = rooms.filter(q => !q.aberto && !q.jardim).sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0)).slice(0, LOW ? 0 : 12);
   fechados.forEach(q => { const mx = (q.x0 + q.x1) / 2, my = (q.y0 + q.y1) / 2, z = dentroAlto(mx, my) ? PISO + PDs : PISO + PD; const [X, Z] = P(cx0 + mx, cy0 + my);
@@ -847,7 +911,7 @@ function paisagem(fr, prof, calc, add, obst) {
   { const [X, Z] = P(fr - 1.5, prof + 2.6); ipe(add, X, Z, 1.1); }
   { const [X, Z] = P(1.5, prof + 2.4); arvore(add, X, Z, 1.1, '#3d6f2a'); }
   // jardim do lote: capim junto aos muros e canteiro com arbustos e flores na frente da casa
-  const naCasaOuPiso = (x, y) => (L.piscina && x > L.piscina.x0 - 0.9 && x < L.piscina.x1 + 0.9 && y > L.piscina.y0 - 0.9 && y < L.piscina.y1 + 0.9) || (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
+  const naCasaOuPiso = (x, y) => (L.anexos || []).some(a => x > a.x0 - 0.6 && x < a.x1 + 0.6 && y > a.y0 - 0.6 && y < a.y1 + 0.6) || (L.piscina && x > L.piscina.x0 - 0.9 && x < L.piscina.x1 + 0.9 && y > L.piscina.y0 - 0.9 && y < L.piscina.y1 + 0.9) || (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
   // 21/12/2026 (Eng. Willian: "o portão social o pequeno tá sem passarela pra caminhar, tropecei numa peça na entrada"): passarela de
   // piso do portão social até a porta de entrada (ou até a frente da garagem aberta); arbusto, baliza e palmeira ficam fora dela
   const passa = caminhoSocial(), carro = caminhoCarro(), naPassa = (x, y, m = 0) => passa.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m) || carro.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
