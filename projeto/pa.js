@@ -684,7 +684,7 @@ ${confere.length ? `<div class="alerta">O engenheiro confere:<ul>${confere.map(t
     sec.hidden = false; const sf = sec.closest('details.sanfona'); if (sf) { sf.hidden = false; sec.querySelector(':scope > h2')?.remove(); } verMais(sec);
   }
   function leituraResumo(l, d = {}) {
-    const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
+    const c = numerarC((l.comodos || []).map(x => ({ ...x }))), tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
     const fonte = d.leitura_fonte || 'manual';
     const nota = fonte === 'foto' ? '<p class="lei-adm"><b>Lido da foto do rascunho.</b> Confira com a foto antes do OK.</p>'
       : fonte === 'padrao' ? `<p class="lei-adm"><b>Leitura pendente.</b> Saiu o layout padrão do questionário, dentro do lote. ${d.leitura_pendente ? 'A leitura da foto não deu certo agora (' + esc(d.leitura_motivo || 'limite do dia') + '). Toque em Ler a foto de novo mais tarde.' : 'A leitura da foto ainda não está ligada. Confira as medidas.'}</p>` : '';
@@ -753,6 +753,18 @@ ${(l.duvidas || []).length ? `<div class="alerta"><b>Confira com atenção:</b><
       const px = r.querySelector('[name=px]'); if (px) { x.x = num(px.value) || 0; x.y = num(r.querySelector('[name=py]').value) || 0; const j = r.querySelector('[name=jan]').value; if (!j) x.janelas = []; else if (x.janelas?.[0]?.parede !== j) x.janelas = [{ parede: j, largura: 1.2 }]; } });
     return l;
   }
+  // 21/12/2026 (regra do Eng. Willian): mais de um do mesmo tipo sai numerado (Quarto 1, Quarto 2, Banheiro 1...), igual na planta
+  const NUMC = [['Quarto', /^(quarto|dormit[oó]rio)$/i], ['Suíte', /^su[ií]te$/i], ['Banheiro', /^(banheiro|wc|bwc|banho)$/i], ['Varanda', /^varanda$/i], ['Área', /^[aá]rea$/i]];
+  function numerarC(cs) {
+    const base = n => String(n || '').trim().replace(/\s*(\(\s*\d+\s*\)|[-#]?\s*(n[ºo°.]\s*)?\d+)\s*$/i, '').trim();
+    const numDe = n => { const m = String(n || '').match(/(\d+)\s*\)?\s*$/); return m ? +m[1] : 0; };
+    for (const [rot, re] of NUMC) {
+      const gs = cs.filter(c => re.test(base(c.nome))); if (gs.length < 2) continue; // um só: fica como o cliente escreveu
+      const usados = new Set(), fica = gs.map(c => { const k = numDe(c.nome); if (k && !usados.has(k)) { usados.add(k); return k; } return 0; });
+      let prox = 1; gs.forEach((c, i) => { let k = fica[i]; if (!k) { while (usados.has(prox)) prox++; k = prox; usados.add(k); } c.nome = rot + ' ' + k; }); // número que o cliente deu fica
+    }
+    return cs;
+  }
   const tipoDe = n => { n = String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); for (const [re, t] of [[/suite/, 'suite'], [/quarto|dormit/, 'quarto'], [/banh|wc|lavabo/, 'banheiro'], [/cozinha|copa/, 'cozinha'], [/sala|estar|jantar/, 'sala'], [/lavand|servico/, 'lavanderia'], [/garag/, 'garagem'], [/varand|alpend/, 'varanda'], [/gourmet|churras/, 'area_gourmet'], [/corredor|circula|hall/, 'circulacao'], [/escrit/, 'escritorio'], [/despensa/, 'despensa']]) if (re.test(n)) return t; return 'outro'; };
   // ---------- dono: conferiu o projeto completo? OK envia ao cliente (grava liberado_em) ----------
   const avisoZap = (p, d) => `Olá, ${String(d.proprietario || '').split(' ')[0]}! Seu projeto arquitetônico (pedido ${numPed(p.id)}) está pronto. Veja com a marca d'água e, se gostar, compre e baixe na hora: ${location.origin + location.pathname}#/p/${p.id}`;
@@ -782,6 +794,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   document.addEventListener('submit', async ev => {
     if (ev.target.id !== 'leiform') return; ev.preventDefault();
     const l = leituraLer(); if (!l) return;
+    numerarC(l.comodos); // 21/12/2026: Quarto 1, Quarto 2 já gravados assim
     const falta = l.comodos.find(x => !x.largura || !x.comprimento);
     if (!l.comodos.length) return aviso('Coloque pelo menos um cômodo.');
     if (falta) return aviso(`Falta a medida de ${falta.nome}.`);
@@ -800,7 +813,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     if (a === 'mudar') {
       const id = pedidoDaTela(); const { data: p } = await sb.from('projetos_pedidos').select('id,dados').eq('id', id).maybeSingle(); if (!p) return;
       const sec = $('#leitura'); sec.innerHTML = '<h2>Confira as medidas do seu rascunho</h2><div id="leibox"></div>';
-      LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3, adm: await souAdm() }; return leituraForm();
+      LEI = { id, l: JSON.parse(JSON.stringify(p.dados.leitura_ok || p.dados.leitura)), n: p.dados.leituras || 3, adm: await souAdm() }; numerarC(LEI.l.comodos || []); return leituraForm();
     }
     if (!LEI) return;
     leituraLer();
