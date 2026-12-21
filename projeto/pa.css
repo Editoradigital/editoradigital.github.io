@@ -408,3 +408,7 @@ body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .
 .pc-fone{display:inline-flex;align-items:center;gap:5px;font-size:.86rem;font-weight:700;color:#1f8f4e}.pc-fone .ic{width:16px;height:16px}
 .pc-par{font-size:.8rem;font-weight:800;color:#c2620a}
 .art{margin:12px 0 6px;padding:10px 12px;border-radius:12px;background:var(--avs);color:var(--ink)}.art p{margin:0 0 8px;font-size:.88rem}
+
+/* página do pedido organizada (21/12/2026): sanfona e Ver mais */
+details.sanfona{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);margin:14px 0;overflow:hidden}details.sanfona>summary{list-style:none;cursor:pointer;padding:16px 20px;font-weight:700;font-size:1.05rem;display:flex;justify-content:space-between;align-items:center;gap:12px}details.sanfona>summary::-webkit-details-marker{display:none}details.sanfona>summary::after{content:'Ver mais';flex:none;font-size:.85rem;font-weight:600;color:var(--acc);background:var(--accs);padding:5px 12px;border-radius:999px}details.sanfona[open]>summary::after{content:'Ver menos'}details.sanfona>section.cx{margin:0;border:0;box-shadow:none;border-radius:0;padding-top:0}
+.vm-esc{display:none!important}.lk.vm{display:block;margin:4px 0 0;font-size:.9rem}

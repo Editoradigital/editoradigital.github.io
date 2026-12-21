@@ -636,7 +636,7 @@ ${lista.length ? `<p class="mut peq" style="margin:0 0 10px">Você não precisa 
 ${confere.length ? `<div class="alerta">O engenheiro confere:<ul>${confere.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
 <div class="regras" style="margin-top:12px">${tx.map(([v, t]) => `<div class="regra"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>
 <p class="peq" style="margin:12px 0 4px"><b>Também vai no projeto</b></p><ul class="peq" style="margin:0;padding-left:18px">${inclui.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    sec.hidden = false;
+    sec.hidden = false; const sf = sec.closest('details.sanfona'); if (sf) { sf.hidden = false; sec.querySelector(':scope > h2')?.remove(); } verMais(sec);
   }
   function leituraResumo(l, d = {}) {
     const c = l.comodos || [], tot = c.reduce((s, x) => s + m2(x.largura, x.comprimento), 0);
@@ -826,6 +826,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       + (g.liberado && g.erros?.length ? `<div class="alerta" style="margin-top:12px">Você liberou este projeto para o cliente mesmo com: ${g.erros.map(esc).join(' ')}</div>` : '')
       + (g.ajustes?.length ? `<div class="okk" style="margin-top:12px">Ajustes automáticos para a casa ficar dentro das regras:<ul>${g.ajustes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '')
       + (g.avisos?.length ? `<div class="alerta" style="margin-top:12px">O engenheiro confere:<ul>${g.avisos.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '');
+    verMais(av);
     for (const [i, f] of g.folhas.entries()) {
       let fig = box.querySelector(`[data-f="${i}"]`);
       if (!fig) { box.insertAdjacentHTML('beforeend', `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${esc(f.titulo || 'Folha ' + (i + 1))}</figcaption></figure>`); fig = box.querySelector(`[data-f="${i}"]`); }
@@ -834,7 +835,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     }
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); if (!g.revisao) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=13&p=${encodeURIComponent(id)}&m=jogo">Entrar no modo jogo</a><a class="bt" href="passeio.html?v=13&p=${encodeURIComponent(id)}&m=3d">Visualizar 3D</a></div></div>`);
+    $('.p3d')?.remove(); if (!g.revisao) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=14&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=14&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 3D realista pelo Gemini (teste do dono, pedido do Eng. Willian em 16/12/2026). O servidor desenha só a geometria do 3D (sem nome,
@@ -939,6 +940,41 @@ ${normaBox(Lx)}
 <a class="bt bt-p bt-ver bt-w" href="#/novo">Começar meu projeto<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
   };
 
+
+  // ---------- organização da página do pedido (21/12/2026): o principal em cima, o resto recolhido em "Ver mais"
+  function verMais(raiz) {
+    if (!raiz) return;
+    const grupos = [...raiz.querySelectorAll('ul:not([data-vm])')].map(u => [u, [...u.children], 3]).concat([...raiz.querySelectorAll('.cor:not([data-vm])')].map(c => [c, [...c.children], 2]), [...raiz.querySelectorAll('.lei-res:not([data-vm])')].map(c => [c, [...c.children], 6]));
+    for (const [el, itens, n] of grupos) {
+      el.dataset.vm = '1'; if (itens.length <= n + 1) continue;
+      const extras = itens.slice(n); extras.forEach(i => i.classList.add('vm-esc'));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lk vm'; const txt = () => b.textContent = b.dataset.aberto ? 'Ver menos' : `Ver mais (${extras.length})`; txt();
+      b.onclick = () => { b.dataset.aberto = b.dataset.aberto ? '' : '1'; extras.forEach(i => i.classList.toggle('vm-esc', !b.dataset.aberto)); txt(); };
+      el.after(b);
+    }
+  }
+  function sanfona(sec, titulo) {
+    if (!sec || sec.closest('details.sanfona')) return;
+    const h = sec.querySelector(':scope > h2, :scope > .form-top > h2'); const t = titulo || h?.textContent?.trim(); if (!t) return;
+    const d = document.createElement('details'); d.className = 'sanfona'; if (sec.id) d.dataset.de = sec.id; d.hidden = sec.hidden;
+    const sm = document.createElement('summary'); sm.textContent = t; d.appendChild(sm);
+    sec.before(d); d.appendChild(sec); if (h && h.parentElement === sec) h.remove(); sec.hidden = false;
+  }
+  function organizaPedido() {
+    const app = document.querySelector('main'); if (!app) return;
+    const secs = [...app.children].filter(e => e.matches('section.cx'));
+    const cab = secs.find(e => e.querySelector('.status'));
+    const prin = [document.getElementById('projc'), document.getElementById('prev')?.closest('section'), document.getElementById('okbox'), document.getElementById('pagar'),
+      secs.find(e => e.querySelector('[data-final],[data-baixa]'))].filter((e, i, a) => e && a.indexOf(e) === i);
+    let ref = cab; for (const e of prin) { if (ref) { ref.after(e); ref = e; } }
+    for (const e of secs) {
+      if (e === cab || prin.includes(e) || e.classList.contains('vcli') || e.id === 'rascadm') continue;
+      if (e.id === 'leitura' && (e.hidden || e.querySelector('.lei-load, #leiform'))) continue;
+      if (e.id === 'norma') { sanfona(e, 'O que ajustamos pela lei de Rio Verde'); continue; }
+      sanfona(e);
+    }
+    verMais(app);
+  }
   // ---------- pedido ----------
   rotas.p = async id => {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return '<div class="cx vazio"><p>Projeto não encontrado.</p></div>';
@@ -984,6 +1020,7 @@ ${artHtml(p, c)}
     }
     // só o engenheiro (admin): botão para ver a foto do rascunho que o cliente mandou (conferir se não é brincadeira)
     const rasc = adm ? `<section class="cx" id="rascadm"><div class="form-top" style="margin:0"><h2>Rascunho do cliente</h2><button class="bt bt-sm" data-rasc="${esc(p.id)}">Ver rascunho</button></div><div id="rascbox" class="rasc-fotos"></div></section>` : '';
+    _pos.unshift(organizaPedido);
     return vcli + cab + rasc + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
   };
   function vigiar(id) {
