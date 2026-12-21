@@ -893,7 +893,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     }
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); if (!g.revisao) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=14&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=14&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
+    $('.p3d')?.remove(); if (!g.revisao) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Sua casa está pronta! Ande por dentro e por fora dela em 3D.</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=15&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=15&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 3D realista pelo Gemini (teste do dono, pedido do Eng. Willian em 16/12/2026). O servidor desenha só a geometria do 3D (sem nome,
@@ -1026,7 +1026,7 @@ ${normaBox(Lx)}
       secs.find(e => e.querySelector('[data-final],[data-baixa]'))].filter((e, i, a) => e && a.indexOf(e) === i);
     let ref = cab; for (const e of prin) { if (ref) { ref.after(e); ref = e; } }
     for (const e of secs) {
-      if (e === cab || prin.includes(e) || e.classList.contains('vcli') || e.id === 'rascadm') continue;
+      if (e === cab || prin.includes(e) || e.classList.contains('vcli') || e.id === 'rascadm' || e.id === 'excluir') continue;
       if (e.id === 'leitura' && (e.hidden || e.querySelector('.lei-load, #leiform'))) continue;
       if (e.id === 'norma') { sanfona(e, 'O que ajustamos pela lei de Rio Verde'); continue; }
       sanfona(e);
@@ -1079,7 +1079,10 @@ ${artHtml(p, c)}
     // só o engenheiro (admin): botão para ver a foto do rascunho que o cliente mandou (conferir se não é brincadeira)
     const rasc = adm ? `<section class="cx" id="rascadm"><div class="form-top" style="margin:0"><h2>Rascunho do cliente</h2><button class="bt bt-sm" data-rasc="${esc(p.id)}">Ver rascunho</button></div><div id="rascbox" class="rasc-fotos"></div></section>` : '';
     _pos.unshift(organizaPedido);
-    return vcli + cab + rasc + corpo + '<p><a href="#/meus">Meus projetos</a></p>';
+    // 21/12/2026 (Eng. Willian: "lá no final, esteja o botão também de excluir projeto ... Eu excluo pessoalmente"): só o dono vê;
+    // apaga só este pedido (com as fotos e o 3D dele), depois de confirmar
+    const excl = adm ? `<section class="cx" id="excluir"><h2>Excluir projeto</h2><p class="mut peq" style="margin:0 0 10px">Apaga só este pedido do site, com o rascunho e as fotos dele. Não tem como desfazer.</p><button class="bt" style="background:#b42318;color:#fff;border-color:#b42318" data-excluir="${esc(p.id)}" data-pago="${p.pago_em ? 1 : 0}">Excluir projeto</button></section>` : '';
+    return vcli + cab + rasc + corpo + excl + '<p><a href="#/meus">Meus projetos</a></p>';
   };
   function vigiar(id) {
     if (vigia) clearInterval(vigia); let n = 0;
@@ -1127,7 +1130,7 @@ ${artHtml(p, c)}
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-r3d],[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-excluir],[data-r3d],[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -1143,6 +1146,14 @@ ${artHtml(p, c)}
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
     if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
     if (t.dataset.lote && t.dataset.ped) { ev.preventDefault(); t.disabled = true; t.textContent = 'Salvando…'; try { const { data } = await sb.functions.invoke('ler-rascunho', { body: { pedido: t.dataset.ped, acao: 'lote', escolha: t.dataset.lote } }); if (!data?.ok) throw 0; aviso('Medida do lote salva. Desenhando o projeto.'); await render(); } catch { aviso('Não consegui salvar agora. Tente de novo.'); t.disabled = false; t.textContent = 'Tentar de novo'; } return; }
+    if (t.dataset.excluir) { ev.preventDefault(); const id = t.dataset.excluir, ped = numPed(id);
+      const txt = `Tem certeza que quer excluir o pedido ${ped}?` + (t.dataset.pago === '1' ? ' Este pedido JÁ FOI PAGO.' : '') + ' Isso apaga o pedido, o rascunho e as fotos, e não tem como desfazer.';
+      if (!confirm(txt)) return;
+      t.disabled = true; t.textContent = 'Excluindo…';
+      try { const { data, error } = await sb.from('projetos_pedidos').delete().eq('id', id).select('id'); if (error || !data || !data.length) throw error || new Error('nada');
+        aviso(`Pedido ${ped} excluído.`); location.hash = '#/admin'; }
+      catch (x) { console.error(x); t.disabled = false; t.textContent = 'Excluir projeto'; aviso('Não consegui excluir agora. Tente de novo.'); }
+      return; }
     if (t.dataset.liberar) { ev.preventDefault(); t.disabled = true; t.textContent = 'Liberando…'; try { const { data } = await sb.functions.invoke('projeto-gera', { body: { pedido: t.dataset.liberar, liberar: true } }); if (!data?.ok) throw 0; aviso('Liberado. O cliente já vê o projeto.'); await render(); } catch { aviso('Não consegui liberar agora.'); t.disabled = false; t.textContent = 'Liberar para o cliente assim mesmo'; } return; }
     if (t.dataset.vcli != null) { ev.preventDefault(); COMOCLI = t.dataset.vcli === '1' ? pedidoDaTela() : false; await render(); scrollTo(0, 0); return; }
     if (t.dataset.vpdf != null) { ev.preventDefault(); return pdfMarca(t); }
