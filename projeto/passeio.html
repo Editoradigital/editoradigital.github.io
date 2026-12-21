@@ -436,7 +436,17 @@ function montar(G) {
     const px = Math.min(Math.max(x, 0.1), W - 0.1), py = Math.min(Math.max(y, 0.1), C - 0.1); const [X, Z] = P(cx0 + px, cy0 + py);
     const alt = dentroAlto(px, py) ? PISO + PDs : PISO + PD; add(caixa(0.2, alt, 0.2, MAT.graf, X, alt / 2, Z), true); obst(cx0 + px - 0.1, cy0 + py - 0.1, cx0 + px + 0.1, cy0 + py + 0.1, 'pilar', alt); }));
   // platibanda nos trechos abertos de frente (acabamento) e ripado no volume alto
-  (G.abertos || []).filter(e => e.o === 'h' && e.at < 0.01).forEach(e => { const [X0, Z0] = P(cx0 + e.a, cy0), [X1] = P(cx0 + e.b, cy0); const z0 = PISO + PD + 0.12; add(caixa(X1 - X0, G.Hp - z0, 0.15, MAT.ext, (X0 + X1) / 2, (z0 + G.Hp) / 2, Z0 - 0.075), true); obst(cx0 + e.a, cy0 - 0.15, cx0 + e.b, cy0, 'parede', G.Hp, z0); });
+  // 21/12/2026 (Eng. Willian: "platibanda de fora a fora, mesmo que seja duas alturas"): a platibanda fecha toda a volta da casa,
+  // também por cima dos vãos abertos da garagem, da varanda e da área (frente, lados e fundo); a sala alta fica com a dela, mais alta
+  (G.abertos || []).forEach(e => {
+    const fr0 = e.o === 'h' ? e.at < 0.01 : e.at < 0.01, fr1 = e.o === 'h' ? e.at > C - 0.01 : e.at > W - 0.01; if (!fr0 && !fr1) return;
+    const mid = (e.a + e.b) / 2, px = e.o === 'h' ? mid : Math.min(Math.max(e.at, 0.01), W - 0.01), py = e.o === 'h' ? Math.min(Math.max(e.at, 0.01), C - 0.01) : mid, al = dentroAlto(px, py);
+    const z0 = PISO + (al ? PDs : PD) + 0.12, z1 = al ? G.Hs : G.Hp; if (z1 - z0 < 0.05) return;
+    const v0 = fr0 ? 0 : (e.o === 'h' ? C : W) - EP, v1 = v0 + EP; // dentro da linha da casa, como as paredes de fora
+    const x0 = e.o === 'h' ? e.a : v0, x1 = e.o === 'h' ? e.b : v1, y0 = e.o === 'h' ? v0 : e.a, y1 = e.o === 'h' ? v1 : e.b;
+    const [X0, Z0] = P(cx0 + x0, cy0 + y0), [X1, Z1] = P(cx0 + x1, cy0 + y1);
+    add(caixa(Math.abs(X1 - X0), z1 - z0, Math.abs(Z1 - Z0), MAT.ext, (X0 + X1) / 2, (z0 + z1) / 2, (Z0 + Z1) / 2), true); obst(cx0 + x0, cy0 + y0, cx0 + x1, cy0 + y1, 'parede', z1, z0);
+  });
   if (alto) { // painel ripado na fachada do volume alto, voltado para a rua
     const yF = rooms.filter(q => q.aberto && q.y0 < 0.01).reduce((m, q) => Math.max(m, q.y1), 0);
     const yFront = Math.max(alto.y0, yF), w = Math.min(alto.x1 - alto.x0, W) * 0.45, xC = alto.x1 - w / 2 - 0.3;
