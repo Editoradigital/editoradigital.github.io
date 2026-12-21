@@ -25,6 +25,7 @@ canvas#c,#joy,#jump,#agacha,#bar,#map{touch-action:none;-webkit-touch-callout:no
 #room small{display:none}
 #check{margin-top:5px;font-size:11px;background:var(--panel);padding:3px 8px;border-radius:8px;display:none}
 body.orb #check{display:inline-block}
+#icones{right:10px;top:182px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}#icones button{width:52px;height:48px;border-radius:12px;border:1px solid #ffffff44;background:var(--panel);color:#fff;font:700 10px Overpass,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;backdrop-filter:blur(4px)}#icones button b{font-size:16px;line-height:1}#icones button.on{background:var(--blue);border-color:#9fc0ff}@media (orientation:landscape) and (max-height:520px){#icones{top:124px;flex-direction:row}#icones button{width:44px;height:40px}}body.girado #icones{top:124px;flex-direction:row}body.girado #icones button{width:44px;height:40px}
 #map{right:10px;top:54px;width:120px;height:120px;border-radius:12px;background:var(--panel);border:2px solid #ffffff55;backdrop-filter:blur(4px)}
 #btns{right:10px;top:54px;display:none;flex-direction:column;gap:6px;pointer-events:auto;align-items:stretch;background:rgba(10,22,32,.88);padding:8px;border-radius:12px;border:1px solid #ffffff33;z-index:5;min-width:170px}
 body.menu #btns{display:flex}
@@ -101,6 +102,7 @@ body #bar #bOrb{display:none}
 </div>
 <div class="hud" id="info"><div id="room">Na rua<small>Ande até a porta da frente</small></div><br><div id="check"></div></div>
 <canvas class="hud" id="map" width="320" height="320"></canvas>
+<div class="hud" id="icones"><button id="iDia" type="button" aria-label="Dia"><b>☀</b>Dia</button><button id="iNoite" type="button" aria-label="Noite"><b>☾</b>Noite</button><button id="i360" type="button" aria-label="Ver a casa em 360 graus"><b>360°</b>Casa</button><button id="iTop" type="button" aria-label="Vista de cima"><b>▦</b>De cima</button></div>
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
   <button id="bMov" type="button" class="on">Móveis</button>
@@ -170,9 +172,10 @@ sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normal
 scene.add(sun, sun.target);
 
 // ---------- luz: fim de tarde (padrão, como render de projeto) ou dia
-let luzModo = (() => { try { return localStorage.getItem('wf_luz') === 'dia' ? 'dia' : 'tarde'; } catch (e) { return 'tarde'; } })();
+let luzModo = (() => { try { const v = localStorage.getItem('wf_luz'); return v === 'dia' || v === 'noite' ? v : 'tarde'; } catch (e) { return 'tarde'; } })();
 const LUZES = {
   tarde: { top: '#4471b0', mid: '#a9c3df', bot: '#f8d2a6', fog: '#ead6bd', sol: '#ffbd85', solI: 2.5, off: [-34, 11, 16], hemiC: '#ffd9b5', hemiG: '#5c6a47', hemiI: 0.62, exp: 1.02, brilho: 1, dentro: 18 },
+  noite: { top: '#070d1f', mid: '#16244a', bot: '#2b3a5e', fog: '#1a2440', sol: '#a9bcff', solI: 0.45, off: [-20, 40, 12], hemiC: '#5d6fa3', hemiG: '#141a28', hemiI: 0.4, exp: 1.1, brilho: 2.2, dentro: 30 },
   dia: { top: '#3f8fd8', mid: '#9fd0f0', bot: '#cfe4ee', fog: '#cfe4ee', sol: '#fff1d6', solI: 2.6, off: [-18, 30, 22], hemiC: '#d6ecff', hemiG: '#7c8a5a', hemiI: 0.75, exp: 0.92, brilho: 0.25, dentro: 14 }
 };
 const LUZ_EMIS = [];
@@ -183,7 +186,8 @@ function aplicaLuz(modoL = luzModo) {
   const t = sun.target.position; sun.position.set(t.x + Lz.off[0], Lz.off[1], t.z + Lz.off[2]);
   for (const m of LUZ_EMIS) { if (m.emissiveIntensity !== undefined && m.userData.base) m.emissiveIntensity = m.userData.base * Lz.brilho; else if (m.userData.halo) m.opacity = m.userData.halo * Lz.brilho; }
   interiorLuzes.forEach(l => { l.intensity = Lz.dentro; });
-  const b = document.getElementById('bLuz'); if (b) b.textContent = 'Luz: ' + (modoL === 'tarde' ? 'fim de tarde' : 'dia');
+  const b = document.getElementById('bLuz'); if (b) b.textContent = 'Luz: ' + (modoL === 'tarde' ? 'fim de tarde' : modoL === 'noite' ? 'noite' : 'dia');
+  for (const [id, m] of [['iDia', 'dia'], ['iNoite', 'noite']]) { const e = document.getElementById(id); if (e) e.classList.toggle('on', modoL === m); }
 }
 // halo de luz no chão ou na parede (círculo com degradê, somado à cena)
 let HALOTEX = null;
@@ -298,7 +302,7 @@ function montar(G) {
   world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
-  lotInfo = { fr, prof, calc, cx0, cy0, W, C };
+  lotInfo = { fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null };
   const add = (m, alvo) => { world.add(m); if (alvo) rayAlvos.push(m); return m; };
   const obst = (x0, y0, x1, y1, tag, top = 99, bot = 0) => colis.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), tag, top, bot });
   const alto = G.alto ? { x0: G.alto.a, x1: G.alto.b, y0: G.alto.f, y1: G.alto.t } : null;
@@ -517,6 +521,8 @@ function mobiliar(G, rooms, K) {
       if (it.m !== 'tapete') { colis.push({ x0: cx0 + r[0], y0: cy0 + r[1], x1: cx0 + r[2], y1: cy0 + r[3], tag: 'movel', top: PISO + 2.2 }); if (!acessoOk()) { colis.pop(); fora++; continue; } }
       const g = new THREE.Group(); (it.m === 'carro' ? CARRO : MOD[it.m](w))(g, w, d); const wx = ho ? u : v0, wy = ho ? v0 : u; const [X, Z] = P(cx0 + wx, cy0 + wy);
       g.position.set(X, PISO, Z); g.rotation.y = Math.atan2(n[0], -n[1]); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); moveisG.add(g);
+      // 21/12/2026: o sofá do gerador também tem lugar para sentar, de costas para o encosto (virado para dentro do cômodo)
+      if (it.m === 'sofa') for (const k of w > 1.6 ? [-0.45, 0.45] : [0]) ASSENTOS.push({ x: cx0 + (ho ? u + k : v0 + n[0] * d * 0.62), y: cy0 + (ho ? v0 + n[1] * d * 0.62 : u + k), dir: Math.atan2(n[0], n[1]), h: PISO + 0.42 });
     }
     moveisG.userData.fora = fora; return;
   }
@@ -784,15 +790,21 @@ function paisagem(fr, prof, calc, add, obst) {
   { const [X, Z] = P(1.5, prof + 2.4); arvore(add, X, Z, 1.1, '#3d6f2a'); }
   // jardim do lote: capim junto aos muros e canteiro com arbustos e flores na frente da casa
   const naCasaOuPiso = (x, y) => (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
-  const pts = []; for (let i = 0; i < (LOW ? 700 : 1800); i++) { const x = 0.2 + rnd() * (fr - 0.4), y = 0.2 + rnd() * (prof - 0.4); if (naCasaOuPiso(x, y)) continue; const borda = Math.min(x, fr - x, prof - y) < 0.6; if (!borda && rnd() < 0.25) continue; const [X, Z] = P(x, y); pts.push([X, Z]); }
+  // 21/12/2026 (Eng. Willian: "o portão social o pequeno tá sem passarela pra caminhar, tropecei numa peça na entrada"): passarela de
+  // piso do portão social até a porta de entrada (ou até a frente da garagem aberta); arbusto, baliza e palmeira ficam fora dela
+  const passa = caminhoSocial(), naPassa = (x, y, m = 0) => passa.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
+  if (passa.length) { const mp = new THREE.MeshStandardMaterial({ color: '#d9d1c3', roughness: 0.92 }), jt = new THREE.MeshStandardMaterial({ color: '#b9b0a0', roughness: 1 });
+    for (const r of passa) { const [X0, Z0] = P(r[0], r[1]), [X1, Z1] = P(r[2], r[3]); const m = caixa(Math.abs(X1 - X0), 0.03, Math.abs(Z1 - Z0), mp, (X0 + X1) / 2, 0.016, (Z0 + Z1) / 2); m.castShadow = false; m.receiveShadow = true; add(m);
+      const lg = r[3] - r[1] >= r[2] - r[0]; for (let t = (lg ? r[1] : r[0]) + 0.6; t < (lg ? r[3] : r[2]) - 0.05; t += 0.6) { const [A, B] = lg ? P(r[0], t) : P(t, r[1]), [C, D] = lg ? P(r[2], t) : P(t, r[3]); const j = caixa(lg ? Math.abs(C - A) : 0.02, 0.032, lg ? 0.02 : Math.abs(D - B), jt, (A + C) / 2, 0.017, (B + D) / 2); j.castShadow = false; add(j); } } }
+  const pts = []; for (let i = 0; i < (LOW ? 700 : 1800); i++) { const x = 0.2 + rnd() * (fr - 0.4), y = 0.2 + rnd() * (prof - 0.4); if (naCasaOuPiso(x, y) || naPassa(x, y, 0.15)) continue; const borda = Math.min(x, fr - x, prof - y) < 0.6; if (!borda && rnd() < 0.25) continue; const [X, Z] = P(x, y); pts.push([X, Z]); }
   tufos(add, pts);
   const canteiro = []; if (L.cx0 > 1.0) canteiro.push([0.5, L.cx0 - 0.6]); if (fr - (L.cx0 + L.W) > 1.0) canteiro.push([L.cx0 + L.W + 0.6, fr - 0.5]);
-  for (const [a, b] of canteiro) for (let x = a; x <= b; x += 0.9) { const y = 0.5 + rnd() * 0.25; const [X, Z] = P(x, y); arbusto(add, X, Z, 0.8 + rnd() * 0.35, rnd() < 0.45); obst(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 'arv', 0.7); }
+  for (const [a, b] of canteiro) for (let x = a; x <= b; x += 0.9) { const y = 0.5 + rnd() * 0.25; if (naPassa(x, y, 0.45) || (temFachada(L.cy0, fr) && vaoPortao(x, 0.45))) continue; const [X, Z] = P(x, y); arbusto(add, X, Z, 0.8 + rnd() * 0.35, rnd() < 0.45); obst(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 'arv', 0.7); }
   // luzes de jardim ao longo do acesso, arandelas nos muros e palmeiras na frente
   LUZ_EMIS.length = 0; LUZ_EMIS.push(MATLAMP);
-  { const yA = L.cy0 - 0.4; for (let y = 1.0; y < yA; y += 2.2) { for (const x of [L.cx0 - 0.75, L.cx0 + L.W + 0.75]) if (x > 0.3 && x < fr - 0.3) { const [X, Z] = P(x, y); baliza(add, X, Z); obst(x - 0.08, y - 0.08, x + 0.08, y + 0.08, 'arv', 0.6); } } }
+  { const yA = L.cy0 - 0.4; for (let y = 1.0; y < yA; y += 2.2) { for (const x of [L.cx0 - 0.75, L.cx0 + L.W + 0.75]) if (x > 0.3 && x < fr - 0.3 && !naPassa(x, y, 0.3)) { const [X, Z] = P(x, y); baliza(add, X, Z); obst(x - 0.08, y - 0.08, x + 0.08, y + 0.08, 'arv', 0.6); } } }
   for (let y = 2; y < prof - 1; y += 3.5) { const [Xa, Za] = P(0.06, y); arandela(add, Xa, 1.65, Za, Math.PI / 2); const [Xb, Zb] = P(fr - 0.06, y); arandela(add, Xb, 1.65, Zb, -Math.PI / 2); }
-  for (const x of [0.9, fr - 0.9]) { const y = 1.1; if (!naCasaOuPiso(x, y) && Math.abs(x - (L.cx0 - 0.75)) > 0.5 && Math.abs(x - (L.cx0 + L.W + 0.75)) > 0.5) { const [X, Z] = P(x, y); palmeira(add, X, Z, 0.9 + rnd() * 0.25); obst(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 'arv', 5); } }
+  for (const x of [0.9, fr - 0.9]) { const y = 1.1; if (!naCasaOuPiso(x, y) && !naPassa(x, y, 0.5) && !(temFachada(L.cy0, fr) && vaoPortao(x, 0.6)) && Math.abs(x - (L.cx0 - 0.75)) > 0.5 && Math.abs(x - (L.cx0 + L.W + 0.75)) > 0.5) { const [X, Z] = P(x, y); palmeira(add, X, Z, 0.9 + rnd() * 0.25); obst(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 'arv', 5); } }
   if (temFachada(L.cy0, fr)) fachadaMuro(add, obst);
   // cerrado e morros ao fundo
   for (let i = 0; i < (LOW ? 30 : 70); i++) { const a = rnd() * Math.PI * 2, r = 80 + rnd() * 60; const [cx, cz] = P(fr / 2, prof / 2); arvore(add, cx + Math.cos(a) * r, cz + Math.sin(a) * r, 1.4 + rnd() * 1.4, rnd() < 0.15 ? '#c9a227' : '#55783a'); }
@@ -813,7 +825,7 @@ function poseSentado() { // dobra quadril e joelhos por cima da animação parad
   for (const s of ['L', 'R']) { const t = b['DEF-thigh' + s], c = b['DEF-shin' + s], f = b['DEF-foot' + s]; if (t) t.rotateX(SENTA.coxa); if (c) c.rotateX(SENTA.canela); if (f) f.rotateX(SENTA.pe); }
   heroi.updateMatrixWorld(true); const hp = b['DEF-hips']; if (hp) anim.quadril = hp.getWorldPosition(new THREE.Vector3()).y - heroi.position.y;
 }
-const SENTA = { coxa: -1.17, canela: 1.25, pe: -0.1, desce: 0.0 };
+const SENTA = { coxa: 1.6, canela: -1.6, pe: 0.1, desce: 0.0 }; // 21/12/2026 (Eng. Willian: "sentou ao contrário"): joelhos para a frente, coxa quase reta, pé embaixo do joelho
 // ---------- muro da frente no estilo da referência do Eng. Willian (20/12/2026): bloco ripado de madeira com floreira e arandelas,
 // porta social com marquise iluminada e portão largo da garagem que abre sozinho quando o carro chega e fecha depois que ele passa
 const PORTOES = [];
@@ -828,8 +840,25 @@ function matsFachada() {
   const pt = tex(256, (x, s) => { x.fillStyle = '#2b2e31'; x.fillRect(0, 0, s, s); for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, i * s / 4 + s / 4 - 3, s, 3); x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(0, i * s / 4 + s / 4, s, 2); } ruido(x, s, 8, 0.8); }, 2.2, 0.4);
   MATPORTAO = new THREE.MeshStandardMaterial({ ...pt, roughness: 0.38, metalness: 0.55 });
 }
+function vaoPortao(x, m) { const v = vaosFachada(); return (v.g0 != null && x > v.g0 - m && x < v.g1 + m) || (v.d0 != null && x > v.d0 - m && x < v.d1 + m); }
+function caminhoSocial() { // retângulos [x0, y0, x1, y1] do lote: do portão social até a porta de entrada
+  const L = lotInfo; if (!temFachada(L.cy0, L.fr)) return [];
+  if (L.caminho && L.caminho.length) return L.caminho.map(q => [Math.max(0.15, q[0]), Math.max(0.15, q[1]), Math.min(L.fr - 0.15, q[2]), q[3]]); // o mesmo caminho da planta humanizada
+  if (!porta0) return [];
+  const { d0, d1 } = vaosFachada(); if (d0 == null) return [];
+  const w = 1.1, gx = (d0 + d1) / 2, dentro = (x) => Math.max(L.cx0 + 0.6, Math.min(L.cx0 + L.W - 0.6, x));
+  const ent = roomsAbs.find(q => q.aberto && q.y0 <= L.cy0 + 0.01 && porta0.x > q.x0 - 0.05 && porta0.x < q.x1 + 0.05 && porta0.y > q.y0 - 0.05 && porta0.y < q.y1 + 0.05);
+  const tx = dentro(porta0.o === 'h' ? porta0.x : porta0.x), ty = L.cy0; // porta na frente, ou a frente da varanda/garagem aberta por onde se chega nela
+  const yM = Math.max(0.9, Math.min(ty - 0.6, 1.6)), r = [];
+  if (Math.abs(tx - gx) < 0.3) r.push([gx - w / 2, 0.15, gx + w / 2, ty]);
+  else { r.push([gx - w / 2, 0.15, gx + w / 2, yM + w / 2]); r.push([Math.min(gx, tx) - w / 2, yM - w / 2, Math.max(gx, tx) + w / 2, yM + w / 2]); if (ty > yM + w / 2) r.push([tx - w / 2, yM - w / 2, tx + w / 2, ty]); }
+  if (ent && porta0.y > ty + 0.3) { const ex = Math.max(ent.x0 + 0.1, Math.min(ent.x1 - 0.1, porta0.x)); if (Math.abs(ex - tx) > 0.05) r.push([Math.min(ex, tx) - w / 2, ty - 0.01, Math.max(ex, tx) + w / 2, ty + 0.01]); }
+  return r.map(q => [Math.max(0.15, q[0]), q[1], Math.min(L.fr - 0.15, q[2]), q[3]]);
+}
 function vaosFachada() { // onde ficam o portão do carro (na frente da garagem) e a porta social (ao lado, para o lado da entrada da casa)
   const L = lotInfo, fr = L.fr, ger = roomsAbs.find(q => q.tipo === 'garagem');
+  // 21/12/2026: com os portões do gerador (os mesmos da planta humanizada, vaga descoberta também), usa eles
+  if (L.portoes && L.portoes.length) { const c = L.portoes.find(p => p.t === 'carro'), s = L.portoes.find(p => p.t === 'social'); return { g0: c ? c.x0 : null, g1: c ? c.x1 : null, d0: s ? s.x0 : null, d1: s ? s.x1 : null }; }
   let g0 = null, g1 = null;
   if (ger) { const w = Math.max(2.6, Math.min(4.6, ger.x1 - ger.x0 - 0.2)), c = (ger.x0 + ger.x1) / 2; g0 = Math.max(0.3, c - w / 2); g1 = Math.min(fr - 0.3, g0 + w); g0 = g1 - w; if (g0 < 0.3) { g0 = 0.3; g1 = Math.min(fr - 0.3, g0 + w); } }
   const meioCasa = L.cx0 + L.W / 2; let d0 = null;
@@ -1151,7 +1180,10 @@ const fechaMenu = () => { document.body.classList.remove('menu'); $('bMenu').set
 $('bMenu').onclick = () => { const on = document.body.classList.toggle('menu'); $('bMenu').setAttribute('aria-expanded', on); $('bMenu').textContent = on ? '✕' : '☰'; };
 $('btns').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(fechaMenu, 120); });
 $('bCarro').onclick = () => pintaCarro(corCarro === 'preto' ? 'branco' : 'preto');
-$('bLuz').onclick = () => aplicaLuz(luzModo === 'tarde' ? 'dia' : 'tarde');
+$('bLuz').onclick = () => aplicaLuz(luzModo === 'tarde' ? 'dia' : luzModo === 'dia' ? 'noite' : 'tarde');
+// 21/12/2026 (Eng. Willian: "nos ícones tem q ter o básico: noite, dia, vista 360 da casa, vista de cima")
+$('iDia').onclick = () => aplicaLuz(luzModo === 'dia' ? 'tarde' : 'dia'); $('iNoite').onclick = () => aplicaLuz(luzModo === 'noite' ? 'tarde' : 'noite');
+$('i360').onclick = () => { if (modo === 'orb') $('bJogo').click(); else $('bOrb').click(); }; $('iTop').onclick = () => { if (modo === 'orb') { modo = '3p'; } modo = modo === 'top' ? '3p' : 'top'; atualizaModo(); };
 $('bPers').onclick = () => vestir(estiloHeroi === 'menino' ? 'adulto' : 'menino');
 $('bMov').onclick = () => { comMoveis = !comMoveis; $('bMov').classList.toggle('on', comMoveis); if (moveisG) moveisG.visible = comMoveis; };
 const marcaCorrer = () => { bRun.classList.toggle('on', correr); $('corre').classList.toggle('on', correr); }; bRun.onclick = () => { correr = !correr; marcaCorrer(); };
@@ -1188,7 +1220,7 @@ const bJump = $('jump'); bJump.addEventListener('pointerdown', e => { e.preventD
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bJump.addEventListener(t, () => { subindo = false; }));
 for (const [id, k] of [['pedalA', 'a'], ['pedalF', 'f']]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); pedal[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { pedal[k] = false; b.classList.remove('on'); }); }
 $('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else if (pl.carro) sairCarro(); else if (CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8) dirigir(); else helicoptero(true); });
-function atualizaModo() { document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.2; dist = 5.0; } else pitch = 0; }
+function atualizaModo() { { const a = document.getElementById('i360'), b = document.getElementById('iTop'); if (a) a.classList.toggle('on', modo === 'orb'); if (b) b.classList.toggle('on', modo === 'top'); } document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.2; dist = 5.0; } else pitch = 0; }
 function irRua() { fimPara(true); pl.x = spawn.x; pl.y = spawn.y; pl.z = alturaPiso(spawn.x, spawn.y); pl.vz = 0; pl.chao = true; pl.dir = 0; yaw = 0; modo = modo === 'top' ? '3p' : modo; atualizaModo(); }
 
 // ---------- paraquedas (nosso: gomos azul WF e amarelo ipê), some quando o boneco pousa
@@ -1437,14 +1469,18 @@ function frame(t) {
   if (pl.sentado) { pl.vel = 0; pl.x = pl.sentado.x; pl.y = pl.sentado.y; pl.dir = pl.sentado.dir; }
   else if (mag > 0.08 && modo !== 'orb') {
     // direção relativa à câmera: yaw 0 olha para o fundo do lote (+y da planta)
-    const fx = -Math.sin(yaw), fy = Math.cos(yaw), rx = Math.cos(yaw), ry = Math.sin(yaw);
+    // 21/12/2026 (Eng. Willian: "quando anda pra trás ele não gira o corpo e anda de costas"): o rumo fica preso à câmera de quando
+    // você começou a andar; ele vira o corpo inteiro para o lado que você mandou e a câmera vem para trás dele devagar
+    const angIn = Math.atan2(ix, iy); if (!pl.trava || Math.abs(Math.atan2(Math.sin(angIn - pl.trava.a), Math.cos(angIn - pl.trava.a))) > 0.6 || performance.now() - ultimoArraste < 250) pl.trava = { a: angIn, yaw };
+    const yR = pl.trava.yaw, fx = -Math.sin(yR), fy = Math.cos(yR), rx = Math.cos(yR), ry = Math.sin(yR);
     let mx = fx * iy + rx * ix, my = fy * iy + ry * ix; const n = Math.hypot(mx, my); mx /= n; my /= n;
     const sp = (pl.para ? 3.2 : pl.agacha ? 1.0 : run ? 4.2 : 1.9) * mag; let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colide(nx, ny, 0.17, pl.z);
     // mureta, platibanda ou beiral baixo na frente: ele pula sozinho (nunca fica preso na laje)
     if (pl.chao && !pl.para && mag > 0.35 && Math.hypot(nx - pl.x, ny - pl.y) < sp * dt * 0.35 && mureta(pl.x + mx * 0.45, pl.y + my * 0.45, pl.z)) pularPedido = true;
     pl.vel = Math.hypot(nx - pl.x, ny - pl.y) / dt; pl.x = nx; pl.y = ny;
     const alvoDir = Math.atan2(mx, my); let dd = alvoDir - pl.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); if (Math.abs(dd) > 3.0) dd = 3.0 * (pl.giroLado || 1); else pl.giroLado = Math.sign(dd) || 1; pl.dir += Math.sign(dd) * Math.min(Math.abs(dd), dt * 9.5);
-  } else pl.vel *= 0.8;
+    if (modo === '3p' && !pl.para && performance.now() - ultimoArraste > 900 && pl.vel > 0.4) { const alvoY = -pl.dir; let dy = Math.atan2(Math.sin(alvoY - yaw), Math.cos(alvoY - yaw)); yaw += dy * Math.min(1, dt * 1.6); }
+  } else { pl.vel *= 0.8; pl.trava = null; }
   // pulo, gravidade, laje do telhado e paraquedas
   { const ch = chaoEm(pl.x, pl.y, pl.z);
     if (pularPedido && pl.chao && !pl.para) { pl.vz = 5.0; pl.chao = false; agachar(false); }
@@ -1516,7 +1552,7 @@ function frame(t) {
     if (modo === 'top') camera.lookAt(alvo);
     else { const fx = -Math.sin(yaw), fz = -Math.cos(yaw), k = Math.min(3.2, dCam * 0.7); olhar.set(alvo.x + fx * k, alvo.y - tmpV.y * k * (tmpV.y < 0 ? 1.6 : 0.5) - 0.2, alvo.z + fz * k); camera.lookAt(olhar); }
     heroi.visible = dCam > 0.55 && !pl.heli && !pl.carro;
-    { const fb = camera.userData.fovBase || camera.fov, fa = Math.min(100, fb * (dentro && !pl.heli ? 1.16 : 1)); if (Math.abs(camera.fov - fa) > 0.05) { camera.fov += (fa - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } } // dentro da casa a lente abre um pouco: mais noção de espaço
+    { const fb = camera.userData.fovBase || camera.fov, fa = Math.min(100, fb * (dentro && !pl.heli ? 1.4 : 1.06)); if (Math.abs(camera.fov - fa) > 0.05) { camera.fov += (fa - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } } // dentro da casa a lente abre um pouco: mais noção de espaço
     for (const [ag, cy, cr] of arvoresG) { const dx = camera.position.x - ag.position.x, dz = camera.position.z - ag.position.z, dy = camera.position.y - cy; ag.visible = dx * dx + dz * dz + dy * dy * 0.6 > cr * cr && (dx * dx + dz * dz > 0.36 || camera.position.y > cy + 2); } fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
   }
   qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
