@@ -836,7 +836,8 @@ function paisagem(fr, prof, calc, add, obst) {
   const naCasaOuPiso = (x, y) => (L.piscina && x > L.piscina.x0 - 0.9 && x < L.piscina.x1 + 0.9 && y > L.piscina.y0 - 0.9 && y < L.piscina.y1 + 0.9) || (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
   // 21/12/2026 (Eng. Willian: "o portão social o pequeno tá sem passarela pra caminhar, tropecei numa peça na entrada"): passarela de
   // piso do portão social até a porta de entrada (ou até a frente da garagem aberta); arbusto, baliza e palmeira ficam fora dela
-  const passa = caminhoSocial(), naPassa = (x, y, m = 0) => passa.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
+  const passa = caminhoSocial(), carro = caminhoCarro(), naPassa = (x, y, m = 0) => passa.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m) || carro.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
+  for (const r of carro) { const [X0, Z0] = P(r[0], r[1]), [X1, Z1] = P(r[2], r[3]); const m = caixa(Math.abs(X1 - X0), 0.035, Math.abs(Z1 - Z0), MAT.conc, (X0 + X1) / 2, 0.0175, (Z0 + Z1) / 2); m.castShadow = false; m.receiveShadow = true; add(m); } // piso do carro: grama nunca no caminho
   if (passa.length) { const mp = new THREE.MeshStandardMaterial({ color: '#d9d1c3', roughness: 0.92 }), jt = new THREE.MeshStandardMaterial({ color: '#b9b0a0', roughness: 1 });
     for (const r of passa) { const [X0, Z0] = P(r[0], r[1]), [X1, Z1] = P(r[2], r[3]); const m = caixa(Math.abs(X1 - X0), 0.03, Math.abs(Z1 - Z0), mp, (X0 + X1) / 2, 0.016, (Z0 + Z1) / 2); m.castShadow = false; m.receiveShadow = true; add(m);
       const lg = r[3] - r[1] >= r[2] - r[0]; for (let t = (lg ? r[1] : r[0]) + 0.6; t < (lg ? r[3] : r[2]) - 0.05; t += 0.6) { const [A, B] = lg ? P(r[0], t) : P(t, r[1]), [C, D] = lg ? P(r[2], t) : P(t, r[3]); const j = caixa(lg ? Math.abs(C - A) : 0.02, 0.032, lg ? 0.02 : Math.abs(D - B), jt, (A + C) / 2, 0.017, (B + D) / 2); j.castShadow = false; add(j); } } }
@@ -893,6 +894,17 @@ function matsFachada() {
   MATPORTAO = new THREE.MeshStandardMaterial({ ...pt, roughness: 0.38, metalness: 0.55 });
 }
 function vaoPortao(x, m) { const v = vaosFachada(); return (v.g0 != null && x > v.g0 - m && x < v.g1 + m) || (v.d0 != null && x > v.d0 - m && x < v.d1 + m); }
+function caminhoCarro() { // 21/12/2026 (Eng. Willian: "esses toquinhos preto trava o carro... o carro não pode pisar na grama"): faixa de piso do portão do carro até a garagem, sem nada no caminho
+  const L = lotInfo; if (!temFachada(L.cy0, L.fr)) return [];
+  const { g0, g1 } = vaosFachada(); if (g0 == null || g1 == null) return [];
+  const ger = roomsAbs.find(q => q.tipo === 'garagem'), r = [];
+  if (!ger) { r.push([g0, 0.15, g1, L.cy0]); return r; }
+  const a0 = ger.x0 + 0.1, a1 = ger.x1 - 0.1, fim = ger.y0 + 0.05;
+  if (Math.min(g1, a1) - Math.max(g0, a0) >= 2.2) r.push([Math.min(g0, Math.max(g0, a0)), 0.15, g1, fim]);
+  else { const w = Math.min(3.0, a1 - a0), yM = Math.max(1.6, fim - w - 0.4), cx = (a0 + a1) / 2;
+    r.push([g0, 0.15, g1, yM + w / 2]); r.push([Math.min(g0, cx - w / 2), yM - w / 2, Math.max(g1, cx + w / 2), yM + w / 2]); r.push([cx - w / 2, yM - w / 2, cx + w / 2, fim]); }
+  return r.map(q => [Math.max(0.15, q[0]), Math.max(0.15, q[1]), Math.min(L.fr - 0.15, q[2]), q[3]]).filter(q => q[2] - q[0] > 0.5 && q[3] - q[1] > 0.05);
+}
 function caminhoSocial() { // retângulos [x0, y0, x1, y1] do lote: do portão social até a porta de entrada
   const L = lotInfo; if (!temFachada(L.cy0, L.fr)) return [];
   if (L.caminho && L.caminho.length) return L.caminho.map(q => [Math.max(0.15, q[0]), Math.max(0.15, q[1]), Math.min(L.fr - 0.15, q[2]), q[3]]); // o mesmo caminho da planta humanizada
