@@ -1,0 +1,5 @@
+{ "data": "21/12/2026", "falhas": 0, "itens": [
+  { "nome": "Testes fixos dos erros apontados pelo Eng. Willian", "ok": true, "detalhe": "todos os casos passaram" },
+  { "nome": "Validador", "ok": true, "detalhe": "3.262 casos, nenhum liberado com erro crítico" },
+  { "nome": "Robô cliente", "ok": true, "detalhe": "22 passos do rascunho ao download" },
+  { "nome": "Auditoria do DWG (ezdxf)", "ok": true, "detalhe": "todos os DXF abrem e passam" } ] }

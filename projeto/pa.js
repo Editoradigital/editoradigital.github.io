@@ -16,6 +16,16 @@
   const sb = window.supabase.createClient(URL_SB, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
+  // 21/12/2026 (Eng. Willian: conferidor de erros do site em tempo real): todo erro de JavaScript, do 3D, do PDF/DWG
+  // ou da geração vai para a tabela erros_site (sem nome, CPF ou e-mail), no máximo 6 por visita; o dono vê na Central.
+  let _nErr = 0; const _vistos = new Set();
+  function registrarErro(origem, msg, onde) {
+    try { const m = String(msg || '').slice(0, 300), k = origem + '|' + m; if (!m || _vistos.has(k) || ++_nErr > 6 || /ResizeObserver|Script error\.?$/i.test(m)) return; _vistos.add(k);
+      const pedido = (location.hash.match(/#\/p\/([0-9a-f-]{36})/i) || [])[1] || null;
+      sb.from('erros_site').insert({ origem, msg: m, onde: String(onde || '').slice(0, 200) || null, pagina: (location.pathname.split('/').pop() + location.hash.replace(/[0-9a-f-]{36}/gi, ':id')).slice(0, 120), pedido, navegador: navigator.userAgent.slice(0, 120) }).then(() => {}, () => {}); } catch { }
+  }
+  window.addEventListener('error', e => registrarErro('js', e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || 0)));
+  window.addEventListener('unhandledrejection', e => registrarErro('promessa', e.reason?.message || String(e.reason || '')));
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dig = v => String(v || '').replace(/\D/g, '');
   const num = v => { const n = parseFloat(String(v ?? '').trim().replace(/\./g, (m, i, s) => (s.includes(',') ? '' : '.')).replace(',', '.')); return isFinite(n) && n > 0 ? n : NaN; };
@@ -250,7 +260,8 @@ ${admBox}`;
   rotas.admin = async aba => {
     const u = await exigeConta('#/admin'); if (!u) return null;
     if (!(await souAdm())) return '<div class="cx vazio"><h2>Só para o dono</h2><a class="bt" href="#/">Voltar</a></div>';
-    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' || aba === 'pdfs' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a><a href="#/admin/pdfs" class="${aba === 'pdfs' ? 'on' : ''}">Meus PDFs</a></div>`;
+    const tabs = `<div class="adm-tabs"><a href="#/admin" class="${aba === 'loja' || aba === 'pdfs' || aba === 'central' ? '' : 'on'}">Pedidos</a><a href="#/admin/loja" class="${aba === 'loja' ? 'on' : ''}">Projetos da loja</a><a href="#/admin/pdfs" class="${aba === 'pdfs' ? 'on' : ''}">Meus PDFs</a><a href="#/admin/central" class="${aba === 'central' ? 'on' : ''}">Central</a></div>`;
+    if (aba === 'central') { _pos.push(centralIni); return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<div id="central"><p class="lei-load">Abrindo a central<span class="pts"><i></i><i></i><i></i></span></p></div>`; }
     if (aba === 'pdfs') {
       let rows = []; try { const { data } = await sb.from('projetos_arq').select('id,nome,descricao,atualizado_em').order('atualizado_em', { ascending: false }); rows = data || []; } catch { rows = []; }
       return `<div class="form-top"><h1>Painel do dono</h1></div>${tabs}<p class="mut peq">Projetos em PDF guardados no site. Só você vê.</p><div class="lista">${rows.map(r => `<button class="cx" data-pdfarq="${esc(r.id)}" style="text-align:left;width:100%"><div><b>${esc(r.nome)}</b><div class="mut peq">${esc(r.descricao || '')}</div></div><span class="selo az">Abrir PDF</span></button>`).join('') || '<div class="cx vazio"><p class="mut">Nenhum PDF ainda.</p></div>'}</div>`;
@@ -286,6 +297,40 @@ ${visBox}<div class="adm-num">${num}</div>
 <div class="pcs">${ps.map(card).join('') || '<div class="cx vazio"><p class="mut">Nenhum pedido ainda.</p></div>'}</div>`;
   };
 
+
+  // ---------- 21/12/2026 (Eng. Willian: "faz tipo uma central organizada e os departamentos tudo ligado e funcionando,
+  // seja inteligente, crie o cérebro"): Central do dono. Cada pedido passa pelos departamentos do gerador (cérebro no
+  // servidor, projeto-gera { central: true }); os erros do site vêm da tabela erros_site; os conferidores de antes de
+  // publicar (testes fixos, validador, robô cliente e auditoria do DWG) vêm de conf/status.json.
+  const COR = { verde: '#2e7d32', amarelo: '#b7791f', vermelho: '#c62828' }, BOLA = s => `<i class="cd-b" style="background:${COR[s] || '#888'}"></i>`;
+  async function centralIni() {
+    const box = $('#central'); if (!box) return;
+    const [peds, errs, conf] = await Promise.all([
+      sb.from('projetos_pedidos').select('id,status,pago_em,criado_em,dados').eq('publico', true).order('criado_em', { ascending: false }).limit(20).then(r => r.data || [], () => []),
+      sb.from('erros_site').select('criado_em,origem,msg,onde,pagina').order('criado_em', { ascending: false }).limit(40).then(r => r.error ? null : r.data || [], () => null),
+      fetch('conf/status.json?t=' + Date.now()).then(r => r.ok ? r.json() : null, () => null)]);
+    const comLeitura = peds.filter(p => p.dados?.leitura_ok);
+    const res = []; for (const p of comLeitura) { try { const { data } = await sb.functions.invoke('projeto-gera', { body: { pedido: p.id, central: true } }); res.push({ p, c: data?.central || null }); } catch { res.push({ p, c: null }); } }
+    // departamentos: o pior status de cada um nos pedidos
+    const ordem = ['leitura', 'normas', 'acesso', 'portas', 'humanizada', 'fachada', '3d', 'dwg'], peso = { verde: 0, amarelo: 1, vermelho: 2 }, dep = {};
+    res.forEach(({ p, c }) => (c?.departamentos || []).forEach(x => { const o = dep[x.id] = dep[x.id] || { nome: x.nome, n: { verde: 0, amarelo: 0, vermelho: 0 }, pior: 'verde' }; o.n[x.status]++; if (peso[x.status] > peso[o.pior]) o.pior = x.status; }));
+    const nErr = errs ? errs.filter(e => Date.now() - new Date(e.criado_em) < 7 * 864e5).length : null;
+    const site = errs === null ? ['amarelo', 'O registro de erros ainda não está ligado.'] : nErr ? ['vermelho', `${nErr} erro${nErr > 1 ? 's' : ''} no site nos últimos 7 dias.`] : ['verde', 'Nenhum erro no site nos últimos 7 dias.'];
+    const cf = conf ? (conf.falhas ? ['vermelho', `${conf.falhas} conferidor${conf.falhas > 1 ? 'es' : ''} falhou na última publicação.`] : ['verde', `Última publicação passou em tudo (${esc(conf.data || '')}).`]) : ['amarelo', 'Sem resultado dos conferidores ainda.'];
+    const cartao = (st, nome, txt) => `<div class="cd-dep cd-${st}">${BOLA(st)}<div><b>${esc(nome)}</b><span>${txt}</span></div></div>`;
+    const deps = ordem.filter(k => dep[k]).map(k => { const o = dep[k]; return cartao(o.pior, o.nome, `${o.n.verde} verde · ${o.n.amarelo} amarelo · ${o.n.vermelho} vermelho`); }).join('')
+      + cartao(site[0], 'Site (erros em tempo real)', esc(site[1])) + cartao(cf[0], 'Conferidores de antes de publicar', esc(cf[1]));
+    const ped = ({ p, c }) => { const d = p.dados || {}; if (!c) return `<div class="cd-ped"><b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">Não consegui conferir agora.</span></div>`;
+      const lib = c.decisao === 'liberar', piores = (c.departamentos || []).filter(x => x.status !== 'verde');
+      return `<details class="cd-ped"><summary>${BOLA(lib ? (piores.some(x => x.status === 'vermelho') ? 'amarelo' : 'verde') : 'vermelho')}<b>${esc(d.proprietario || 'Pedido ' + numPed(p.id))}</b><span class="mut peq">${lib ? 'Liberado' : 'Em conferência'} · ${esc(c.porque)}</span></summary>
+<div class="cd-lista">${(c.departamentos || []).map(x => `<div>${BOLA(x.status)}<b>${esc(x.nome)}</b><ul>${x.achados.map(a => `<li>${esc(a.texto)}</li>`).join('')}</ul></div>`).join('')}
+<p class="mut peq">Otimizador: testou ${c.otimizador?.testadas || 1} ${c.otimizador?.testadas === 1 ? 'arranjo' : 'arranjos'} e ficou com ${esc(c.otimizador?.escolhida || 'o rascunho')}.</p><a class="bt bt-sm" href="#/p/${p.id}">Abrir o pedido</a></div></details>`; };
+    const erroLista = errs && errs.length ? `<details class="cd-ped"><summary><b>Últimos erros do site</b></summary><div class="cd-lista">${errs.slice(0, 20).map(e => `<div><b>${new Date(e.criado_em).toLocaleString('pt-BR')}</b> ${esc(e.origem)} · ${esc(e.pagina || '')}<br><span class="mut peq">${esc(e.msg)}${e.onde ? ' (' + esc(e.onde) + ')' : ''}</span></div>`).join('')}</div></details>` : '';
+    box.innerHTML = `<style>.cd-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:10px 0 16px}.cd-dep{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--cx,#fff);border:1px solid #0001}.cd-dep span{display:block;font-size:.82rem;opacity:.75}.cd-b{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;margin:4px 8px 0 0}.cd-ped{padding:10px 12px;border-radius:12px;border:1px solid #0001;margin:8px 0;background:var(--cx,#fff)}.cd-ped summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.cd-ped summary span{flex-basis:100%}.cd-lista>div{margin:8px 0}.cd-lista ul{margin:4px 0 0 20px;padding:0;font-size:.88rem}</style>
+<p class="mut peq">Cada pedido passa pelos departamentos. O cérebro junta tudo, decide se libera ou segura para você conferir e explica o porquê.</p>
+<h2 style="margin:12px 0 0">Departamentos</h2><div class="cd-g">${deps}</div>
+<h2 style="margin:12px 0 0">Pedidos (${res.length} com projeto)</h2>${res.map(ped).join('') || '<p class="mut">Nenhum pedido com projeto ainda.</p>'}${erroLista}`;
+  }
 
   // ---------- formulário: cadastro no cabeçalho (estilo Medição de Obra) ----------
   let FOTOS = [];

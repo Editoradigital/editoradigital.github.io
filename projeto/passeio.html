@@ -465,6 +465,8 @@ function mobiliar(G, rooms, K) {
         const v0 = l.at + (l.n[0] + l.n[1]) * m, v1 = v0 + (l.n[0] + l.n[1]) * d;
         const r = l.o === 'h' ? { x0: u - w / 2, x1: u + w / 2, y0: Math.min(v0, v1), y1: Math.max(v0, v1) } : { x0: Math.min(v0, v1), x1: Math.max(v0, v1), y0: u - w / 2, y1: u + w / 2 };
         if (r.x0 < q.x0 || r.x1 > q.x1 || r.y0 < q.y0 || r.y1 > q.y1) continue;
+        // 21/12/2026 (Eng. Willian): guarda-roupa nunca na frente da janela; 1,20 m livres diante de cada janela do cômodo
+        if (opt.foraJanela && janelas.some(j => { const z = j.o === 'h' ? { x0: j.a - 0.1, x1: j.a + j.w + 0.1, y0: j.at - 1.2, y1: j.at + 1.2 } : { x0: j.at - 1.2, x1: j.at + 1.2, y0: j.a - 0.1, y1: j.a + j.w + 0.1 }; return sobrepoe(r, z); })) continue;
         if (livres.some(z => sobrepoe(r, z)) || postos.some(z => sobrepoe(r, z))) continue;
         const ab = { x0: cx0 + r.x0, y0: cy0 + r.y0, x1: cx0 + r.x1, y1: cy0 + r.y1 };
         colis.push({ ...ab, tag: 'movel', top: PISO + 2.2 });
@@ -493,10 +495,35 @@ function mobiliar(G, rooms, K) {
   const CARRO = (g, w, d) => { carroEsportivo(g, d); carrosG.push(g); };
   const CAD = (g, w, d) => { bx(g, w, 0.45, d, MAT.mad, 0, 0.225, d / 2); bx(g, w, 0.5, 0.06, MAT.mad, 0, 0.7, 0.03); };
   const PLANTA = (g, w, d) => { bx(g, 0.4, 0.4, 0.4, MAT.graf, 0, 0.2, d / 2); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: '#3f7d2c', flatShading: true })); f.position.set(0, 0.85, d / 2); g.add(f); };
+  // 20/12/2026 (Fase 4, geometria única): o gerador manda os móveis da planta humanizada (G.moveis) e o 3D põe as
+  // mesmas peças, no mesmo lugar e do mesmo tamanho. Sem G.moveis (pedido antigo), arruma do jeito de antes.
+  if (G.moveis && G.moveis.length) {
+    const NRM = { S: [0, 1], N: [0, -1], W: [1, 0], E: [-1, 0] };
+    const CRIADO = (g, w, d) => { bx(g, w, 0.5, d, MAT.mad, 0, 0.25, d / 2); };
+    const BOXB = (g, w, d) => { bx(g, w, 0.03, d, MAT.cer || MAT.branco, 0, 0.015, d / 2); const v = new THREE.MeshStandardMaterial({ color: '#cfe3ea', transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1 }); bx(g, w, 1.9, 0.01, v, 0, 0.98, d); bx(g, 0.04, 0.04, 0.04, MAT.inox, 0, 1.95, 0.08); };
+    const TAP = (g, w, d) => { bx(g, w, 0.01, d, MAT.tapete, 0, 0.005, d / 2); };
+    const MCENTRO = (g, w, d) => { bx(g, w, 0.38, d, MAT.mad, 0, 0.19, d / 2); };
+    const PRAT = (g, w, d) => { bx(g, w, 2.0, d, MAT.branco, 0, 1.0, d / 2); };
+    const MOD = { cama: (w) => CAMA(w), criado: () => CRIADO, armario: () => ARM, box: () => BOXB, vaso: () => VASO, pia: () => PIA, bancada: () => BANC, churrasqueira: () => BANC, geladeira: () => GEL, tanque: () => TANQ, maquina: () => MAQ,
+      mesa: () => MESA, mesa_redonda: () => MESA, mesa_trabalho: () => MESA, cadeira: () => CAD, sofa: () => SOFA, rack: () => RACK, tapete: () => TAP, mesa_centro: () => MCENTRO, prateleira: () => PRAT };
+    let fora = 0;
+    for (const it of G.moveis) {
+      if (it.m === 'planta') { const g = new THREE.Group(); PLANTA(g, 0.5, 0.5); const [X, Z] = P(cx0 + it.x, cy0 + it.y - 0.25); g.position.set(X, PISO, Z); moveisG.add(g); continue; }
+      let r = it.r, l = it.l, w, d, u, v0, n;
+      if (it.m === 'carro') { r = [it.x - 1.0, it.y0, it.x + 1.0, it.y0 + 4.3]; l = 'S'; }
+      if (!r || !MOD[it.m] && it.m !== 'carro') continue;
+      n = NRM[l] || [0, 1]; const ho = n[0] === 0; // parede horizontal (frente/fundo)
+      w = ho ? r[2] - r[0] : r[3] - r[1]; d = ho ? r[3] - r[1] : r[2] - r[0]; u = ho ? (r[0] + r[2]) / 2 : (r[1] + r[3]) / 2; v0 = ho ? (n[1] > 0 ? r[1] : r[3]) : (n[0] > 0 ? r[0] : r[2]);
+      if (it.m !== 'tapete') { colis.push({ x0: cx0 + r[0], y0: cy0 + r[1], x1: cx0 + r[2], y1: cy0 + r[3], tag: 'movel', top: PISO + 2.2 }); if (!acessoOk()) { colis.pop(); fora++; continue; } }
+      const g = new THREE.Group(); (it.m === 'carro' ? CARRO : MOD[it.m](w))(g, w, d); const wx = ho ? u : v0, wy = ho ? v0 : u; const [X, Z] = P(cx0 + wx, cy0 + wy);
+      g.position.set(X, PISO, Z); g.rotation.y = Math.atan2(n[0], -n[1]); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); moveisG.add(g);
+    }
+    moveisG.userData.fora = fora; return;
+  }
   rooms.forEach(q => {
     const lw = q.x1 - q.x0, lh = q.y1 - q.y0, mn = Math.min(lw, lh), mx = Math.max(lw, lh);
     switch (q.tipo) {
-      case 'suite': case 'quarto': { const larg = mn >= 2.9 ? (q.tipo === 'suite' ? 1.6 : 1.4) : 0.9; por(q, larg, 2.0, CAMA(larg), { semJanela: true }) || por(q, larg, 2.0, CAMA(larg)); por(q, Math.min(1.8, mx - 0.8), 0.55, ARM, { canto: true }); break; }
+      case 'suite': case 'quarto': { const larg = mn >= 2.9 ? (q.tipo === 'suite' ? 1.6 : 1.4) : 0.9; por(q, larg, 2.0, CAMA(larg), { semJanela: true }) || por(q, larg, 2.0, CAMA(larg)); [Math.min(1.8, mx - 0.8), 1.5, 1.2, 0.9].some(w => w >= 0.9 && por(q, w, 0.55, ARM, { canto: true, foraJanela: true })); break; }
       case 'sala': if (mn >= 2.4) { por(q, Math.min(2.1, mx - 0.6), 0.85, SOFA); por(q, Math.min(1.8, mx - 0.6), 0.4, RACK); } else por(q, Math.min(1.6, mx - 0.4), 0.6, MESA); break;
       case 'cozinha': por(q, Math.min(2.4, mx - 0.8), 0.6, BANC); por(q, 0.7, 0.7, GEL, { canto: true }); if (mn >= 2.8) por(q, 1.2, 0.8, MESA); break;
       case 'banheiro': por(q, 0.4, 0.68, VASO, { canto: true }); por(q, 0.6, 0.45, PIA); break;
@@ -1559,6 +1586,11 @@ async function doSite() { // página do site: busca só a geometria do pedido (s
   const volta = $('bVolta'); volta.href = './#/p/' + id; volta.hidden = false;
   if (!window.supabase) throw new Error('Não consegui abrir agora. Atualize a página.');
   const sb = window.supabase.createClient('https://srupdryynsnkqfgzcnqm.supabase.co', 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' } });
+  // 21/12/2026 (Eng. Willian): erros do 3D vão para a Central do dono (tabela erros_site), sem dado pessoal, no máximo 6 por visita
+  { let n = 0; const vis = new Set(), reg = (origem, msg, onde) => { try { const m = String(msg || '').slice(0, 300); if (!m || vis.has(m) || ++n > 6) return; vis.add(m); sb.from('erros_site').insert({ origem, msg: m, onde: String(onde || '').slice(0, 200) || null, pagina: 'passeio.html', navegador: navigator.userAgent.slice(0, 120) }).then(() => {}, () => {}); } catch { } };
+    window.addEventListener('error', e => reg('3d', e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || 0)));
+    window.addEventListener('unhandledrejection', e => reg('3d', e.reason?.message || String(e.reason || '')));
+    document.addEventListener('webglcontextlost', () => reg('3d', 'O 3D perdeu a placa de vídeo (WebGL) no aparelho do visitante.'), true); }
   const { data: ss } = await sb.auth.getSession(); if (!ss?.session) throw new Error('Entre na sua conta no site para ver a sua casa em 3D.');
   const { data, error } = await sb.functions.invoke('passeio-3d', { body: { pedido: id } });
   if (!data?.geo) { let m = data?.error; try { m = m || (await error?.context?.json())?.error; } catch (_) {} throw new Error(m || 'Não consegui abrir a casa agora. Tente de novo.'); }
