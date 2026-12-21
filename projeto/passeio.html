@@ -302,7 +302,7 @@ function montar(G) {
   world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
-  lotInfo = { fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null };
+  lotInfo = { fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null, piscina: G.piscina && G.piscina.x1 > G.piscina.x0 ? G.piscina : null };
   const add = (m, alvo) => { world.add(m); if (alvo) rayAlvos.push(m); return m; };
   const obst = (x0, y0, x1, y1, tag, top = 99, bot = 0) => colis.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), tag, top, bot });
   const alto = G.alto ? { x0: G.alto.a, x1: G.alto.b, y0: G.alto.f, y1: G.alto.t } : null;
@@ -323,7 +323,23 @@ function montar(G) {
   solo(xL, yFr - 9, xL + 9, yFd + 9, MAT.asf, 0.02); tracos(xL + 4.5, yFr - 9, xL + 4.5, yFd + 9);
   solo(xO, yFd, xL, yFd + 9, MAT.asf, 0.02); tracos(xO, yFd + 4.5, xL, yFd + 4.5);
   solo(xO, yFr - 9, xL, yFr, MAT.asf, 0.02); tracos(xO, yFr - 4.5, xL, yFr - 4.5);
-  solo(0, 0, fr, prof, MAT.grama, 0.03);
+  // 21/12/2026 (Eng. Willian: "se a pessoa desenhar no rascunho uma piscina vc tem que fazer a piscina e a água tem q ir até no peito"):
+  // a piscina da planta, com borda de pedra, deck e água; a grama fica em volta dela
+  const PQ = lotInfo.piscina;
+  if (!PQ) solo(0, 0, fr, prof, MAT.grama, 0.03);
+  else {
+    const q = PQ, ox0 = Math.max(0, q.x0 - 0.6), oy0 = Math.max(0, q.y0 - 0.6), ox1 = Math.min(fr, q.x1 + 0.6), oy1 = Math.min(prof, q.y1 + 0.6);
+    if (oy0 > 0) solo(0, 0, fr, oy0, MAT.grama, 0.03); if (oy1 < prof) solo(0, oy1, fr, prof, MAT.grama, 0.03);
+    if (ox0 > 0) solo(0, oy0, ox0, oy1, MAT.grama, 0.03); if (ox1 < fr) solo(ox1, oy0, fr, oy1, MAT.grama, 0.03);
+    const deck = new THREE.MeshStandardMaterial({ color: '#d8cfbf', roughness: 0.95 }), borda = new THREE.MeshStandardMaterial({ color: '#efeae0', roughness: 0.7 });
+    const anel = (a0, b0, a1, b1, i0, j0, i1, j1, m, h, y) => { for (const r of [[a0, b0, a1, j0], [a0, j1, a1, b1], [a0, j0, i0, j1], [i1, j0, a1, j1]]) { if (r[2] - r[0] < 0.01 || r[3] - r[1] < 0.01) continue; const [X0, Z0] = P(r[0], r[1]), [X1, Z1] = P(r[2], r[3]); const k = caixa(Math.abs(X1 - X0), h, Math.abs(Z1 - Z0), m, (X0 + X1) / 2, y, (Z0 + Z1) / 2); k.castShadow = false; k.receiveShadow = true; add(k); } };
+    anel(ox0, oy0, ox1, oy1, q.x0 - 0.3, q.y0 - 0.3, q.x1 + 0.3, q.y1 + 0.3, deck, 0.04, 0.01);
+    anel(q.x0 - 0.3, q.y0 - 0.3, q.x1 + 0.3, q.y1 + 0.3, q.x0, q.y0, q.x1, q.y1, borda, 0.08, 0.03);
+    const [A0, B0] = P(q.x0, q.y0), [A1, B1] = P(q.x1, q.y1), wq = Math.abs(A1 - A0), lq = Math.abs(B1 - B0), cxq = (A0 + A1) / 2, czq = (B0 + B1) / 2;
+    const fundoV = caixa(wq, 0.004, lq, new THREE.MeshStandardMaterial({ color: '#1d7eb0', roughness: 0.6 }), cxq, -0.016, czq); fundoV.castShadow = false; add(fundoV);
+    const agua = new THREE.Mesh(new THREE.PlaneGeometry(wq, lq, 1, 1), new THREE.MeshStandardMaterial({ color: '#46b4e6', roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.72, envMapIntensity: 1.6 }));
+    agua.rotation.x = -Math.PI / 2; agua.position.set(cxq, AGUA, czq); agua.renderOrder = 2; add(agua);
+  }
   solo(cx0 - 0.4, 0, cx0 + W + 0.4, cy0 + 0.02, MAT.porcExt, 0.05); // entrada em porcelanato até a casa
   solo(cx0 + W, cy0, Math.min(fr, cx0 + W + 1.0), cy0 + C, MAT.conc, 0.045); // passeio lateral
   if (cx0 > 1.0) solo(Math.max(0, cx0 - 1.0), cy0, cx0, cy0 + C, MAT.conc, 0.045);
@@ -789,7 +805,7 @@ function paisagem(fr, prof, calc, add, obst) {
   { const [X, Z] = P(fr - 1.5, prof + 2.6); ipe(add, X, Z, 1.1); }
   { const [X, Z] = P(1.5, prof + 2.4); arvore(add, X, Z, 1.1, '#3d6f2a'); }
   // jardim do lote: capim junto aos muros e canteiro com arbustos e flores na frente da casa
-  const naCasaOuPiso = (x, y) => (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
+  const naCasaOuPiso = (x, y) => (L.piscina && x > L.piscina.x0 - 0.9 && x < L.piscina.x1 + 0.9 && y > L.piscina.y0 - 0.9 && y < L.piscina.y1 + 0.9) || (x > L.cx0 - 1.15 && x < L.cx0 + L.W + 1.15 && y > L.cy0 - 0.25 && y < L.cy0 + L.C + 2.1) || (x > L.cx0 - 0.55 && x < L.cx0 + L.W + 0.55 && y < L.cy0 + 0.1);
   // 21/12/2026 (Eng. Willian: "o portão social o pequeno tá sem passarela pra caminhar, tropecei numa peça na entrada"): passarela de
   // piso do portão social até a porta de entrada (ou até a frente da garagem aberta); arbusto, baliza e palmeira ficam fora dela
   const passa = caminhoSocial(), naPassa = (x, y, m = 0) => passa.some(r => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m);
@@ -824,6 +840,14 @@ function poseSentado() { // dobra quadril e joelhos por cima da animação parad
   if (!anim || !pl.sentado) return; const b = anim.ossos || (anim.ossos = (() => { const r = {}; heroi.traverse(o => { if (o.isBone && !r[o.name]) r[o.name] = o; }); return r; })());
   for (const s of ['L', 'R']) { const t = b['DEF-thigh' + s], c = b['DEF-shin' + s], f = b['DEF-foot' + s]; if (t) t.rotateX(SENTA.coxa); if (c) c.rotateX(SENTA.canela); if (f) f.rotateX(SENTA.pe); }
   heroi.updateMatrixWorld(true); const hp = b['DEF-hips']; if (hp) anim.quadril = hp.getWorldPosition(new THREE.Vector3()).y - heroi.position.y;
+}
+const NADO = { giro: -1.15, alt: 0.45, braco: 2.6, ante: 0.5, perna: 0.35 };
+function poseNado(dt) { // braçadas alternadas e pernada, por cima da animação parada
+  if (!anim || nado < 0.03) return; const b = anim.ossos || (anim.ossos = (() => { const r = {}; heroi.traverse(o => { if (o.isBone && !r[o.name]) r[o.name] = o; }); return r; })());
+  bracada += dt * (2.4 + pl.vel * 0.8);
+  for (const [s, f] of [['L', 0], ['R', Math.PI]]) { const ua = b['DEF-upper_arm' + s], fa = b['DEF-forearm' + s], t = b['DEF-thigh' + s], c = b['DEF-shin' + s], a = bracada + f;
+    if (ua) ua.rotateX(-nado * NADO.braco * (0.5 + 0.5 * Math.sin(a))); if (fa) fa.rotateX(-nado * NADO.ante * (0.5 + 0.5 * Math.cos(a)));
+    if (t) t.rotateX(nado * NADO.perna * Math.sin(bracada * 3 + f)); if (c) c.rotateX(-nado * 0.25 * (0.5 + 0.5 * Math.sin(bracada * 3 + f + 1))); }
 }
 const SENTA = { coxa: 1.6, canela: -1.6, pe: 0.1, desce: 0.0 }; // 21/12/2026 (Eng. Willian: "sentou ao contrário"): joelhos para a frente, coxa quase reta, pé embaixo do joelho
 // ---------- muro da frente no estilo da referência do Eng. Willian (20/12/2026): bloco ripado de madeira com floreira e arandelas,
@@ -1438,9 +1462,20 @@ function colide(x, y, r, z = 0) { // empurra o círculo para fora das caixas (pu
   return [x, y];
 }
 // chão sob o boneco: piso, calçada ou laje (telhado plano) que esteja abaixo dele
+// piscina: a água fica rente à borda e o fundo, na altura em que a água bate no peito do boneco (menino ou adulto)
+const AGUA = 0.0;
+const naPiscina = (x, y, m = 0) => { const q = lotInfo && lotInfo.piscina; return !!q && x > q.x0 + m && x < q.x1 - m && y > q.y0 + m && y < q.y1 - m; };
+function peito() { // altura do peito acima dos pés, medida no boneco em pé
+  const k = estiloHeroi + ':' + (heroi ? heroi.scale.y : 0); if (peito.k === k) return peito.v;
+  let v = 1.3 * (heroi ? heroi.scale.y : 0.8) * (ESTILOS[estiloHeroi] ? ESTILOS[estiloHeroi].alt : 1);
+  if (anim && heroi && !pl.sentado && !(nado > 0.02)) { const b = anim.ossos || (anim.ossos = (() => { const r = {}; heroi.traverse(o => { if (o.isBone && !r[o.name]) r[o.name] = o; }); return r; })()); const s = b['DEF-spine003'];
+    if (s) { heroi.updateMatrixWorld(true); const h = s.getWorldPosition(new THREE.Vector3()).y - heroi.position.y; if (h > 0.4 && h < 2) { v = h; peito.k = k; } } }
+  return (peito.v = v);
+}
+let nado = 0, bracada = 0;
 function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.top <= z + 0.35 && s.top > h) h = s.top; return h; }
 function tetoEm(x, y, z) { let t = 99; for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.bot >= z + 0.5 && s.bot < t) t = s.bot; return t; }
-function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } return 0.04; }
+function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } if (naPiscina(x, y)) return AGUA - peito(); return 0.04; }
 let comodoAtual = '';
 function rotulo() {
   const q = roomsAbs.find(q => pl.x > q.x0 && pl.x < q.x1 && pl.y > q.y0 && pl.y < q.y1), L = lotInfo;
@@ -1474,7 +1509,7 @@ function frame(t) {
     const angIn = Math.atan2(ix, iy); if (!pl.trava || Math.abs(Math.atan2(Math.sin(angIn - pl.trava.a), Math.cos(angIn - pl.trava.a))) > 0.6 || performance.now() - ultimoArraste < 250) pl.trava = { a: angIn, yaw };
     const yR = pl.trava.yaw, fx = -Math.sin(yR), fy = Math.cos(yR), rx = Math.cos(yR), ry = Math.sin(yR);
     let mx = fx * iy + rx * ix, my = fy * iy + ry * ix; const n = Math.hypot(mx, my); mx /= n; my /= n;
-    const sp = (pl.para ? 3.2 : pl.agacha ? 1.0 : run ? 4.2 : 1.9) * mag; let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colide(nx, ny, 0.17, pl.z);
+    const sp = (pl.para ? 3.2 : pl.agacha ? 1.0 : run ? 4.2 : 1.9) * mag * (naPiscina(pl.x, pl.y) && pl.z < AGUA - 0.3 ? 0.6 : 1); let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colide(nx, ny, 0.17, pl.z);
     // mureta, platibanda ou beiral baixo na frente: ele pula sozinho (nunca fica preso na laje)
     if (pl.chao && !pl.para && mag > 0.35 && Math.hypot(nx - pl.x, ny - pl.y) < sp * dt * 0.35 && mureta(pl.x + mx * 0.45, pl.y + my * 0.45, pl.z)) pularPedido = true;
     pl.vel = Math.hypot(nx - pl.x, ny - pl.y) / dt; pl.x = nx; pl.y = ny;
@@ -1486,7 +1521,7 @@ function frame(t) {
     if (pularPedido && pl.chao && !pl.para) { pl.vz = 5.0; pl.chao = false; agachar(false); }
     pularPedido = false;
     if (!pl.chao || pl.z > ch + 0.3) {
-      pl.chao = false; pl.vz -= 9.8 * dt; if (pl.para) pl.vz = Math.max(pl.vz, -3.4); pl.z += pl.vz * dt;
+      pl.chao = false; pl.vz -= 9.8 * dt; if (pl.para) pl.vz = Math.max(pl.vz, -3.4); if (pl.z < AGUA && naPiscina(pl.x, pl.y)) pl.vz = Math.max(pl.vz, -1.6); pl.z += pl.vz * dt;
       if (pl.vz > 0) { const tt = tetoEm(pl.x, pl.y, pl.z - pl.vz * dt - 0.45); if (pl.z + 1.8 > tt) { pl.z = tt - 1.8; pl.vz = 0; } }
       const ch2 = chaoEm(pl.x, pl.y, pl.z); if (pl.z <= ch2 && pl.vz <= 0) { pl.z = ch2; pl.vz = 0; pl.chao = true; if (pl.para) fimPara(false); }
     } else pl.z += (ch - pl.z) * Math.min(1, dt * 14);
@@ -1496,6 +1531,9 @@ function frame(t) {
   heliQuadro(dt); carroQuadro(dt); portoesPasso(dt);
   { const sb = $('senta'), perto = pl.sentado || assentoPerto(); sb.classList.toggle('ver', !!perto && modo !== 'orb'); const tx = pl.sentado ? 'Levantar' : 'Sentar'; if (sb.textContent !== tx) sb.textContent = tx; }
   // animação de andar
+  // 21/12/2026 (Eng. Willian: "o personagem quando movimenta na água ele nada"): parado fica em pé com a água no peito; andando, deita e dá braçadas
+  const naAgua = !pl.sentado && !pl.carro && !pl.heli && naPiscina(pl.x, pl.y) && pl.z < AGUA - 0.3;
+  nado += ((naAgua && pl.vel > 0.3 ? 1 : 0) - nado) * Math.min(1, dt * 3); if (!naAgua && nado < 0.02) nado = 0;
   const u = heroi.userData; fase += dt * pl.vel * 3.2; const amp = anim ? 0 : Math.min(0.7, pl.vel * 0.25);
   if (anim) { // andar humano: parado, andando, correndo, agachado, pulando
     let nome = 'Idle_Loop', ts = 1;
@@ -1505,7 +1543,8 @@ function frame(t) {
     else if (va > 2.9) { nome = 'Jog_Fwd_Loop'; ts = Math.min(1.8, Math.max(0.7, passo('Jog_Fwd_Loop'))); }
     else if (va > 0.3) { nome = 'Walk_Loop'; ts = Math.min(1.8, Math.max(0.55, passo('Walk_Loop'))); }
     if (pl.sentado) nome = 'Idle_Loop';
-    tocar(nome); anim.acts[nome].timeScale = ts; anim.mixer.update(dt); poseSentado();
+    if (naAgua) { nome = 'Idle_Loop'; ts = 1; }
+    tocar(nome); anim.acts[nome].timeScale = ts; anim.mixer.update(dt); poseSentado(); poseNado(dt);
   }
   if (!anim) u.velho.scale.y = pl.agacha && pl.chao ? 0.72 : 1;
   if (anim) {}
@@ -1513,6 +1552,8 @@ function frame(t) {
   else if (!pl.chao) { u.be.rotation.set(-0.4, 0, -0.9); u.bd.rotation.set(-0.4, 0, 0.9); u.pe.rotation.x = -0.5; u.pd.rotation.x = 0.3; }
   else { u.be.rotation.z = 0; u.bd.rotation.z = 0; u.be.rotation.y = 0; u.bd.rotation.y = 0; u.pe.rotation.x = Math.sin(fase) * amp; u.pd.rotation.x = -Math.sin(fase) * amp; u.be.rotation.x = -Math.sin(fase) * amp * 0.8; u.bd.rotation.x = Math.sin(fase) * amp * 0.8; }
   const [X, Z] = P(pl.x, pl.y); heroi.position.set(X, pl.sentado && anim ? pl.sentado.h + 0.05 - (anim.quadril || 0.5) + (heroi.position.y - heroi.position.y) : pl.z + (pl.chao ? Math.abs(Math.sin(fase)) * amp * 0.05 : 0), Z); heroi.rotation.y = Math.atan2(Math.sin(pl.dir), -Math.cos(pl.dir));
+  if (naAgua || nado > 0) { const bob = Math.sin(t / 1000 * 1.6) * 0.025 * (1 - nado); heroi.position.y = (pl.z + bob) * (1 - nado) + (AGUA - NADO.alt) * nado; for (const c of heroi.children) if (c !== paraG) c.rotation.x = NADO.giro * nado; heroi.userData.nadou = true; }
+  else if (heroi.userData.nadou) { heroi.userData.nadou = false; for (const c of heroi.children) if (c !== paraG) c.rotation.x = 0; }
   // câmera
   const L = lotInfo, dentro = pl.z < 2.2 && pl.x > L.cx0 - 0.2 && pl.x < L.cx0 + L.W + 0.2 && pl.y > L.cy0 - 0.2 && pl.y < L.cy0 + L.C + 0.2;
   if (modo === 'orb') { // visualizar 3D: gira em volta da casa sozinho; arraste para girar, pinça/roda para zoom
@@ -1529,7 +1570,7 @@ function frame(t) {
     const ombro = modo === 'top' || pl.heli || pl.carro ? 0 : (dentro ? 0.55 : 0.6);
     if (modo === 'top') { const [hx, hz] = P(L.cx0 + L.W / 2, L.cy0 + L.C / 2); alvo.set((hx + X) / 2, 0, (hz + Z) / 2); }
     else { // ponto do ombro; se a parede estiver do lado, o ombro encolhe para a câmera não sair da casa
-      const ay = pl.z + (pl.heli ? 1.8 : pl.carro ? 1.5 : (pl.agacha && pl.chao ? 1.0 : 1.38) * (estiloHeroi === 'menino' ? 0.82 : 1)); let om = ombro;
+      let ay = pl.z + (pl.heli ? 1.8 : pl.carro ? 1.5 : (pl.agacha && pl.chao ? 1.0 : 1.38) * (estiloHeroi === 'menino' ? 0.82 : 1)); if (naAgua) ay = Math.max(ay, AGUA + 0.55); let om = ombro;
       if (om > 0) { tmpV2.set(X, ay, Z); tmpV3.set(Math.cos(yaw), 0, -Math.sin(yaw)); ray.set(tmpV2, tmpV3); ray.far = om + 0.25; const h = ray.intersectObjects(rayAlvos, false)[0]; if (h) om = Math.max(0, h.distance - 0.25); }
       alvo.set(X + Math.cos(yaw) * om, ay, Z - Math.sin(yaw) * om);
     }
@@ -1643,7 +1684,7 @@ async function iniciar() {
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb') { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; } prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100);
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { pl, colis, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
+  window.__passeio = { pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
 }
 iniciar();
 }
