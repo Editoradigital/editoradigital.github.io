@@ -31,6 +31,7 @@ body.orb #check{display:inline-block}
 @media (max-width:520px){#info{top:54px}}
 #map{right:10px;top:54px;width:120px;height:120px;border-radius:12px;background:var(--panel);border:2px solid #ffffff55;backdrop-filter:blur(4px)}
 /* 22/12/2026 (Eng. Willian: "gravar a tela por 1 minuto com qualidade top"): gravação do 3D; o contador fica fora do vídeo */
+#somDica{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:8;background:#0a1620d9;color:#fff;border:1px solid #9fc0ff88;border-radius:12px;padding:7px 14px;font:800 13px Overpass,sans-serif;pointer-events:none;transition:opacity .5s}#somDica.some{opacity:0}body.girado #somDica{top:48px}
 #bGrava{color:#ffd9d9!important;border-color:#ff8a8a88!important}#grav{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:10px;background:#0a1620e6;color:#fff;border:1px solid #ff6b6b;border-radius:12px;padding:6px 8px 6px 12px;font:800 14px Overpass,sans-serif}#grav[hidden],#gravFim[hidden]{display:none}#gravT::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff3b3b;margin-right:8px;animation:pisca 1s infinite}@keyframes pisca{50%{opacity:.25}}#gravPara{font:800 13px Overpass,sans-serif;color:#fff;background:#c62828;border:0;border-radius:9px;padding:6px 12px;cursor:pointer}#gravFim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;display:flex;flex-direction:column;gap:8px;background:#0a1620f2;color:#fff;border:1px solid #ffffff44;border-radius:14px;padding:14px;width:min(420px,90vw);font:600 14px Overpass,sans-serif}#gravFim small{opacity:.8}#gravFim video{width:100%;max-height:40vh;border-radius:10px;background:#000}#gravFim div{display:flex;gap:8px;flex-wrap:wrap}#gravFim button,#gravFim a{font:800 13px Overpass,sans-serif;color:#fff;background:var(--blue);border:1px solid #9fc0ff;border-radius:10px;padding:8px 12px;text-decoration:none;cursor:pointer}#gravFim #gravFecha{background:var(--panel);border-color:#ffffff44}
 #btns{right:10px;top:54px;display:none;flex-direction:column;gap:6px;pointer-events:auto;align-items:stretch;background:rgba(10,22,32,.88);padding:8px;border-radius:12px;border:1px solid #ffffff33;z-index:5;min-width:170px}
 body.menu #btns{display:flex}
@@ -122,6 +123,7 @@ body #bar #bOrb{display:none}
   <button id="bHome" type="button">Voltar à rua</button>
   <button id="bGrava" type="button">● Gravar vídeo (1 min)</button>
 </div>
+<div id="somDica">🔊 Toque na tela para ligar o som</div>
 <div id="grav" hidden><span id="gravT">Preparando a gravação…</span><button id="gravPara" type="button">Parar</button></div>
 <div id="gravFim" hidden><b>Seu vídeo está pronto</b><small id="gravInfo"></small><video id="gravVer" playsinline controls muted></video><div><button id="gravSalva" type="button">Salvar ou compartilhar</button><a id="gravBaixa" download>Baixar</a><button id="gravFecha" type="button">Fechar</button></div></div>
 <div class="hud" id="help">Andar: W A S D ou setas · Correr: Shift · Pular: espaço · Paraquedas: P · Girar a câmera: arraste · Zoom: roda do mouse</div>
@@ -2163,8 +2165,11 @@ function montarMoto() {
     for (const k of [-0.95, 0, 0.95]) { const px = x + s * k, py = y + c * k; for (const o of colis) { if (o.tag === 'movel') continue; const top = o.top ?? 99; if (top <= CAR.z + 0.35 || (o.bot || 0) > CAR.z + 1.4) continue;
       const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < 0.5 * 0.5) return false; } }
     return Math.abs(chaoEm(x, y, CAR.z + 0.4) - CAR.z) < 0.3; };
-  const s = Math.sin(CAR.dir), c = Math.cos(CAR.dir); let pos = null;
-  for (const lat of [1.45, -1.45, 1.65, -1.65, 1.3, -1.3]) { for (const lon of [0.4, 0, 0.9, -0.4]) { const x = CAR.x + c * lat + s * lon, y = CAR.y - s * lat + c * lon; if (livre(x, y, CAR.dir)) { pos = [x, y, CAR.dir]; break; } } if (pos) break; }
+  // 22/12/2026 (Eng. Willian: "a moto não pode estacionar junto com o carro porque não sai"): fica na rua, junto do meio-fio, ao lado do portão
+  let pos = null; const pc = PORTOES.find(q => q.tipo === 'carro'), yR = -L.calc - 1.15;
+  for (const x of (pc ? [pc.a1 + 2.8, pc.a0 - 2.8, pc.a1 + 4.5, pc.a0 - 4.5] : [L.fr / 2 + 4, L.fr / 2 - 4])) { if (!pos && Math.abs(x - CAR.x) > 3.2 && livre(x, yR, Math.PI / 2)) pos = [x, yR, Math.PI / 2]; }
+  const s = Math.sin(CAR.dir), c = Math.cos(CAR.dir);
+  if (!pos) for (const lat of [1.45, -1.45, 1.65, -1.65, 1.3, -1.3]) { for (const lon of [0.4, 0, 0.9, -0.4]) { const x = CAR.x + c * lat + s * lon, y = CAR.y - s * lat + c * lon; if (livre(x, y, CAR.dir)) { pos = [x, y, CAR.dir]; break; } } if (pos) break; }
   if (!pos) { const x = Math.max(1, L.fr / 2 - 3.5), y = -L.calc - 1.6; pos = [x, y, Math.PI / 2]; }
   const R = MOTO; R.rodas = []; R.g = new THREE.Group(); world.add(R.g); motoEsportiva(R.g, R);
   { R.g.position.set(0, 0, 0); R.g.rotation.set(0, 0, 0); R.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(R.g); R.caixa = { x0: -0.3, x1: 0.3, z0: b.min.z + 0.08, z1: b.max.z - 0.05, top: 1.2 }; }
@@ -2226,18 +2231,25 @@ function somDestravaIOS(c) {
 }
 function somIniciar() {
   if (SOM.parado || FOTOS_SOM) return; if (SOM.ctx) { if (SOM.ctx.state !== 'running') { somDestravaIOS(SOM.ctx); try { SOM.ctx.resume(); } catch (e) {} } return; }
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC(); somDestravaIOS(c); try { c.resume(); } catch (e) {}
-  const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; master.connect(c.destination); try { SOM.dest = c.createMediaStreamDestination(); master.connect(SOM.dest); } catch (e) {}
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC(); somDestravaIOS(c); try { c.resume(); } catch (e) {} { const d = document.getElementById('somDica'); if (d) { d.classList.add('some'); setTimeout(() => d.remove(), 700); } }
+  const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2; master.connect(comp); comp.connect(c.destination); try { SOM.dest = c.createMediaStreamDestination(); master.connect(SOM.dest); } catch (e) {}
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ruido = () => { const r = c.createBufferSource(); r.buffer = nb; r.loop = true; r.start(); return r; };
   const filtro = (tipo, f, q = 1) => { const b = c.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; return b; };
   const ganho = v => { const g = c.createGain(); g.gain.value = v; return g; };
-  // motor do carro: duas ondas no giro do motor + ronco, num filtro que abre quando acelera
-  const m = SOM.motor = { g: ganho(0), o1: c.createOscillator(), o2: c.createOscillator(), f: filtro('lowpass', 500, 3) };
-  m.o1.type = 'sawtooth'; m.o2.type = 'square'; const m2 = ganho(0.45); m.o1.connect(m.f); m.o2.connect(m2); m2.connect(m.f);
-  const rn = ruido(), rf = filtro('bandpass', 220, 0.8), rg = ganho(0.35); rn.connect(rf); rf.connect(rg); rg.connect(m.f);
-  m.o3 = c.createOscillator(); m.o3.type = 'sawtooth'; const m3 = ganho(0.3); m.o3.connect(m3); m3.connect(m.f);
-  m.f.connect(m.g); m.g.connect(master); m.o1.start(); m.o2.start(); m.o3.start();
+  // 22/12/2026 (Eng. Willian: "o carro quando acelera demais fica um ruído", "a moto coloca os sons mais top da realidade"): motor sintetizado
+  // pela explosão dos cilindros (V8 no carro, 4 cilindros na moto): pulsos no giro do motor, saturação macia, filtro que acompanha o giro e ressonâncias do escape
+  const curva = (() => { const n = 1024, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; k[i] = Math.tanh(2.4 * x) / Math.tanh(2.4); } return k; })();
+  const motorSint = (r1, r2, sub, chiado) => { const e = { g: ganho(0), pre: ganho(0.3), ws: c.createWaveShaper(), lp: filtro('lowpass', 900, 0.6), p1: filtro('peaking', r1, 1.1), p2: filtro('peaking', r2, 1.4), o1: c.createOscillator(), o2: c.createOscillator(), o3: c.createOscillator(), ng: ganho(0), wg: ganho(0), w: c.createOscillator() };
+    e.ws.curve = curva; e.ws.oversample = '2x'; e.p1.gain.value = 7; e.p2.gain.value = 4;
+    e.o1.type = 'sawtooth'; e.o2.type = 'sawtooth'; e.o3.type = 'square'; const g2 = ganho(sub), g3 = ganho(0.1);
+    e.o1.connect(e.pre); e.o2.connect(g2); g2.connect(e.pre); e.o3.connect(g3); g3.connect(e.pre);
+    const rn = ruido(), rf = filtro('bandpass', chiado, 0.9); rn.connect(rf); rf.connect(e.ng); e.ng.connect(e.lp);
+    e.w.type = 'sine'; e.w.connect(e.wg); e.wg.connect(e.lp); // assobio de admissão quando acelera
+    e.pre.connect(e.ws); e.ws.connect(e.lp); e.lp.connect(e.p1); e.p1.connect(e.p2); e.p2.connect(e.g); e.g.connect(master);
+    [e.o1, e.o2, e.o3, e.w].forEach(o => o.start()); return e; };
+  SOM.motor = motorSint(280, 900, 0.55, 420); // carro: ronco grave do V8
+  SOM.moto = motorSint(700, 2300, 0.18, 1800); // moto: grito agudo do 4 cilindros
   // helicóptero: ruído grave batendo no ritmo das pás + assobio da turbina
   const h = SOM.heli = { g: ganho(0), amp: ganho(0.5), lfo: c.createOscillator(), tur: c.createOscillator() };
   const hn = ruido(), hf = filtro('lowpass', 900, 0.7); hn.connect(hf); hf.connect(h.amp); h.amp.connect(h.g);
@@ -2247,16 +2259,20 @@ function somIniciar() {
 }
 function somPasso() {
   if (!SOM.ctx || SOM.ctx.state !== 'running') return; const t = SOM.ctx.currentTime, alvo = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k);
-  if (SOM.motor) { const mo = CR.tipo === 'moto', v = Math.abs(CR.v || 0), ligado = CR.ok && pl.carro, pm = mo ? 5.5 : 4.5, marcha = Math.min(5, Math.floor(v / pm)), fr = (v - marcha * pm) / pm,
-      hz = mo ? 62 + fr * 120 + marcha * 16 + (CR.acel ? 18 : 0) : 38 + fr * 58 + marcha * 7 + (CR.acel ? 10 : 0); // moto: giro mais alto, ronco mais agudo
-    alvo(SOM.motor.o1.frequency, hz); alvo(SOM.motor.o2.frequency, hz * 0.5); alvo(SOM.motor.o3.frequency, hz * 2.01); alvo(SOM.motor.f.frequency, (mo ? 700 : 500) + hz * (CR.acel ? 16 : 9)); alvo(SOM.motor.g.gain, ligado ? (CR.acel ? 0.3 : 0.16) : 0, 0.15); }
+  const motorPasso = (e, R, ligado, mo) => { if (!e) return; const v = Math.abs(R.v || 0), ac = ligado && R.acel, pm = mo ? 4.2 : 4.0, nm = mo ? 6 : 5, gm = Math.min(nm - 1, Math.floor(v / pm)), fr = Math.min(1, (v - gm * pm) / pm);
+    const idle = mo ? 1400 : 800, red = mo ? 13000 : 6200, rpm = v < 0.3 ? idle * (ac ? 1.6 : 1) : idle + (red - idle) * (0.28 + 0.72 * fr) * (gm === 0 ? 0.85 : 1) + (ac ? (red - idle) * 0.06 : 0);
+    const f = rpm / 60 * (mo ? 2 : 4); alvo(e.o1.frequency, f, 0.05); alvo(e.o2.frequency, f * 0.5, 0.05); alvo(e.o3.frequency, f * 2, 0.05); alvo(e.w.frequency, f * (mo ? 6 : 3), 0.05);
+    alvo(e.lp.frequency, Math.min(mo ? 5200 : 2600, (mo ? 900 : 380) + f * (ac ? 7 : 4.5)), 0.08); alvo(e.ng.gain, ligado ? (ac ? 0.05 : 0.015) : 0, 0.1); alvo(e.wg.gain, ligado && ac ? (mo ? 0.025 : 0.01) : 0, 0.1);
+    alvo(e.g.gain, ligado ? (ac ? (mo ? 0.32 : 0.28) : (mo ? 0.12 : 0.13)) : 0, 0.15); };
+  motorPasso(SOM.motor, typeof CAR !== 'undefined' ? CAR : CR, pl.carro && CR.tipo !== 'moto', false); motorPasso(SOM.moto, typeof MOTO !== 'undefined' ? MOTO : CR, pl.carro && CR.tipo === 'moto', true);
   if (SOM.heli && typeof H !== 'undefined' && H.ok) { const gi = H.giro || 0, dd = pl.heli ? 0 : Math.hypot(pl.x - H.x, pl.y - H.y); alvo(SOM.heli.lfo.frequency, 3 + gi * 15); alvo(SOM.heli.tur.frequency, 140 + gi * 120); alvo(SOM.heli.g.gain, gi * 0.7 / (1 + dd / 7), 0.12); }
 }
 ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'].forEach(ev => window.addEventListener(ev, somIniciar, { capture: true, passive: true }));
 const FOTOS_SOM = new URLSearchParams(location.search).get('fotos') === '1';
+{ const d = document.getElementById('somDica'); if (d && (FOTOS_SOM || SOM.mudo)) d.remove(); else if (d) setTimeout(() => d.classList.add('some'), 9000); }
 function somParar(fecha) { // sai do jogo, troca de app ou tranca a tela: o som para na hora
-  try { if (SOM.motor) SOM.motor.g.gain.value = 0; if (SOM.heli) SOM.heli.g.gain.value = 0; if (SOM.master) SOM.master.gain.value = 0; } catch (e) {}
-  try { if (SOM.ctx) { if (fecha) { SOM.ctx.close(); SOM.ctx = null; SOM.motor = SOM.heli = SOM.master = SOM.dest = null; } else SOM.ctx.suspend(); } } catch (e) {}
+  try { if (SOM.motor) SOM.motor.g.gain.value = 0; if (SOM.moto) SOM.moto.g.gain.value = 0; if (SOM.heli) SOM.heli.g.gain.value = 0; if (SOM.master) SOM.master.gain.value = 0; } catch (e) {}
+  try { if (SOM.ctx) { if (fecha) { SOM.ctx.close(); SOM.ctx = null; SOM.motor = SOM.moto = SOM.heli = SOM.master = SOM.dest = null; } else SOM.ctx.suspend(); } } catch (e) {}
   try { if (somMudoEl) { somMudoEl.pause(); somMudoEl.removeAttribute('src'); somMudoEl.load(); somMudoEl = null; } } catch (e) {}
   try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }
 addEventListener('pagehide', () => { SOM.parado = true; somParar(true); });
