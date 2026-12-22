@@ -413,5 +413,5 @@ body,main .cx,.lj-c,.topo~footer,footer{transition:background-color .35s,color .
 details.sanfona{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);margin:14px 0;overflow:hidden}details.sanfona>summary{list-style:none;cursor:pointer;padding:16px 20px;font-weight:700;font-size:1.05rem;display:flex;justify-content:space-between;align-items:center;gap:12px}details.sanfona>summary::-webkit-details-marker{display:none}details.sanfona>summary::after{content:'Ver mais';flex:none;font-size:.85rem;font-weight:600;color:var(--acc);background:var(--accs);padding:5px 12px;border-radius:999px}details.sanfona[open]>summary::after{content:'Ver menos'}details.sanfona>section.cx{margin:0;border:0;box-shadow:none;border-radius:0;padding-top:0}
 .vm-esc{display:none!important}.lk.vm{display:block;margin:4px 0 0;font-size:.9rem}
 /* 22/12/2026 (Eng. Willian: "um verde fluorescente ficaria legal, verde claro"): os dois botões do 3D juntos, em verde claro, diferentes do resto */
-.b3dv .bt{background:linear-gradient(135deg,#7dff4f,#39e75f);border-color:#2ccf52;color:#0b2a12;font-weight:800;box-shadow:0 6px 18px -6px rgba(57,231,95,.75)}
-.b3dv .bt:hover{background:linear-gradient(135deg,#6af23d,#2fd654);color:#071d0c}
+.b3dv .bt{background:linear-gradient(135deg,#e8202a,#b5121b);border-color:#a10f17;color:#fff;font-weight:800;box-shadow:0 6px 18px -6px rgba(200,20,30,.6)}
+.b3dv .bt:hover{background:linear-gradient(135deg,#d21a23,#9c0f17);color:#fff}
