@@ -20,6 +20,7 @@ canvas#c,#joy,#jump,#agacha,#bar,#map{touch-action:none;-webkit-touch-callout:no
 #bar a,#bar button{font:800 13px Overpass,sans-serif;color:#fff;background:var(--panel);border:1px solid #ffffff44;border-radius:10px;height:34px;padding:0 11px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer;backdrop-filter:blur(4px);flex:none}
 #bar #bOrb,#bar #bJogo{background:var(--blue);border-color:#9fc0ff}
 #bar #bMenu{width:38px;justify-content:center;padding:0;font-size:18px}
+#bar #bSom{width:38px;justify-content:center;padding:0;font-size:15px;opacity:.85}
 #info{left:10px;top:104px;max-width:calc(100% - 150px)}
 #room{display:inline-block;background:var(--panel);padding:3px 9px;border-radius:8px;font-weight:800;font-size:13px;backdrop-filter:blur(4px)}
 #room small{display:none}
@@ -99,6 +100,7 @@ body #bar #bOrb{display:none}
   <button id="bOrb" type="button">Ver a casa em 360°</button>
   <button id="bJogo" type="button">Andar pela casa</button>
   <button id="bPrancha" type="button">Prancha</button>
+  <button id="bSom" type="button" aria-label="Som">🔊</button>
   <button id="bMenu" type="button" aria-expanded="false" aria-label="Mais opções">☰</button>
 </div>
 <div class="hud" id="info"><div id="room">Na rua<small>Ande até a porta da frente</small></div><br><div id="check"></div></div>
@@ -259,6 +261,10 @@ function texturas() {
   T.cer = tex(512, pisoGrade('#d9dfe2', '#9aa3a8', 4, 8, 0.04), 1.2, 0.8);
   T.azul = tex(512, pisoGrade('#e9eef0', '#b8c2c6', 8, 6, 0.02), 1.2, 0.8);
   T.mad = tex(512, (x, s) => { const n = 6, h = s / n; for (let j = 0; j < n; j++) { const off = rnd() * s; for (let k = -1; k < 2; k++) { const c = new THREE.Color('#9c6b43'); c.offsetHSL(0, (rnd() - .5) * .08, (rnd() - .5) * .1); x.fillStyle = '#' + c.getHexString(); x.fillRect(off + k * s * 0.8, j * h, s * 0.8 - 2, h - 2); } for (let i = 0; i < 40; i++) { x.strokeStyle = 'rgba(60,35,20,' + (rnd() * .25) + ')'; x.beginPath(); const yy = j * h + rnd() * h; x.moveTo(0, yy); x.bezierCurveTo(s * .3, yy + rnd() * 6 - 3, s * .6, yy + rnd() * 6 - 3, s, yy); x.stroke(); } } ruido(x, s, 10); }, 1.8, 0.4);
+  // 22/12/2026 (Eng. Willian: "todo o piso de dentro da casa, da área de lazer, de toda a área coberta tem que ser de madeira... ripado"): régua de madeira de 15 cm com junta escura
+  T.deck = tex(512, (x, s) => { const n = 8, w = s / n; for (let i = 0; i < n; i++) { let y = -rnd() * s; while (y < s) { const L = s * (0.45 + rnd() * 0.5), c = new THREE.Color('#a8744a'); c.offsetHSL((rnd() - .5) * .02, (rnd() - .5) * .1, (rnd() - .5) * .12); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * w + 2, y + 2, w - 4, L - 3);
+    for (let k = 0; k < 7; k++) { x.strokeStyle = 'rgba(70,40,20,' + (0.08 + rnd() * .18) + ')'; x.lineWidth = 1; const xx = i * w + 4 + rnd() * (w - 8); x.beginPath(); x.moveTo(xx, y + 2); x.bezierCurveTo(xx + rnd() * 4 - 2, y + L * .3, xx + rnd() * 4 - 2, y + L * .6, xx, y + L - 2); x.stroke(); }
+    x.fillStyle = '#3a2414'; x.fillRect(i * w, y + L - 1, w, 2); y += L; } x.fillStyle = '#2e1d10'; x.fillRect(i * w, 0, 3, s); } ruido(x, s, 8, 0.8); }, 1.2, 0.9);
   const GPX = LOW ? 512 : 1024;
   const capim = (base, tons, terra) => (x, s) => { x.fillStyle = base; x.fillRect(0, 0, s, s);
     for (let i = 0; i < 260; i++) { const r = s * (0.03 + rnd() * 0.12), px = rnd() * s, py = rnd() * s, c = new THREE.Color(tons[(rnd() * tons.length) | 0]); c.offsetHSL(0, 0, (rnd() - .5) * .05);
@@ -286,13 +292,13 @@ function macro(m) { m.onBeforeCompile = sh => {
   m.customProgramCacheKey = () => 'macro'; return m; }
 function materiais() {
   const st = (o) => new THREE.MeshStandardMaterial(o);
-  MAT.porc = st({ ...T.porc, roughness: 0.35 }); MAT.cer = st({ ...T.cer, roughness: 0.4 }); MAT.mad = st({ ...T.mad, roughness: 0.6 });
+  MAT.porc = st({ ...T.porc, roughness: 0.35 }); MAT.cer = st({ ...T.cer, roughness: 0.4 }); MAT.mad = st({ ...T.mad, roughness: 0.6 }); MAT.deck = st({ ...T.deck, roughness: 0.55 });
   MAT.grama = macro(st({ ...T.grama, roughness: 1 })); MAT.lote = macro(st({ ...T.lote, roughness: 1 })); MAT.conc = st({ ...T.conc, roughness: 0.9 }); MAT.porcExt = st({ ...T.porcExt, roughness: 0.22, envMapIntensity: 1.4 }); MAT.inter = st({ ...T.inter, roughness: 0.9 });
   MAT.asf = st({ ...T.asf, roughness: 0.95 }); MAT.reb = st({ ...T.reb, roughness: 0.92 }); MAT.ext = st({ ...T.ext, roughness: 0.9 });
   MAT.graf = st({ ...T.graf, roughness: 0.85 }); MAT.azul = st({ ...T.azul, roughness: 0.3 }); MAT.muro = st({ ...T.muro, roughness: 0.95 });
   MAT.rip = st({ ...T.rip, roughness: 0.7 });
   MAT.teto = st({ color: '#ece8e0', roughness: 0.95 }); MAT.laje = st({ color: '#9a9a96', roughness: 0.95 });
-  MAT.vidro = st({ color: '#a8d4ec', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false });
+  MAT.vidro = st({ color: '#8fc6c0', roughness: 0.03, metalness: 0.25, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.3 }); // 22/12/2026 (Eng. Willian): blindex em todo vão de janela, não só o buraco
   MAT.alu = st({ color: '#2b2f33', roughness: 0.4, metalness: 0.7 }); MAT.porta = st({ ...T.mad, color: '#d9b48a', roughness: 0.55 });
   MAT.branco = st({ color: '#f4f4f2', roughness: 0.5 }); MAT.inox = st({ color: '#c9ccd0', roughness: 0.25, metalness: 0.8 });
   MAT.preto = st({ color: '#16181a', roughness: 0.3 }); MAT.granito = st({ color: '#2a2b2d', roughness: 0.2 });
@@ -306,6 +312,13 @@ function extrasSobrado(G, k) {
   const { cx0, cy0, PISO, PD, EP, EI, add, obst, matPiso, ESC, VAO } = k, ZL = PISO + PD + 0.12; // ZL: em cima da laje do térreo
   const bx = (x0, y0, x1, y1, z0, z1, mat, alvo = true) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return null; const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); return add(caixa(Math.abs(X1 - X0), z1 - z0, Math.abs(Z1 - Z0), mat, (X0 + X1) / 2, (z0 + z1) / 2, (Z0 + Z1) / 2), alvo); };
   const laje = (x0, y0, x1, y1, z) => { const m = bx(x0, y0, x1, y1, z, z + 0.12, [MAT.laje, MAT.laje, MAT.laje, MAT.teto, MAT.laje, MAT.laje]); if (m) { tetos.push(m); lajes.push({ x0: x0 - 0.06, y0: y0 - 0.06, x1: x1 + 0.06, y1: y1 + 0.06, bot: z, top: z + 0.12 }); } };
+  const blindex = (o, a, b, m, za, zb) => { // caixilho preto, duas folhas de correr e vidro (coordenadas do lote)
+    const R = (u0, u1, v0, v1) => o === 'h' ? [u0, m + v0, u1, m + v1] : [m + v0, u0, m + v1, u1], md = (a + b) / 2;
+    const g1 = bx(...R(a + 0.03, md + 0.03, -0.022, -0.006), za + 0.04, zb - 0.04, MAT.vidro, false), g2 = bx(...R(md - 0.03, b - 0.03, 0.006, 0.022), za + 0.04, zb - 0.04, MAT.vidro, false);
+    [g1, g2].forEach(g => { if (g) g.castShadow = false; });
+    bx(...R(a, b, -0.035, 0.035), za, za + 0.04, MAT.alu, false); bx(...R(a, b, -0.035, 0.035), zb - 0.04, zb, MAT.alu, false);
+    bx(...R(a, a + 0.03, -0.035, 0.035), za + 0.04, zb - 0.04, MAT.alu, false); bx(...R(b - 0.03, b, -0.035, 0.035), za + 0.04, zb - 0.04, MAT.alu, false);
+    bx(...R(md - 0.03, md - 0.005, -0.03, -0.004), za + 0.04, zb - 0.04, MAT.alu, false); bx(...R(md + 0.005, md + 0.03, 0.004, 0.03), za + 0.04, zb - 0.04, MAT.alu, false); };
   const luz = (x, y, z) => { const [X, Z] = P(x, y); const L = new THREE.PointLight('#ffe9c7', 12, 8, 2); L.position.set(X, z - 0.35, Z); add(L); interiorLuzes.push(L); };
   // edícula (fechada) e área coberta (aberta) no lote
   for (const a of G.anexos || []) {
@@ -329,7 +342,7 @@ function extrasSobrado(G, k) {
         if (c.p) { const lw = c.b - c.a - 0.06, dentro = o === 'h' ? (Math.abs(at - a.y0) < 0.06 ? 1 : -1) : (Math.abs(at - a.x0) < 0.06 ? 1 : -1), v = at;
           const r2 = o === 'h' ? [c.a + 0.02, v, c.a + 0.055, v + dentro * lw] : [v, c.a + 0.02, v + dentro * lw, c.a + 0.055];
           bx(Math.min(r2[0], r2[2]), Math.min(r2[1], r2[3]), Math.max(r2[0], r2[2]), Math.max(r2[1], r2[3]), PISO, PISO + 2.08, MAT.porta, false); }
-        else { const m = (f0 + f1) / 2, g = bx(...(o === 'h' ? [c.a, m - 0.01, c.b, m + 0.01] : [m - 0.01, c.a, m + 0.01, c.b]), c.z0, c.z1, MAT.vidro, false); if (g) g.castShadow = false; obst(...r, 'parede', c.z1); }
+        else { blindex(o, c.a, c.b, (f0 + f1) / 2, c.z0, c.z1); obst(...r, 'parede', c.z1); }
         u = Math.max(u, c.b); }
       if (u1 - u > 0.005) { const r = R(u, u1); bx(...r, 0, zt + 0.12, MAT.reb); obst(...r, 'parede', zt + 0.12); }
     }
@@ -356,6 +369,17 @@ function extrasSobrado(G, k) {
       bx(...r, 0, h, dg); lajes.push({ x0: r[0], y0: r[1], x1: r[2], y1: r[3], bot: 0, top: h }); }
   }
   // 2º andar: piso, paredes (com platibanda de fora), janelas, portas e laje de cima
+  // 22/12/2026: o patamar de cima da escada encosta no caixote; se o rascunho não marcou porta ali, abre uma porta de 80 cm para entrar
+  if (ESC && ESC.p2) { const p = ESC.p2, b0x = S.ox, b0y = S.oy, b1x = S.ox + S.W, b1y = S.oy + S.C; let o = null, at = 0, u0 = 0, u1 = 0;
+    if (Math.abs(p.x1 - b0x) < 0.06) { o = 'v'; at = 0; u0 = Math.max(p.y0, b0y) - b0y; u1 = Math.min(p.y1, b1y) - b0y; }
+    else if (Math.abs(p.x0 - b1x) < 0.06) { o = 'v'; at = S.W; u0 = Math.max(p.y0, b0y) - b0y; u1 = Math.min(p.y1, b1y) - b0y; }
+    else if (Math.abs(p.y1 - b0y) < 0.06) { o = 'h'; at = 0; u0 = Math.max(p.x0, b0x) - b0x; u1 = Math.min(p.x1, b1x) - b0x; }
+    else if (Math.abs(p.y0 - b1y) < 0.06) { o = 'h'; at = S.C; u0 = Math.max(p.x0, b0x) - b0x; u1 = Math.min(p.x1, b1x) - b0x; }
+    if (o && u1 - u0 >= 0.75 && !(S.ops || []).some(q => q.t === 'P' && q.o === o && Math.abs(q.at - at) < 0.06 && q.a < u1 && q.a + q.w > u0)) {
+      const w = Math.min(0.8, u1 - u0 - 0.1), a = (u0 + u1) / 2 - w / 2, i0 = o === 'h' ? 0 : 1, i1 = o === 'h' ? 2 : 3;
+      S.ops = [...(S.ops || []), { t: 'P', o, at, a, w, s: at < 0.01 ? 1 : -1, fora: true }];
+      S.solidos = (S.solidos || []).flatMap(sd => { if (sd.o !== o || Math.abs(sd.at - at) > 0.2 || sd.r[i1] <= a || sd.r[i0] >= a + w) return [sd]; const out = [];
+        if (a - sd.r[i0] > 0.01) { const r = [...sd.r]; r[i1] = a; out.push({ ...sd, r }); } if (sd.r[i1] - (a + w) > 0.01) { const r = [...sd.r]; r[i0] = a + w; out.push({ ...sd, r }); } return out; }); } }
   const esc2 = (S.rooms || []).find(q => q.nome === 'Escada');
   for (const q of S.rooms || []) { if (q === esc2) continue; const m = bx(sx + q.x0, sy + q.y0, sx + q.x1, sy + q.y1, z0 - 0.02, z0 + 0.02, matPiso(q)); if (m) m.castShadow = false; }
   const fx = e => e.fora ? (e.at <= 0.001 ? [0, EP] : [e.at - EP, e.at]) : [e.at - EI / 2, e.at + EI / 2];
@@ -365,7 +389,7 @@ function extrasSobrado(G, k) {
   (S.solidos || []).forEach(s => { const fora = !!s.fora || ehFora(s.o, s.at); wall(s.r[0], s.r[1], s.r[2], s.r[3], z0, topo(fora), fora); });
   (S.ops || []).forEach(o => { const fora = !!o.fora || ehFora(o.o, o.at), [f0, f1] = fx({ at: o.at, fora }), a = o.a, b = o.a + o.w, r = o.o === 'h' ? [a, f0, b, f1] : [f0, a, f1, b], top = topo(fora);
     if (o.t === 'J') { const pe = z0 + (o.pe ?? 1), h = o.h ?? 1.2; wall(...r, z0, pe, fora); wall(...r, pe + h, top, fora, false);
-      const v = o.o === 'h' ? [a, (f0 + f1) / 2 - 0.01, b, (f0 + f1) / 2 + 0.01] : [(f0 + f1) / 2 - 0.01, a, (f0 + f1) / 2 + 0.01, b]; const g = bx(sx + v[0], sy + v[1], sx + v[2], sy + v[3], pe, pe + h, MAT.vidro, false); if (g) g.castShadow = false; return; }
+      blindex(o.o, (o.o === 'h' ? sx : sy) + a, (o.o === 'h' ? sx : sy) + b, (o.o === 'h' ? sy : sx) + (f0 + f1) / 2, pe, pe + h); return; }
     wall(...r, z0 + 2.1, top, fora, false);
     if (o.t === 'P') { const side = o.s >= 0 ? 1 : -1, vv = side > 0 ? f1 : f0, lw = o.w - 0.06, q = o.o === 'h' ? [a + 0.04, vv, a + 0.075, vv + side * lw] : [vv, a + 0.04, vv + side * lw, a + 0.075];
       bx(sx + Math.min(q[0], q[2]), sy + Math.min(q[1], q[3]), sx + Math.max(q[0], q[2]), sy + Math.max(q[1], q[3]), z0, z0 + 2.08, MAT.porta, false); } });
@@ -376,7 +400,10 @@ function extrasSobrado(G, k) {
     if (dentro(x0 + 0.05, y0 + 0.05) && dentro(x1 - 0.05, y1 - 0.05)) continue;
     const zb = PISO + PD, zc = zt + 0.12 + 0.5, m = [MAT.ext, MAT.ext, MAT.laje, MAT.reb, MAT.ext, MAT.ext];
     for (const [a0, b0, a1, b1, mid] of [[x0 - EP, y0, x0, y1, [x0 - 0.2, (y0 + y1) / 2]], [x1, y0, x1 + EP, y1, [x1 + 0.2, (y0 + y1) / 2]], [x0 - EP, y0 - EP, x1 + EP, y0, [(x0 + x1) / 2, y0 - 0.2]], [x0 - EP, y1, x1 + EP, y1 + EP, [(x0 + x1) / 2, y1 + 0.2]]]) {
-      if (dentro(mid[0], mid[1])) continue; bx(a0, b0, a1, b1, zb, zc, m); obst(a0, b0, a1, b1, 'parede', zc, zb); }
+      if (dentro(mid[0], mid[1])) continue;
+      // 22/12/2026 (Eng. Willian: "tem uma parede lá que tá me atrapalhando a entrar, bem na escada"): sem parede entre dois pedaços do vão (o lance continua no patamar)
+      if ((VAO || []).some((w, i) => w !== v && mid[0] > cx0 + w[0] - 0.01 && mid[0] < cx0 + w[2] + 0.01 && mid[1] > cy0 + w[1] - 0.01 && mid[1] < cy0 + w[3] + 0.01)) continue;
+      bx(a0, b0, a1, b1, zb, zc, m); obst(a0, b0, a1, b1, 'parede', zc, zb); }
     if (!(noBox(x0 + 0.05, y0 + 0.05) && noBox(x1 - 0.05, y1 - 0.05))) { laje(x0, y0, x1, y1, zt); if (G.telhado === 'ceramica') aguaUma(add, x0 - EP, y0 - EP, x1 + EP, y1 + EP, zc + 0.03, sx > x0 ? 'x-' : 'x+'); } }
   (S.rooms || []).filter(q => !q.aberto && q !== esc2).forEach(q => luz(sx + (q.x0 + q.x1) / 2, sy + (q.y0 + q.y1) / 2, zt));
   // guarda-corpo em volta do vão da escada no andar de cima (o lado da subida fica livre)
@@ -404,6 +431,7 @@ function aguaUma(add, x0, y0, x1, y1, zb, desce, bei = 0.4, inc = 0.3, placas = 
   g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...Cc, ...A, ...Cc, ...D], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, ul / 1.6, 0, ul / 1.6, sl / 1.4, 0, 0, ul / 1.6, sl / 1.4, 0, sl / 1.4], 2)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, matTelha()); m.castShadow = true; m.receiveShadow = true; add(m, true);
+  TELHAS.push({ eixoX, neg, x0, x1, y0, y1, zb, inc, u0, u1, vb, vt });
   // espessura da telha na ponta do beiral (testeira)
   { const e = new THREE.BufferGeometry(), A2 = [A[0], A[1] - 0.06, A[2]], B2 = [B[0], B[1] - 0.06, B[2]]; e.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...B2, ...A, ...B2, ...A2], 3)); e.computeVertexNormals(); add(new THREE.Mesh(e, new THREE.MeshStandardMaterial({ color: '#7a3416', roughness: 0.8, side: THREE.DoubleSide }))); }
   // oitão: triângulo de parede nos dois lados, embaixo da telha
@@ -418,14 +446,21 @@ function aguaUma(add, x0, y0, x1, y1, zb, desce, bei = 0.4, inc = 0.3, placas = 
   void L; return m; }
 // telhado da casa: em volta do caixote de cima, cada pedaço de uma água descendo para longe dele; sem 2º andar, uma água para a frente
 function telhadosCasa(G, k) {
-  const { cx0, cy0, W, C, add } = k, zb = (G.Hp || (k.PISO + k.PD + 0.62)) + 0.03, S = G.sup;
+  const { cx0, cy0, W, C, add } = k, zb = (G.Hp || (k.PISO + k.PD + 0.62)) + 0.03, S = G.sup, ZL = k.PISO + k.PD + 0.12;
   const X0 = cx0, Y0 = cy0, X1 = cx0 + W, Y1 = cy0 + C;
   if (!S) { aguaUma(add, X0, Y0, X1, Y1, zb, 'y-'); return; }
   const bx0 = Math.max(X0, cx0 + S.ox), by0 = Math.max(Y0, cy0 + S.oy), bx1 = Math.min(X1, cx0 + S.ox + S.W), by1 = Math.min(Y1, cy0 + S.oy + S.C);
-  if (by0 - Y0 > 0.3) aguaUma(add, X0, Y0, X1, by0, zb, 'y-');
-  if (Y1 - by1 > 0.3) aguaUma(add, X0, by1, X1, Y1, zb, 'y+');
-  if (bx0 - X0 > 0.3) aguaUma(add, X0, by0, bx0, by1, zb, 'x-');
-  if (X1 - bx1 > 0.3) aguaUma(add, bx1, by0, X1, by1, zb, 'x+');
+  // 22/12/2026 (Eng. Willian: "o telhado tampou a janela do quarto 3... a inclinação tem que ser menor"): o lado alto de cada água,
+  // encostado no caixote, fica 12 cm abaixo do peitoril da janela daquela parede; se nem assim cabe, a água desce para dentro da platibanda
+  const peitoril = (o, at) => { let z = Infinity; for (const p of S.ops || []) if (p.t === 'J' && p.o === o && Math.abs(p.at - at) < 0.06) z = Math.min(z, ZL + (p.pe ?? 1)); return z; };
+  const agua = (x0, y0, x1, y1, desce, zj) => { const vao = desce[0] === 'x' ? x1 - x0 : y1 - y0, teto = zj - 0.12;
+    if (!isFinite(zj) || zb + vao * 0.3 <= teto) return aguaUma(add, x0, y0, x1, y1, zb, desce);
+    if ((teto - zb) / vao >= 0.12) return aguaUma(add, x0, y0, x1, y1, zb, desce, 0.4, (teto - zb) / vao);
+    const zi = ZL + 0.06, inc = Math.max(0.05, Math.min(0.3, (teto - zi) / vao)); return aguaUma(add, x0, y0, x1, y1, zi, desce, -0.15, inc); };
+  if (by0 - Y0 > 0.3) agua(X0, Y0, X1, by0, 'y-', peitoril('h', 0));
+  if (Y1 - by1 > 0.3) agua(X0, by1, X1, Y1, 'y+', peitoril('h', S.C));
+  if (bx0 - X0 > 0.3) agua(X0, by0, bx0, by1, 'x-', peitoril('v', 0));
+  if (X1 - bx1 > 0.3) agua(bx1, by0, X1, by1, 'x+', peitoril('v', S.W));
 }
 
 // ---------- utilitários de geometria (UV em metros)
@@ -437,10 +472,11 @@ function caixa(w, h, d, mats, x, y, z) {
 const P = (x, y) => [x, -y]; // planta (x,y) -> cena (X,Z): a rua fica para +Z
 
 // ---------- montar uma casa
+let TELHAS = []; // 22/12/2026 (Eng. Willian: "o boneco andou no meio das telhas"): cada água de telhado, para pisar em cima dela
 let vizG = [], lajes = [], paraG = null, moveisG = null, comMoveis = true, world, colis = [], rayAlvos = [], tetos = [], roomsAbs = [], porta0 = null, spawn = null, lotInfo = null, interiorLuzes = [], mapaFundo = null, conferido = '';
 function montar(G) {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
+  world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; TELHAS = []; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
   lotInfo = { muroVolta: G.muro_volta || null, cercaExtra: [], telhado: G.telhado || null, quintal: G.quintal || null, paisagismo: Array.isArray(G.paisagismo) ? G.paisagismo : [], anexos: G.anexos || [], fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null, piscina: G.piscina && G.piscina.x1 > G.piscina.x0 ? G.piscina : null };
@@ -544,7 +580,7 @@ function montar(G) {
   const naEscada = (x, y) => VAO.some(v => x > v[0] && x < v[2] && y > v[1] && y < v[3]);
   const xs = [...new Set([0, W, ...rooms.flatMap(q => [q.x0, q.x1]), ...(alto ? [alto.x0, alto.x1] : []), ...VAO.flatMap(v => [v[0], v[2]])])].filter(v => v >= 0 && v <= W).sort((a, b) => a - b);
   const ys = [...new Set([0, C, ...rooms.flatMap(q => [q.y0, q.y1]), ...(alto ? [alto.y0, alto.y1] : []), ...VAO.flatMap(v => [v[1], v[3]])])].filter(v => v >= 0 && v <= C).sort((a, b) => a - b);
-  const matPiso = q => !q ? MAT.porc : q.aberto ? (q.tipo === 'garagem' ? MAT.conc : MAT.porc) : /banheiro|lavanderia/.test(q.tipo) ? MAT.cer : q.tipo === 'cozinha' ? MAT.porc : /quarto|suite/.test(q.tipo) ? MAT.mad : MAT.porc;
+  const matPiso = q => !q ? MAT.deck : q.tipo === 'garagem' ? MAT.conc : /banheiro|lavanderia|servico/.test(q.tipo) ? MAT.cer : MAT.deck; // 22/12/2026 (Eng. Willian): piso de madeira ripada dentro e em toda área coberta
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
     const a = xs[i], b = xs[i + 1], c = ys[j], d = ys[j + 1]; if (b - a < 0.01 || d - c < 0.01) continue;
     const mx = (a + b) / 2, my = (c + d) / 2, q = roomEm(mx, my);
@@ -603,7 +639,7 @@ function montar(G) {
     if (o.t === 'J') {
       const pe = PISO + (o.pe ?? 1), h = o.h ?? 1.2; parede(e, a, b, 0, pe, false, top); parede(e, a, b, pe + h, top, false);
       const [X, Z] = ponto((a + b) / 2, (f0 + f1) / 2), horiz = o.o === 'h';
-      const vid = caixa(horiz ? o.w : 0.02, h, horiz ? 0.02 : o.w, MAT.vidro, X, pe + h / 2, Z); vid.castShadow = false; add(vid, true);
+      const vid = caixa(horiz ? o.w - 0.06 : 0.016, h - 0.08, horiz ? 0.016 : o.w - 0.06, MAT.vidro, X, pe + h / 2, Z); vid.castShadow = false; add(vid, true);
       const fr_ = (w, hh, d, y) => add(caixa(horiz ? w : d, hh, horiz ? d : w, MAT.alu, X, y, Z));
       fr_(o.w, 0.04, 0.06, pe + 0.02); fr_(o.w, 0.04, 0.06, pe + h - 0.02); fr_(0.03, h, 0.05, pe + h / 2);
       [a + 0.02, b - 0.02].forEach(u => { const [x2, z2] = ponto(u, (f0 + f1) / 2); add(caixa(horiz ? 0.04 : 0.06, h, horiz ? 0.06 : 0.04, MAT.alu, x2, pe + h / 2, z2)); });
@@ -1276,17 +1312,25 @@ function montarCao() {
   world.add(g); CAO = { g, corpo, cab, pernas, rabo, x: x0, y: y0, z: alturaPiso(x0, y0), ang: 0, fase: 0, segue: false, vel: 0, preso: 0 };
   g.position.set(...(() => { const [X, Z] = P(x0, y0); return [X, CAO.z, Z]; })());
 }
-function chaoCao(x, y, z) { let h = alturaPiso(x, y); for (const l of lajes) if (x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.top <= z + 0.4 && l.top > h) h = l.top; return h; }
+function chaoCao(x, y, z) { let h = alturaPiso(x, y); for (const l of lajes) if (x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.top <= z + 0.4 && l.top > h) h = l.top; const t = telhaEm(x, y); if (t !== null && t <= z + 0.4 && t > h) h = t; return h; }
 function caoPasso(dt) {
   const c = CAO; if (!c || !c.g.parent) return; const L = lotInfo;
   const dentroCasa = pl.x > L.cx0 && pl.x < L.cx0 + L.W && pl.y > L.cy0 && pl.y < L.cy0 + L.C;
-  if (!c.segue && dentroCasa && !pl.carro && !pl.heli) c.segue = true;
-  if (c.segue && (pl.x < -1 || pl.x > L.fr + 1 || pl.y < -L.calc - 1 || pl.y > L.prof + 1) && Math.hypot(pl.x - c.x, pl.y - c.y) > 12) c.segue = false; // saiu longe do lote: volta a esperar
+  // 22/12/2026 (Eng. Willian: "quando eu entrar no portão, ele já tem que vir na minha direção... brincando comigo na hora que ele me encontra", e daí segue)
+  const noLote = pl.x > 0.05 && pl.x < L.fr - 0.05 && pl.y > 0.25 && pl.y < L.prof - 0.05;
+  if (!c.est) c.est = 'espera';
+  if (c.est === 'espera' && (noLote || dentroCasa) && !pl.carro && !pl.heli) { c.est = 'vem'; c.dbest = 99; c.preso = 0; }
+  if (c.est !== 'espera' && (pl.x < -1 || pl.x > L.fr + 1 || pl.y < -L.calc - 1 || pl.y > L.prof + 1) && Math.hypot(pl.x - c.x, pl.y - c.y) > 12) c.est = 'espera'; // saiu longe do lote: volta a esperar
+  c.segue = c.est !== 'espera'; c.pulo = 0;
   let tx = c.x, ty = c.y, quer = 0;
-  if (c.segue && !pl.heli) { const dx = pl.x - c.x, dy = pl.y - c.y, d = Math.hypot(dx, dy); if (d > 1.0) { tx = pl.x - dx / d * 0.85; ty = pl.y - dy / d * 0.85; quer = Math.min(5.2, 1.2 + (d - 1) * 2.2); }
+  if (c.est === 'vem' && !pl.heli) { const dx = pl.x - c.x, dy = pl.y - c.y, d = Math.hypot(dx, dy); if (d > 0.9) { tx = pl.x - dx / d * 0.7; ty = pl.y - dy / d * 0.7; quer = Math.min(6, 2.5 + d * 1.2); } else { c.est = 'festa'; c.tf = 0; c.th = Math.atan2(c.y - pl.y, c.x - pl.x); } }
+  if (c.est === 'festa') { c.tf += dt; c.th += dt * 3.2; const r = 0.75 + Math.sin(c.tf * 5) * 0.12; tx = pl.x + Math.cos(c.th) * r; ty = pl.y + Math.sin(c.th) * r; quer = 3.2; c.pulo = Math.abs(Math.sin(c.tf * 8)) * 0.14;
+    if (c.tf > 2.6 || Math.hypot(pl.x - c.x, pl.y - c.y) > 3) { c.est = 'segue'; c.dbest = 99; c.preso = 0; } }
+  if ((c.est === 'vem' || c.est === 'segue') && !pl.heli) { const dx = pl.x - c.x, dy = pl.y - c.y, d = Math.hypot(dx, dy); if (c.est === 'segue' && d > 1.0) { tx = pl.x - dx / d * 0.85; ty = pl.y - dy / d * 0.85; quer = Math.min(5.2, 1.2 + (d - 1) * 2.2); }
+    if (c.est === 'segue' && d <= 1.2) c.pulo = Math.max(0, Math.sin(performance.now() / 260)) ** 6 * 0.1; // parado perto: dá uns pulinhos
     // sem caminho (parede no meio, escada, outro andar): se não chega mais perto em 1,2 s, aparece num lugar livre logo atrás do boneco
     if (d < (c.dbest ?? 99) - 0.15) { c.dbest = d; c.preso = 0; } else if (d > 1.8) c.preso += dt; if (d <= 1.2) { c.dbest = d; c.preso = 0; }
-    if (c.preso > 1.2 || d > 14) { for (let i = 0; i < 12; i++) { const a = yaw + Math.PI + (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 0.5, x = pl.x + Math.sin(a) * 0.8, y = pl.y - Math.cos(a) * 0.8, [qx, qy] = colide(x, y, 0.14, pl.z);
+    if (c.preso > (c.est === 'vem' ? 2 : 1.2) || (d > 14 && c.est === 'segue')) { for (let i = 0; i < 12; i++) { const a = yaw + Math.PI + (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 0.5, x = pl.x + Math.sin(a) * 0.8, y = pl.y - Math.cos(a) * 0.8, [qx, qy] = colide(x, y, 0.14, pl.z);
         if (Math.hypot(qx - x, qy - y) < 0.01 && !naPiscina(x, y)) { c.x = x; c.y = y; c.z = pl.z; break; } } c.preso = 0; c.dbest = 99; } }
   c.vel += (quer - c.vel) * Math.min(1, dt * 6);
   if (c.vel > 0.05) { const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, c.vel * dt); let nx = c.x + dx / d * st, ny = c.y + dy / d * st; [nx, ny] = colide(nx, ny, 0.14, c.z);
@@ -1294,7 +1338,7 @@ function caoPasso(dt) {
   const ch = chaoCao(c.x, c.y, c.z); c.z += (ch - c.z) * Math.min(1, dt * 14);
   c.fase += dt * (c.vel > 0.1 ? 4 + c.vel * 2.6 : 0); const k = Math.min(1, c.vel / 2);
   c.pernas.forEach((p, i) => { p.rotation.x = Math.sin(c.fase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 * k; });
-  c.corpo.position.y = Math.abs(Math.sin(c.fase)) * 0.03 * k; c.rabo.rotation.z = Math.sin(performance.now() / 90) * (c.segue ? 0.35 : 0.15);
+  c.corpo.position.y = Math.abs(Math.sin(c.fase)) * 0.03 * k + (c.pulo || 0); c.pernas.forEach((p, i) => { if (c.pulo > 0.02) p.rotation.x = (i < 2 ? -0.6 : 0.5) * Math.min(1, c.pulo / 0.1); }); c.rabo.rotation.z = Math.sin(performance.now() / (c.est === 'festa' ? 55 : 90)) * (c.est === 'festa' ? 0.6 : c.segue ? 0.35 : 0.15);
   c.cab.rotation.x = c.vel < 0.1 ? Math.sin(performance.now() / 700) * 0.12 : 0;
   const [X, Z] = P(c.x, c.y); c.g.position.set(X, c.z, Z); c.g.rotation.y = c.ang;
 }
@@ -1681,6 +1725,15 @@ function colideHeli(x, y, z) { // corpo do helicóptero (raio 1,1 m) contra pare
   for (let it = 0; it < 3; it++) for (const c of colis) { if (c.tag === 'viz' || c.tag === 'arv' || c.tag === 'movel') continue; const top = c.top ?? 99; if (top > 50 || z >= top - 0.05 || z + 2.4 < (c.bot || 0)) continue;
     const nx = Math.max(c.x0, Math.min(x, c.x1)), ny = Math.max(c.y0, Math.min(y, c.y1)), dx = x - nx, dy = y - ny, d2 = dx * dx + dy * dy; if (d2 < 1.21 && d2 > 1e-9) { const d = Math.sqrt(d2); x += dx / d * (1.1 - d); y += dy / d * (1.1 - d); } }
   return [x, y]; }
+// 22/12/2026 (Eng. Willian: "o helicóptero entra dentro dos muros, das paredes, do telhado"): o corpo todo (nariz, cabine e cauda) bate em parede, muro, laje e telhado
+function heliBate(x, y, z, dir) {
+  const s = Math.sin(dir), c = Math.cos(dir);
+  for (const [k, r] of [[1.7, 0.6], [0, 1.1], [-1.5, 0.7], [-3.0, 0.4]]) { const px = x + s * k, py = y + c * k;
+    for (const o of colis) { if (o.tag === 'viz' || o.tag === 'arv' || o.tag === 'movel') continue; const top = o.top ?? 99; if (top > 50 || top <= z + 0.05 || (o.bot || 0) >= z + 2.2) continue;
+      const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < r * r) return true; }
+    for (const l of lajes) if (l.top > z + 0.05 && l.bot < z + 2.2 && px > l.x0 - r && px < l.x1 + r && py > l.y0 - r && py < l.y1 + r) return true;
+    const t = telhaEm(px, py); if (t !== null && t > z + 0.1 && t - 0.05 < z + 2.2) return true; }
+  return false; }
 function helicoptero(ja) { // chega voando do alto da rua, você pilota
   const L = lotInfo; if (!L) return; if (pl.carro) sairCarro(); fimPara(true); agachar(false);
   if (!ja) { H.x = L.fr / 2; H.y = -L.calc - 14; H.z = 26; H.dir = 0; H.giro = 1; }
@@ -1711,7 +1764,7 @@ function heliPasso(dt) {
   const sobe = subindo || keys.Space || pularPedido, desce = descendo || keys.KeyC || keys.KeyQ; pularPedido = false;
   // vertical: desce devagar sozinho, Subir e Descer mandam
   const vAlvo = sobe ? 3.5 : desce ? -6 : (pl.z > chao + 0.05 ? (pl.z > chao + 3 ? -2.2 : -0.9) : 0); pl.vz += (vAlvo - pl.vz) * Math.min(1, dt * 2.5);
-  pl.z = Math.min(60, pl.z + pl.vz * dt); if (pl.z < 6 || mag > 0.08) H.chegando = false;
+  { const nz = Math.min(60, pl.z + pl.vz * dt); if (Math.abs(pl.vz) > 0.01 && heliBate(pl.x, pl.y, nz, pl.dir) && !heliBate(pl.x, pl.y, pl.z, pl.dir)) pl.vz = 0; else pl.z = nz; } if (pl.z < 6 || mag > 0.08) H.chegando = false;
   if (pl.z <= chao) { pl.z = chao; pl.vz = Math.max(0, pl.vz); }
   pl.chao = pl.z <= chao + 0.02;
   // horizontal: só voa se tiver saído do chão
@@ -1720,8 +1773,9 @@ function heliPasso(dt) {
     let mx = fx * iy + rx * ix, my = fy * iy + ry * ix; const n = Math.hypot(mx, my); mx /= n; my /= n;
     const sp = (correr || keys.ShiftLeft ? 13 : 7.5) * mag; let nx = pl.x + mx * sp * dt, ny = pl.y + my * sp * dt; [nx, ny] = colideHeli(nx, ny, pl.z);
     if (rotorAlto(nx, ny, pl.z) && !rotorAlto(pl.x, pl.y, pl.z)) { nx = pl.x; ny = pl.y; } // a hélice não entra na parede
+    if (heliBate(nx, ny, pl.z, pl.dir) && !heliBate(pl.x, pl.y, pl.z, pl.dir)) { if (!heliBate(nx, pl.y, pl.z, pl.dir)) ny = pl.y; else if (!heliBate(pl.x, ny, pl.z, pl.dir)) nx = pl.x; else { nx = pl.x; ny = pl.y; } }
     pl.vel = Math.hypot(nx - pl.x, ny - pl.y) / dt; pl.x = nx; pl.y = ny;
-    const alvoDir = Math.atan2(mx, my); let dd = alvoDir - pl.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); pl.dir += dd * Math.min(1, dt * 2.2);
+    const alvoDir = Math.atan2(mx, my); let dd = alvoDir - pl.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); { const nd = pl.dir + dd * Math.min(1, dt * 2.2); if (!heliBate(pl.x, pl.y, pl.z, nd) || heliBate(pl.x, pl.y, pl.z, pl.dir)) pl.dir = nd; }
     H.incl = Math.min(0.22, sp * 0.02);
   } else { pl.vel *= 0.9; H.incl = 0; }
   // pousou: espera um pouco sem mexer e o boneco desce sozinho
@@ -1754,7 +1808,21 @@ function montarCarro() {
     g0 = new THREE.Group(); carroEsportivo(g0, 4.6); zc = 2.3; CR.dir = Math.PI / 2; CR.x = L.fr / 2 + 5; CR.y = -L.calc - 1.8; CR.z = 0.02;
   }
   g0.position.set(0, 0, -zc); g0.rotation.set(0, 0, 0); g0.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.userData.roda) { o.rotation.order = 'YXZ'; CR.rodas.push([o, o.userData.roda === 'frente']); } } });
-  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro(); pintaCarro(corCarro);
+  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro(); pintaCarro(corCarro); faroisCarro();
+}
+// 22/12/2026 (Eng. Willian: "quando entrar nele já liga o farol... fica de farol aceso" e "sair nitro atrás, aquele fogo no escapamento")
+function faroisCarro() {
+  carG.position.set(0, 0, 0); carG.rotation.set(0, 0, 0); carG.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(carG); posCarro();
+  const zf = bb.min.z, zr = bb.max.z, hw = (bb.max.x - bb.min.x) / 2, xm = (bb.max.x + bb.min.x) / 2; CR.luz = []; CR.fogo = []; CR.farol = false;
+  CR.glow = new THREE.MeshBasicMaterial({ color: '#fffbe8', transparent: true, opacity: 0, depthWrite: false });
+  for (const sx of [-1, 1]) {
+    const sp = new THREE.SpotLight('#fff3d6', 0, 40, 0.48, 0.5, 1); sp.position.set(xm + sx * hw * 0.62, 0.72, zf + 0.15); sp.target.position.set(xm + sx * hw * 0.35, 0, zf - 14); sp.castShadow = false; carG.add(sp, sp.target); CR.luz.push(sp);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), CR.glow); gl.position.set(xm + sx * hw * 0.62, 0.72, zf - 0.015); gl.rotation.y = Math.PI; carG.add(gl);
+    const f = new THREE.Group(); f.position.set(xm + sx * 0.36, 0.33, zr + 0.01);
+    const fo = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.95, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fo.rotation.x = Math.PI / 2; fo.position.z = 0.475; f.add(fo);
+    const fi = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.38, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#7cc0ff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fi.rotation.x = Math.PI / 2; fi.position.z = 0.19; f.add(fi);
+    f.visible = false; carG.add(f); CR.fogo.push(f); }
+  CR.fogoLuz = new THREE.PointLight('#ff8a2a', 0, 6, 2); CR.fogoLuz.position.set(xm, 0.45, zr + 0.6); carG.add(CR.fogoLuz);
 }
 function posCarro() { carG.position.set(CR.x, CR.z, -CR.y); carG.rotation.y = -CR.dir; }
 function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra parede, muro, pilar, árvore e o fim do mapa
@@ -1777,7 +1845,7 @@ function carroPasso(dt) {
   const vmax = correr || keys.ShiftLeft ? 19 : 13;
   if (iy > 0.08) CR.v += iy * (CR.v < 0 ? 12 : 5.5) * dt; else if (iy < -0.08) CR.v += iy * (CR.v > 0.3 ? 11 : 3.5) * dt; else CR.v *= 1 - Math.min(1, dt * 0.9);
   CR.v = Math.max(-4.5, Math.min(vmax, CR.v)); if (Math.abs(CR.v) < 0.03 && Math.abs(iy) < 0.08) CR.v = 0;
-  CR.ester += (ix * 0.55 - CR.ester) * Math.min(1, dt * 6);
+  CR.acel = iy > 0.08; CR.ester += (ix * 0.55 - CR.ester) * Math.min(1, dt * 6);
   const nd = CR.dir + CR.v * Math.tan(CR.ester) / 2.5 * dt, nx = CR.x + Math.sin(nd) * CR.v * dt, ny = CR.y + Math.cos(nd) * CR.v * dt;
   if (bateCarro(nx, ny, nd, CR.z)) CR.v *= -0.25; else { CR.x = nx; CR.y = ny; CR.dir = nd; }
   const ch = chaoEm(CR.x, CR.y, CR.z + 0.45); CR.z += (ch - CR.z) * Math.min(1, dt * 10);
@@ -1789,8 +1857,41 @@ function carroQuadro(dt) {
   if (!H.ok) botoesHeli();
   if (!CR.ok || !carG) return;
   CR.gira += CR.v * dt / 0.35; for (const [m, frente] of CR.rodas) { m.rotation.x = CR.gira; m.rotation.y = frente ? -CR.ester : 0; }
+  if (CR.luz) { if (pl.carro) CR.farol = true; CR.luz.forEach(l => { l.intensity = CR.farol ? 90 : 0; }); CR.glow.opacity = CR.farol ? 1 : 0;
+    const nit = pl.carro && CR.acel && CR.v > 1.2, forte = correr || keys.ShiftLeft ? 1.5 : 1; CR.fogo.forEach(f => { f.visible = nit; if (nit) f.scale.set(1, 1, (0.6 + Math.random() * 0.7) * forte); }); CR.fogoLuz.intensity = nit ? (2 + Math.random() * 5) * forte : 0; }
   posCarro();
 }
+// 22/12/2026 (Eng. Willian: "colocar o som do helicóptero... e o carro acelerando"): sons feitos no navegador, ligam no primeiro toque; botão de mudo
+const SOM = { ctx: null, mudo: (() => { try { return localStorage.getItem('passeioMudo') === '1'; } catch (e) { return false; } })() };
+function somIniciar() {
+  if (SOM.ctx) { if (SOM.ctx.state === 'suspended') SOM.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC();
+  const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; master.connect(c.destination);
+  const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ruido = () => { const r = c.createBufferSource(); r.buffer = nb; r.loop = true; r.start(); return r; };
+  const filtro = (tipo, f, q = 1) => { const b = c.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; return b; };
+  const ganho = v => { const g = c.createGain(); g.gain.value = v; return g; };
+  // motor do carro: duas ondas no giro do motor + ronco, num filtro que abre quando acelera
+  const m = SOM.motor = { g: ganho(0), o1: c.createOscillator(), o2: c.createOscillator(), f: filtro('lowpass', 500, 3) };
+  m.o1.type = 'sawtooth'; m.o2.type = 'square'; const m2 = ganho(0.45); m.o1.connect(m.f); m.o2.connect(m2); m2.connect(m.f);
+  const rn = ruido(), rf = filtro('bandpass', 220, 0.8), rg = ganho(0.35); rn.connect(rf); rf.connect(rg); rg.connect(m.f);
+  m.f.connect(m.g); m.g.connect(master); m.o1.start(); m.o2.start();
+  // helicóptero: ruído grave batendo no ritmo das pás + assobio da turbina
+  const h = SOM.heli = { g: ganho(0), amp: ganho(0.5), lfo: c.createOscillator(), tur: c.createOscillator() };
+  const hn = ruido(), hf = filtro('lowpass', 420, 0.7); hn.connect(hf); hf.connect(h.amp); h.amp.connect(h.g);
+  const ld = ganho(0.5); h.lfo.type = 'sine'; h.lfo.connect(ld); ld.connect(h.amp.gain); h.lfo.start();
+  h.tur.type = 'triangle'; const tg = ganho(0.05), tf = filtro('bandpass', 1800, 2); h.tur.connect(tf); tf.connect(tg); tg.connect(h.g); h.tur.start();
+  h.g.connect(master);
+}
+function somPasso() {
+  if (!SOM.ctx || SOM.ctx.state !== 'running') return; const t = SOM.ctx.currentTime, alvo = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k);
+  if (SOM.motor) { const v = Math.abs(CR.v || 0), ligado = CR.ok && pl.carro, marcha = Math.min(4, Math.floor(v / 4.5)), fr = (v - marcha * 4.5) / 4.5, hz = 34 + fr * 58 + marcha * 7 + (CR.acel ? 10 : 0);
+    alvo(SOM.motor.o1.frequency, hz); alvo(SOM.motor.o2.frequency, hz * 0.5); alvo(SOM.motor.f.frequency, 350 + hz * (CR.acel ? 14 : 8)); alvo(SOM.motor.g.gain, ligado ? (CR.acel ? 0.2 : 0.11) : 0, 0.15); }
+  if (SOM.heli && typeof H !== 'undefined' && H.ok) { const gi = H.giro || 0, dd = pl.heli ? 0 : Math.hypot(pl.x - H.x, pl.y - H.y); alvo(SOM.heli.lfo.frequency, 3 + gi * 15); alvo(SOM.heli.tur.frequency, 140 + gi * 120); alvo(SOM.heli.g.gain, gi * 0.7 / (1 + dd / 7), 0.12); }
+}
+['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, somIniciar, { capture: true, passive: true }));
+$('bSom').textContent = SOM.mudo ? '🔇' : '🔊';
+$('bSom').onclick = () => { SOM.mudo = !SOM.mudo; try { localStorage.setItem('passeioMudo', SOM.mudo ? '1' : '0'); } catch (e) {} $('bSom').textContent = SOM.mudo ? '🔇' : '🔊'; somIniciar(); if (SOM.master) SOM.master.gain.setTargetAtTime(SOM.mudo ? 0 : 0.9, SOM.ctx.currentTime, 0.05); };
 function paraquedas() {
   const L = lotInfo; if (!L) return;
   pl.para = true; pl.fecha = 0; pl.x = L.cx0 + L.W / 2 + 1.5; pl.y = L.cy0 + Math.min(L.C / 2, 5) - 2.5; pl.z = 34; pl.vz = -3.4; pl.chao = false; pl.dir = 0;
@@ -1818,7 +1919,8 @@ function peito() { // altura do peito acima dos pés, medida no boneco em pé
   return (peito.v = v);
 }
 let nado = 0, bracada = 0;
-function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.top <= z + 0.35 && s.top > h) h = s.top; return h; }
+function telhaEm(x, y) { let h = null; for (const t of TELHAS) { const u = t.eixoX ? y : x, v = t.eixoX ? (t.neg ? x - t.x0 : t.x1 - x) : (t.neg ? y - t.y0 : t.y1 - y); if (u < t.u0 || u > t.u1 || v < t.vb || v > t.vt) continue; const z = t.zb + v * t.inc + 0.025; if (h === null || z > h) h = z; } return h; }
+function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.top <= z + 0.35 && s.top > h) h = s.top; const t = telhaEm(x, y); if (t !== null && t <= z + 0.35 && t > h) h = t; return h; }
 function tetoEm(x, y, z) { let t = 99; for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.bot >= z + 0.5 && s.bot < t) t = s.bot; return t; }
 function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } if (naPiscina(x, y)) return AGUA - peito(); return 0.04; }
 let comodoAtual = '';
@@ -1873,7 +1975,7 @@ function frame(t) {
     if (pl.fecha > 0) { pl.fecha -= dt; const k = Math.max(0, pl.fecha / 0.45); paraG.scale.set(k, k, k); paraG.position.y = 3.7 - (1 - k) * 2.0; if (pl.fecha <= 0) { paraG.visible = false; paraG.position.y = 3.7; } }
   }
   } // fim do andar a pé
-  heliQuadro(dt); carroQuadro(dt); portoesPasso(dt); try { caoPasso(dt); } catch (e) { if (!window.__caoErr) { window.__caoErr = 1; console.error("cao", e.message); } }
+  heliQuadro(dt); carroQuadro(dt); portoesPasso(dt); try { somPasso(); } catch (e) {} try { caoPasso(dt); } catch (e) { if (!window.__caoErr) { window.__caoErr = 1; console.error("cao", e.message); } }
   { const sb = $('senta'), perto = pl.sentado || assentoPerto(); sb.classList.toggle('ver', !!perto && modo !== 'orb'); const tx = pl.sentado ? 'Levantar' : 'Sentar'; if (sb.textContent !== tx) sb.textContent = tx; }
   // animação de andar
   // 21/12/2026 (Eng. Willian: "o personagem quando movimenta na água ele nada"): parado fica em pé com a água no peito; andando, deita e dá braçadas
@@ -2056,7 +2158,7 @@ async function iniciar() {
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb') { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; } prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100);
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { cao: () => CAO, pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
+  window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), CR, pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
 }
 iniciar();
 }
