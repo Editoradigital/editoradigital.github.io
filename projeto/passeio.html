@@ -2220,15 +2220,12 @@ const SOM = { ctx: null, mudo: (() => { try { return localStorage.getItem('passe
 // iPhone o modo "reprodução" (audioSession) e mantém um áudio mudo em laço, que faz o som tocar mesmo com o silencioso ligado.
 let somMudoEl = null;
 function somDestravaIOS(c) {
-  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { if (!document.hidden && navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // toca com o silencioso; ao esconder volta para 'auto' e o som é suspenso
   try { const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch (e) {}
-  try { if (!somMudoEl) { const n = 2205, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
-      w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 22050, true); dv.setUint32(28, 22050, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); buf.fill(128, 44);
-      let bin = ''; for (const x of buf) bin += String.fromCharCode(x); somMudoEl = new Audio('data:audio/wav;base64,' + btoa(bin)); somMudoEl.loop = true; somMudoEl.setAttribute('playsinline', ''); somMudoEl.volume = 0.01; }
-    if (somMudoEl.paused) { const pr = somMudoEl.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {}
+  // 22/12/2026 (Eng. Willian: "fechei a página e o som da moto ainda tá tocando"): nada de áudio em laço nem modo reprodução, que seguem tocando com a página fechada
 }
 function somIniciar() {
-  if (SOM.ctx) { if (SOM.ctx.state !== 'running') { somDestravaIOS(SOM.ctx); try { SOM.ctx.resume(); } catch (e) {} } else if (somMudoEl && somMudoEl.paused) somDestravaIOS(SOM.ctx); return; }
+  if (SOM.parado || FOTOS_SOM) return; if (SOM.ctx) { if (SOM.ctx.state !== 'running') { somDestravaIOS(SOM.ctx); try { SOM.ctx.resume(); } catch (e) {} } return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC(); somDestravaIOS(c); try { c.resume(); } catch (e) {}
   const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; master.connect(c.destination); try { SOM.dest = c.createMediaStreamDestination(); master.connect(SOM.dest); } catch (e) {}
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -2256,7 +2253,17 @@ function somPasso() {
   if (SOM.heli && typeof H !== 'undefined' && H.ok) { const gi = H.giro || 0, dd = pl.heli ? 0 : Math.hypot(pl.x - H.x, pl.y - H.y); alvo(SOM.heli.lfo.frequency, 3 + gi * 15); alvo(SOM.heli.tur.frequency, 140 + gi * 120); alvo(SOM.heli.g.gain, gi * 0.7 / (1 + dd / 7), 0.12); }
 }
 ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'].forEach(ev => window.addEventListener(ev, somIniciar, { capture: true, passive: true }));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && SOM.ctx && SOM.ctx.state !== 'running') try { SOM.ctx.resume(); } catch (e) {} });
+const FOTOS_SOM = new URLSearchParams(location.search).get('fotos') === '1';
+function somParar(fecha) { // sai do jogo, troca de app ou tranca a tela: o som para na hora
+  try { if (SOM.motor) SOM.motor.g.gain.value = 0; if (SOM.heli) SOM.heli.g.gain.value = 0; if (SOM.master) SOM.master.gain.value = 0; } catch (e) {}
+  try { if (SOM.ctx) { if (fecha) { SOM.ctx.close(); SOM.ctx = null; SOM.motor = SOM.heli = SOM.master = SOM.dest = null; } else SOM.ctx.suspend(); } } catch (e) {}
+  try { if (somMudoEl) { somMudoEl.pause(); somMudoEl.removeAttribute('src'); somMudoEl.load(); somMudoEl = null; } } catch (e) {}
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }
+addEventListener('pagehide', () => { SOM.parado = true; somParar(true); });
+addEventListener('beforeunload', () => somParar(true));
+addEventListener('pageshow', e => { SOM.parado = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) somParar(false); else if (SOM.ctx && SOM.master) SOM.master.gain.value = SOM.mudo ? 0 : 0.9; });
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (a && a.href) somParar(true); }, true);
 $('bSom').textContent = SOM.mudo ? '🔇' : '🔊';
 $('bSom').onclick = () => { SOM.mudo = !SOM.mudo; try { localStorage.setItem('passeioMudo', SOM.mudo ? '1' : '0'); } catch (e) {} $('bSom').textContent = SOM.mudo ? '🔇' : '🔊'; somIniciar(); if (SOM.master) SOM.master.gain.setTargetAtTime(SOM.mudo ? 0 : 0.9, SOM.ctx.currentTime, 0.05); };
 // ---------- gravar vídeo do passeio (1 minuto), na maior resolução que o aparelho roda liso; botões e contador ficam fora do vídeo
