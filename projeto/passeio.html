@@ -164,9 +164,10 @@ let ceuMat = null;
 { // céu em degradê (feito por código)
   const g = new THREE.SphereGeometry(400, 32, 16);
   const m = ceuMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#3f8fd8') }, mid: { value: new THREE.Color('#9fd0f0') }, bot: { value: HORIZ } },
+    uniforms: { top: { value: new THREE.Color('#3f8fd8') }, mid: { value: new THREE.Color('#9fd0f0') }, bot: { value: HORIZ }, sunDir: { value: new THREE.Vector3(-0.5, 0.7, 0.5) }, sunCol: { value: new THREE.Color('#fff1d6') }, nuv: { value: 0.5 }, tempo: { value: 0 }, lin: { value: 0 } },
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader: 'uniform vec3 top,mid,bot; varying vec3 p; void main(){ float h=p.y; vec3 c = h>0.15 ? mix(mid,top,smoothstep(0.15,0.8,h)) : mix(bot,mid,smoothstep(-0.02,0.15,h)); gl_FragColor=vec4(c,1.0);}'});
+    // 22/12/2026 (Eng. Willian: "deixar bem realista, igual a realidade"): sol com brilho e nuvens andando devagar, tudo por código
+    fragmentShader: 'uniform vec3 top,mid,bot,sunDir,sunCol; uniform float nuv,tempo,lin; varying vec3 p; float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);} float vn(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);} float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(q);q*=2.03;a*=.5;}return s;} void main(){ vec3 d=normalize(p); float h=d.y; vec3 c = h>0.15 ? mix(mid,top,smoothstep(0.15,0.8,h)) : mix(bot,mid,smoothstep(-0.02,0.15,h)); float sd=max(dot(d,normalize(sunDir)),0.); c += sunCol*(pow(sd,900.)*3.0+pow(sd,10.)*0.22); if(h>0.0 && nuv>0.0){ vec2 uv=d.xz/(h+0.15)*1.4+vec2(tempo*0.006,tempo*0.002); float n=fbm(uv)*0.7+fbm(uv*2.7)*0.3; float m=smoothstep(0.62-nuv*0.22,0.9,n)*smoothstep(0.0,0.22,h); vec3 nc=mix(vec3(0.97),sunCol,0.22)*(0.82+0.35*sd)-vec3(0.12)*smoothstep(0.75,1.0,n); c=mix(c,nc,m*0.9);} if(lin>0.5) c=pow(c,vec3(2.2))*1.15; gl_FragColor=vec4(c,1.0);}'});
   scene.add(new THREE.Mesh(g, m));
 }
 const hemi = new THREE.HemisphereLight('#d6ecff', '#7c8a5a', 0.75); scene.add(hemi);
@@ -186,6 +187,7 @@ const LUZ_EMIS = [];
 function aplicaLuz(modoL = luzModo) {
   luzModo = modoL; try { localStorage.setItem('wf_luz', modoL); } catch (e) {}
   const Lz = LUZES[modoL], u = ceuMat.uniforms; u.top.value.set(Lz.top); u.mid.value.set(Lz.mid); u.bot.value.set(Lz.bot); scene.fog.color.set(Lz.fog);
+  u.sunDir.value.set(-Lz.off[0], Lz.off[1], -Lz.off[2]).normalize(); u.sunCol.value.set(modoL === 'noite' ? '#000000' : Lz.sol); u.nuv.value = modoL === 'noite' ? 0 : chuvaOn ? 0.95 : modoL === 'tarde' ? 0.42 : 0.5;
   sun.color.set(Lz.sol); sun.intensity = Lz.solI; hemi.color.set(Lz.hemiC); hemi.groundColor.set(Lz.hemiG); hemi.intensity = Lz.hemiI; renderer.toneMappingExposure = Lz.exp;
   const t = sun.target.position; sun.position.set(t.x + Lz.off[0], Lz.off[1], t.z + Lz.off[2]);
   for (const m of LUZ_EMIS) { if (m.emissiveIntensity !== undefined && m.userData.base) m.emissiveIntensity = m.userData.base * Lz.brilho; else if (m.userData.halo) m.opacity = m.userData.halo * Lz.brilho; }
@@ -2080,13 +2082,23 @@ function frame(t) {
     { const fb = camera.userData.fovBase || camera.fov, fa = Math.min(100, fb * (dentro && !pl.heli ? 1.4 : 1.06)); if (Math.abs(camera.fov - fa) > 0.05) { camera.fov += (fa - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } } // dentro da casa a lente abre um pouco: mais noção de espaço
     for (const [ag, cy, cr] of arvoresG) { const dx = camera.position.x - ag.position.x, dz = camera.position.z - ag.position.z, dy = camera.position.y - cy; ag.visible = dx * dx + dz * dz + dy * dy * 0.6 > cr * cr && (dx * dx + dz * dz > 0.36 || camera.position.y > cy + 2); } fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
   }
-  qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
+  qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 38 && AO.on) { AO.on = false; AO.quer = false; } else if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
   if ((qps.k = (qps.k || 0) + 1) % 3 === 0) desenharMapa();
   rotulo();
   if (window.__camFix) { const f = window.__camFix; camera.position.set(...f.p); camera.lookAt(...f.l); heroi.visible = true; }
-  chuvaPasso(dt); renderer.render(scene, camera); requestAnimationFrame(frame);
+  chuvaPasso(dt); ceuMat.uniforms.tempo.value = t / 1000;
+  if (AO.on && AO.comp) { ceuMat.uniforms.lin.value = 1; AO.comp.render(dt); } else { ceuMat.uniforms.lin.value = 0; renderer.render(scene, camera); } requestAnimationFrame(frame);
 }
-function resize() { renderer.setSize(VW, VH, false); const a = VW / VH; camera.aspect = a;
+// 22/12/2026 (Eng. Willian: o render mais top): sombra suave nos cantos e encontros (oclusão de ambiente, GTAO). No computador fica ligada;
+// no celular, e se o computador cair abaixo de 38 quadros por segundo, desliga sozinha. As fotos do 3D sempre saem com ela.
+const AO = { on: false, comp: null, pass: null, falhou: false, quer: !LOW };
+async function aoPreparar() {
+  if (AO.comp || AO.falhou) return !!AO.comp;
+  try { const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/GTAOPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+    const c = new EffectComposer(renderer), rp = new RenderPass(scene, camera); c.addPass(rp); AO.rp = rp; const g = new GTAOPass(scene, camera, Math.max(2, VW), Math.max(2, VH));
+    g.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.6, scale: 1.6, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false }); g.blendIntensity = 1.0; c.addPass(g); c.addPass(new OutputPass()); c.setSize(VW, VH); AO.comp = c; AO.pass = g; return true;
+  } catch (e) { AO.falhou = true; return false; } }
+function resize() { renderer.setSize(VW, VH, false); if (AO.comp) { AO.comp.setPixelRatio(renderer.getPixelRatio()); AO.comp.setSize(VW, VH); } const a = VW / VH; camera.aspect = a;
   // campo de visão aberto, como câmera de jogo: ~78° na horizontal; em pé no celular sobe até 92° na vertical
   camera.fov = a >= 1 ? Math.min(75, Math.max(62, 2 * Math.atan(Math.tan(78 * Math.PI / 360) / a) * 180 / Math.PI)) : Math.min(92, 2 * Math.atan(Math.tan(78 * Math.PI / 360) / a) * 180 / Math.PI); camera.userData.fovBase = camera.fov; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { checaGiro(); resize(); }); setTimeout(checaGiro, 0);
@@ -2173,13 +2185,14 @@ window.__prancha = prancha;
 // com sombra mais fina; vistas da fachada, perspectivas, aérea e de cima sem telhado (planta humanizada em 3D)
 async function fotos3d(opc = {}) {
   const L = lotInfo; if (!L) return [];
+  await aoPreparar();
   const W0 = opc.w || 1600, H0 = Math.round(W0 * 0.62), out = [], pr0 = renderer.getPixelRatio(), esc = [heroi, heliG].filter(Boolean).map(o => [o, o.visible]); esc.forEach(([o]) => o.visible = false);
   const ms0 = sun.shadow.mapSize.x; sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   try { aplicaLuz('dia'); } catch (e) { }
   const cx = L.cx0 + L.W / 2, zf = -L.cy0, zb = -(L.cy0 + L.C), zc = (zf + zb) / 2, R = Math.max(L.W, L.C), Hc = 4.2, alto = !!(window.CASAS && window.CASAS[0] && window.CASAS[0].g && window.CASAS[0].g.sup);
   const pc = (fov, p, l) => { const c = new THREE.PerspectiveCamera(fov, W0 / H0, 0.1, 600); c.position.set(...p); c.lookAt(...l); return c; };
   const foto = (cam, alvo) => { const ocultas = []; if (alvo) for (const [g] of arvoresG) { const t = cam.position, dx = alvo.x - t.x, dz = alvo.z - t.z, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((g.position.x - t.x) * dx + (g.position.z - t.z) * dz) / L2)), px = t.x + u * dx - g.position.x, pz = t.z + u * dz - g.position.z; if (u > 0.02 && u < 0.98 && px * px + pz * pz < 4 && g.visible) { g.visible = false; ocultas.push(g); } }
-    renderer.setPixelRatio(1); renderer.setSize(W0, H0, false); if (cam.isPerspectiveCamera) cam.aspect = W0 / H0; cam.updateProjectionMatrix(); renderer.render(scene, cam); const u = renderer.domElement.toDataURL('image/jpeg', 0.88); ocultas.forEach(g => g.visible = true); return u; };
+    renderer.setPixelRatio(1); renderer.setSize(W0, H0, false); if (cam.isPerspectiveCamera) cam.aspect = W0 / H0; cam.updateProjectionMatrix(); if (AO.comp && cam.isPerspectiveCamera) { AO.comp.setPixelRatio(1); AO.comp.setSize(W0, H0); AO.pass.camera = cam; AO.rp.camera = cam; ceuMat.uniforms.lin.value = 1; AO.comp.render(); ceuMat.uniforms.lin.value = 0; AO.pass.camera = camera; AO.rp.camera = camera; } else renderer.render(scene, cam); const u = renderer.domElement.toDataURL('image/jpeg', 0.88); ocultas.forEach(g => g.visible = true); return u; };
   const dF = Math.max(L.W + 4, 9) / (2 * Math.tan(THREE.MathUtils.degToRad(22))) * 0.9;
   const vistas = [
     ['Fachada', pc(40, [cx, 1.6, zf + Math.min(dF, L.cy0 + L.calc + 6)], [cx, Hc * (alto ? 0.6 : 0.42), zf]), new THREE.Vector3(cx, 1.5, zf)],
@@ -2224,7 +2237,7 @@ async function iniciar() {
   const FOTOS = new URLSearchParams(location.search).get('fotos') === '1' && window.parent !== window;
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb' || FOTOS) { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; }
   if (FOTOS) setTimeout(async () => { try { const f = await fotos3d({ w: LOW ? 1100 : 1600 }); window.parent.postMessage({ tipo: 'fotos3d', fotos: f }, location.origin); } catch (e) { window.parent.postMessage({ tipo: 'fotos3d', erro: String(e && e.message || e) }, location.origin); } }, 1800); prog(90, 'Plantando os ipês…');
-  resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100);
+  resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100); if (AO.quer && !FOTOS) aoPreparar().then(ok => { AO.on = ok && AO.quer; });
   setTimeout(() => $('load').remove(), 250);
   window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), CR, pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
 }
