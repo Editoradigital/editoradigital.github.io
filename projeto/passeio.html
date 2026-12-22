@@ -1453,11 +1453,16 @@ function caoPasso(dt) {
   if ((c.est === 'vem' || c.est === 'segue') && !pl.heli) { const dx = pl.x - c.x, dy = pl.y - c.y, d = Math.hypot(dx, dy); if (c.est === 'segue' && d > 1.0) { tx = pl.x - dx / d * 0.85; ty = pl.y - dy / d * 0.85; quer = Math.min(5.2, 1.2 + (d - 1) * 2.2); }
     if (c.est === 'segue' && d <= 1.2) c.pulo = Math.max(0, Math.sin(performance.now() / 260)) ** 6 * 0.1; // parado perto: dá uns pulinhos
     // sem caminho (parede no meio, escada, outro andar): se não chega mais perto em 1,2 s, aparece num lugar livre logo atrás do boneco
-    if (d < (c.dbest ?? 99) - 0.15) { c.dbest = d; c.preso = 0; } else if (d > 1.8) c.preso += dt; if (d <= 1.2) { c.dbest = d; c.preso = 0; }
+    if (d < (c.dbest ?? 99) - 0.15) { c.dbest = d; c.preso = 0; } else if (d > 1.8 && !(c.lado && (c.contorna || 0) < 6)) c.preso += dt; // dando a volta num carro: não some if (d <= 1.2) { c.dbest = d; c.preso = 0; }
     if (c.preso > (c.est === 'vem' ? 2 : 1.2) || (d > 14 && c.est === 'segue')) { for (let i = 0; i < 12; i++) { const a = yaw + Math.PI + (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 0.5, x = pl.x + Math.sin(a) * 0.8, y = pl.y - Math.cos(a) * 0.8, [qx, qy] = colide(x, y, 0.14, pl.z);
         if (Math.hypot(qx - x, qy - y) < 0.01 && !naPiscina(x, y)) { c.x = x; c.y = y; c.z = pl.z; break; } } c.preso = 0; c.dbest = 99; } }
   c.vel += (quer - c.vel) * Math.min(1, dt * 6);
-  if (c.vel > 0.05) { const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, c.vel * dt); let nx = c.x + dx / d * st, ny = c.y + dy / d * st; [nx, ny] = colide(nx, ny, 0.14, c.z);
+  if (c.vel > 0.05) { const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy) || 1, st = Math.min(d, c.vel * dt); let nx = c.x + dx / d * st, ny = c.y + dy / d * st; [nx, ny] = colide(nx, ny, 0.14, c.z); if (d - Math.hypot(tx - nx, ty - ny) < st * 0.55 && st > 0.004 && d > 0.3) { // bateu (carro, moto, parede): escolhe um lado e dá a volta por ele
+      const tenta = g => { const ca = Math.cos(g), sa = Math.sin(g), ux = dx / d * ca - dy / d * sa, uy = dx / d * sa + dy / d * ca, [px, py] = colide(c.x + ux * st, c.y + uy * st, 0.14, c.z); return Math.hypot(px - c.x, py - c.y) > st * 0.6 ? [px, py] : null; };
+      let m = null;
+      if (c.lado) for (const g of [0.7, 1.25, 1.8, 2.4]) { m = tenta(g * c.lado); if (m) break; }
+      if (!m) { let best = null; for (const g of [0.7, -0.7, 1.25, -1.25, 1.8, -1.8]) { const r = tenta(g); if (r) { const sc = Math.hypot(tx - r[0], ty - r[1]); if (!best || sc < best[2]) best = [r[0], r[1], sc, Math.sign(g)]; } } if (best) { m = best; c.lado = best[3]; } }
+      if (m) { nx = m[0]; ny = m[1]; c.ladoT = 0.9; c.contorna = (c.contorna || 0) + dt; } } else if ((c.ladoT = (c.ladoT || 0) - dt) <= 0) { c.lado = 0; c.contorna = 0; }
     if (!naPiscina(nx, ny)) { c.x = nx; c.y = ny; } const alvo = Math.atan2(dx, -dy); let da = alvo - c.ang; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; c.ang += da * Math.min(1, dt * 10); }
   const ch = chaoCao(c.x, c.y, c.z); c.z += (ch - c.z) * Math.min(1, dt * 14);
   c.fase += dt * (c.vel > 0.1 ? 4 + c.vel * 2.6 : 0); const k = Math.min(1, c.vel / 2);
@@ -1944,7 +1949,7 @@ function montarCarro() {
 // 22/12/2026 (Eng. Willian: "quando entrar nele já liga o farol... fica de farol aceso" e "sair nitro atrás, aquele fogo no escapamento")
 function faroisCarro() {
   carG.position.set(0, 0, 0); carG.rotation.set(0, 0, 0); carG.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(carG); posCarro();
-  const zf = bb.min.z, zr = bb.max.z, hw = (bb.max.x - bb.min.x) / 2, xm = (bb.max.x + bb.min.x) / 2; CR.luz = []; CR.fogo = []; CR.farol = false;
+  const zf = bb.min.z, zr = bb.max.z, hw = (bb.max.x - bb.min.x) / 2, xm = (bb.max.x + bb.min.x) / 2; CR.caixa = { x0: bb.min.x + 0.04, x1: bb.max.x - 0.04, z0: bb.min.z + 0.05, z1: bb.max.z - 0.05, top: bb.max.y }; CR.luz = []; CR.fogo = []; CR.farol = false;
   CR.glow = new THREE.MeshBasicMaterial({ color: '#fffbe8', transparent: true, opacity: 0, depthWrite: false });
   for (const sx of [-1, 1]) {
     const sp = new THREE.SpotLight('#fff3d6', 0, 40, 0.48, 0.5, 1); sp.position.set(xm + sx * hw * 0.62, 0.72, zf + 0.15); sp.target.position.set(xm + sx * hw * 0.35, 0, zf - 14); sp.castShadow = false; carG.add(sp, sp.target); CR.luz.push(sp);
@@ -2028,6 +2033,7 @@ function montarMoto() {
   for (const lat of [1.45, -1.45, 1.65, -1.65, 1.3, -1.3]) { for (const lon of [0.4, 0, 0.9, -0.4]) { const x = CAR.x + c * lat + s * lon, y = CAR.y - s * lat + c * lon; if (livre(x, y, CAR.dir)) { pos = [x, y, CAR.dir]; break; } } if (pos) break; }
   if (!pos) { const x = Math.max(1, L.fr / 2 - 3.5), y = -L.calc - 1.6; pos = [x, y, Math.PI / 2]; }
   const R = MOTO; R.rodas = []; R.g = new THREE.Group(); world.add(R.g); motoEsportiva(R.g, R);
+  { R.g.position.set(0, 0, 0); R.g.rotation.set(0, 0, 0); R.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(R.g); R.caixa = { x0: -0.3, x1: 0.3, z0: b.min.z + 0.08, z1: b.max.z - 0.05, top: 1.2 }; }
   R.x = pos[0]; R.y = pos[1]; R.dir = pos[2]; R.z = chaoEm(R.x, R.y, CAR.z + 0.4); R.v = 0; R.ester = 0; R.incl = 0; R.gira = 0; R.ok = true;
   const i = colis.findIndex(o => o.tag === 'movel' && R.x > o.x0 && R.x < o.x1 && R.y > o.y0 && R.y < o.y1); if (i >= 0) colis.splice(i, 1);
   posCarro(R);
@@ -2037,6 +2043,7 @@ function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra p
   const s = Math.sin(dir), c = Math.cos(dir);
   const mo = CR.tipo === 'moto', rr = mo ? 0.42 : 0.85;
   for (const k of (mo ? [-0.75, 0, 0.75] : [-1.45, 0, 1.45])) { const px = x + s * k, py = y + c * k;
+    for (const R of [CAR, MOTO]) if (R.ok && R !== CR && veiculoEmpurra(R, px, py, rr * 0.8, R.z)) { CR.ultimo = { tag: 'veiculo', x0: R.x, y0: R.y, x1: R.x, y1: R.y }; return true; }
     for (const o of colis) { if (o.tag === 'movel') continue; const top = o.top ?? 99; if (top <= z + 0.35 || (o.bot || 0) > z + 1.4) continue;
       const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < rr * rr) { CR.ultimo = o; return true; } } }
   return false;
@@ -2157,11 +2164,22 @@ function paraquedas() {
 }
 function fimPara(ja) { if (!pl.para && !pl.fecha) return; pl.para = false; if (ja) { pl.fecha = 0; paraG.visible = false; } else pl.fecha = 0.45; $('bPara').classList.remove('on'); voltaCam = true; }
 function mureta(x, y, z) { return colis.some(c => c.tag !== 'viz' && c.tag !== 'movel' && x > c.x0 - 0.3 && x < c.x1 + 0.3 && y > c.y0 - 0.3 && y < c.y1 + 0.3 && (c.bot || 0) <= z + 0.5 && (c.top ?? 99) - z > 0.25 && (c.top ?? 99) - z < 1.3); }
+// 22/12/2026 (Eng. Willian: "a pessoa e o cachorro tá atravessando o carro e o cachorro não pode entrar debaixo do carro"):
+// carro e moto parados são sólidos para o boneco e o cachorro (a caixa inteira, até o chão), girada com o veículo
+function veiculoEmpurra(R, x, y, r, z) { const K = R.caixa; if (!K || z > R.z + K.top) return null;
+  const c = Math.cos(R.dir), s = Math.sin(R.dir), dx = x - R.x, dy = y - R.y, lx = dx * c - dy * s, lz = -dx * s - dy * c;
+  const nx = Math.max(K.x0, Math.min(lx, K.x1)), nz = Math.max(K.z0, Math.min(lz, K.z1)); let ex = lx - nx, ez = lz - nz, d2 = ex * ex + ez * ez, ox = lx, oz = lz;
+  if (d2 >= r * r) return null;
+  if (d2 > 1e-9) { const d = Math.sqrt(d2), p = r - d; ox += ex / d * p; oz += ez / d * p; }
+  else { const pen = [lx - K.x0 + r, K.x1 - lx + r, lz - K.z0 + r, K.z1 - lz + r], m = Math.min(...pen); if (m === pen[0]) ox = K.x0 - r; else if (m === pen[1]) ox = K.x1 + r; else if (m === pen[2]) oz = K.z0 - r; else oz = K.z1 + r; }
+  return [R.x + ox * c - oz * s, R.y - ox * s - oz * c]; }
+function colideVeiculos(x, y, r, z) { if (typeof CAR === 'undefined') return [x, y]; for (const R of [CAR, MOTO]) { if (!R.ok || (pl.carro && R === CR)) continue; const q = veiculoEmpurra(R, x, y, r, z); if (q) { x = q[0]; y = q[1]; } } return [x, y]; }
 function colide(x, y, r, z = 0) { // empurra o círculo para fora das caixas (pula por cima do que é baixo)
   for (let it = 0; it < 3; it++) for (const c of colis) { if (!comMoveis && c.tag === 'movel') continue; if (z >= (c.top ?? 99) - 0.3 || z + 1.75 < (c.bot || 0)) continue;
     const nx = Math.max(c.x0, Math.min(x, c.x1)), ny = Math.max(c.y0, Math.min(y, c.y1)), dx = x - nx, dy = y - ny, d2 = dx * dx + dy * dy;
     if (d2 < r * r) { if (d2 > 1e-9) { const d = Math.sqrt(d2), p = r - d; x += dx / d * p; y += dy / d * p; } else { const pen = [x - c.x0 + r, c.x1 - x + r, y - c.y0 + r, c.y1 - y + r], m = Math.min(...pen); if (m === pen[0]) x = c.x0 - r; else if (m === pen[1]) x = c.x1 + r; else if (m === pen[2]) y = c.y0 - r; else y = c.y1 + r; } }
   }
+  [x, y] = colideVeiculos(x, y, r, z);
   return [x, y];
 }
 // chão sob o boneco: piso, calçada ou laje (telhado plano) que esteja abaixo dele
@@ -2453,7 +2471,7 @@ async function iniciar() {
   if (FOTOS) setTimeout(async () => { try { const f = await fotos3d({ w: LOW ? 1100 : 1600 }); window.parent.postMessage({ tipo: 'fotos3d', fotos: f }, location.origin); } catch (e) { window.parent.postMessage({ tipo: 'fotos3d', erro: String(e && e.message || e) }, location.origin); } }, 1800); prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100); if (AO.quer && !FOTOS) aoPreparar().then(ok => { AO.on = ok && AO.quer; });
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), get CR() { return CR; }, CAR, MOTO, som: () => SOM, dirigir: R => dirigir(R), sairCarro: () => sairCarro(), pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
+  window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), get CR() { return CR; }, CAR, MOTO, som: () => SOM, colide: (x, y, r, z) => colide(x, y, r, z), dirigir: R => dirigir(R), sairCarro: () => sairCarro(), pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
 }
 iniciar();
 }
