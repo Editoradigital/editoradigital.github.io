@@ -463,6 +463,41 @@ function telhadosCasa(G, k) {
   if (X1 - bx1 > 0.3) agua(bx1, by0, X1, by1, 'x+', peitoril('v', S.W));
 }
 
+// 22/12/2026 (Eng. Willian: "em volta da piscina beirando o muro umas plantinhas verdinhas cerradinhas" e "do lado esquerdo, beirando o muro, uma fonte; a água sobe e cai na piscina, ligada direto")
+let FONTE = null;
+function enfeitesPiscina(q, add, H, P) {
+  const L = lotInfo, dk = q.deck || { x0: q.x0 - 0.6, y0: q.y0 - 0.6, x1: q.x1 + 0.6, y1: q.y1 + 0.6 }, z = H > 0.05 ? H : 0.04, cx = (q.x0 + q.x1) / 2, cy = (q.y0 + q.y1) / 2;
+  const muros = []; if (dk.x0 < 0.05) muros.push(['v', 0.0, dk.y0, dk.y1]); if (dk.y0 < 0.05) muros.push(['h', 0.0, dk.x0, dk.x1]); if (dk.x1 > L.fr - 0.05) muros.push(['v', L.fr, dk.y0, dk.y1]);
+  const fl = q.fonte || '', fx = fl === 'dir' ? L.fr : 0, fonteY = cy;
+  if (q.plantas && muros.length) { // buxinhos baixos e fechados em faixa encostada no muro
+    const geo = new THREE.IcosahedronGeometry(0.11, 0), mats = ['#2f6b2a', '#3a7d31', '#2a5f26', '#4a8a3a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true })), pts = [];
+    let sd = 11; const r = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1;
+      for (let u = a + 0.15; u < b - 0.1; u += 0.13) { if (q.fonte && o === 'v' && Math.abs(at - fx) < 0.1 && Math.abs(u - fonteY) < 0.55) continue; if (q.escada && u > (o === 'h' ? q.escada.x0 : q.escada.y0) - 0.2 && u < (o === 'h' ? q.escada.x1 : q.escada.y1) + 0.2 && Math.abs(at - (o === 'h' ? q.escada.y0 : q.escada.x0)) < 0.3) continue;
+        for (const v of [0.12, 0.27]) for (let k = 0; k < 2; k++) { const x = o === 'v' ? at + inc * (v + (r() - 0.5) * 0.05) : u + (r() - 0.5) * 0.06, y = o === 'v' ? u + (r() - 0.5) * 0.06 : at + inc * (v + (r() - 0.5) * 0.05);
+          if (naPiscina(x, y, -0.35)) continue; pts.push([x, y, z + 0.08 + k * 0.13 + r() * 0.05, 0.8 + r() * 0.6, (pts.length) % 4]); } } }
+    for (let m = 0; m < 4; m++) { const lst = pts.filter(p => p[4] === m); if (!lst.length) continue; const im = new THREE.InstancedMesh(geo, mats[m], lst.length), o3 = new THREE.Object3D();
+      lst.forEach((p, i) => { const [X, Z] = P(p[0], p[1]); o3.position.set(X, p[2], Z); o3.scale.setScalar(p[3]); o3.rotation.set(p[3] * 3, p[3] * 5, 0); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); }); im.castShadow = true; add(im); }
+    // vasinho de concreto em volta, baixo
+    const vm = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 0.95 });
+    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1, x0 = o === 'v' ? Math.min(at, at + inc * 0.38) : a + 0.05, x1 = o === 'v' ? Math.max(at, at + inc * 0.38) : b - 0.05, y0 = o === 'v' ? a + 0.05 : Math.min(at, at + inc * 0.38), y1 = o === 'v' ? b - 0.05 : Math.max(at, at + inc * 0.38);
+      const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); add(caixa(Math.abs(X1 - X0), 0.12, Math.abs(Z1 - Z0), vm, (X0 + X1) / 2, z + 0.06, (Z0 + Z1) / 2)); } }
+  if (q.fonte) { // painel de pedra no muro, bica, arco de gotas animado caindo na água e respingo
+    const sx = fx === 0 ? 1 : -1, pedra = new THREE.MeshStandardMaterial({ color: '#6f6a63', roughness: 0.85 }), [PX, PZ] = P(fx + sx * 0.08, fonteY);
+    add(caixa(0.16, 1.3, 0.9, pedra, PX, z + 0.65, PZ), true); const [BX, BZ] = P(fx + sx * 0.22, fonteY); add(caixa(0.18, 0.06, 0.16, new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 0.8, roughness: 0.25 }), BX, z + 1.05, BZ));
+    // alcance: da bica até a água
+    const alvo = (() => { for (let d = 0.3; d < 3; d += 0.05) if (naPiscina(fx + sx * d, fonteY, 0.25)) return d; return 0.8; })();
+    const n = 90, gg = new THREE.SphereGeometry(0.022, 6, 4), gm = new THREE.MeshStandardMaterial({ color: '#cfeaff', emissive: '#4f8fc0', emissiveIntensity: 0.25, transparent: true, opacity: 0.85, roughness: 0.05 }), im = new THREE.InstancedMesh(gg, gm, n);
+    im.frustumCulled = false; add(im); const sp = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.22, 20), new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })); sp.rotation.x = -Math.PI / 2; add(sp);
+    FONTE = { im, sp, n, x0: fx + sx * 0.3, y: fonteY, z0: z + 1.05, d: alvo + 0.15 - 0.3, sx, zA: H, o3: new THREE.Object3D(), fase: Array.from({ length: n }, (_, i) => i / n), lado: Array.from({ length: n }, () => (Math.random() - 0.5) * 0.12) }; }
+}
+function fontePasso() {
+  const F = FONTE; if (!F || !F.im.parent) return; const t = performance.now() / 1000;
+  for (let i = 0; i < F.n; i++) { const u = (F.fase[i] + t * 0.9) % 1, x = F.x0 + F.sx * F.d * u, z = F.z0 + 0.35 * Math.sin(Math.PI * u) * (1 - u * 0.4) - (F.z0 - F.zA) * u * u, [X, Z] = P(x, F.y + F.lado[i]);
+    F.o3.position.set(X, z, Z); F.o3.scale.set(1, 1.6, 1); F.o3.updateMatrix(); F.im.setMatrixAt(i, F.o3.matrix); }
+  F.im.instanceMatrix.needsUpdate = true; const [SX, SZ] = P(F.x0 + F.sx * F.d, F.y); F.sp.position.set(SX, F.zA + 0.01, SZ); const k = 0.8 + Math.sin(t * 9) * 0.25; F.sp.scale.set(k, k, 1); F.sp.material.opacity = 0.35 + Math.sin(t * 7) * 0.15;
+}
+
 // ---------- utilitários de geometria (UV em metros)
 function caixa(w, h, d, mats, x, y, z) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -476,7 +511,7 @@ let TELHAS = []; // 22/12/2026 (Eng. Willian: "o boneco andou no meio das telhas
 let vizG = [], lajes = [], paraG = null, moveisG = null, comMoveis = true, world, colis = [], rayAlvos = [], tetos = [], roomsAbs = [], porta0 = null, spawn = null, lotInfo = null, interiorLuzes = [], mapaFundo = null, conferido = '';
 function montar(G) {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; TELHAS = []; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
+  world = new THREE.Group(); scene.add(world); PORTOES.length = 0; ASSENTOS.length = 0; TELHAS = []; FONTE = null; pl.sentado = null; colis = []; rayAlvos = []; tetos = []; roomsAbs = []; interiorLuzes = []; lajes = []; vizG = []; arvoresG = [];
   const fr = G.lote.fr, prof = G.lote.prof, calc = G.calcada, cx0 = G.casa.x0, cy0 = G.casa.y0, W = G.W, C = G.C;
   const EP = 0.15, EI = 0.12, PISO = 0.15, PD = 2.8, PDs = G.PDs || 3.5;
   lotInfo = { muroVolta: G.muro_volta || null, cercaExtra: [], telhado: G.telhado || null, quintal: G.quintal || null, paisagismo: Array.isArray(G.paisagismo) ? G.paisagismo : [], anexos: G.anexos || [], fr, prof, calc, cx0, cy0, W, C, portoes: G.portoes || null, caminho: G.caminho || null, piscina: G.piscina && G.piscina.x1 > G.piscina.x0 ? G.piscina : null };
@@ -521,16 +556,16 @@ function montar(G) {
         const [X0, Z0] = P(r[0], r[1]), [X1, Z1] = P(r[2], r[3]), k = caixa(Math.abs(X1 - X0), AGUA + 0.08, Math.abs(Z1 - Z0), arr, (X0 + X1) / 2, (AGUA + 0.08) / 2, (Z0 + Z1) / 2); add(k, true); }
       if (q.escada) { const e = q.escada, n = e.n || Math.ceil(AGUA / 0.18), rh = AGUA / n, L = e.y1 - e.y0, pt = L / (n - 1);
         for (let i = 1; i < n; i++) { const a = e.sobe === 'fundo' ? (i - 1) * pt : L - i * pt, y0 = e.y0 + a, y1 = y0 + pt, h = i * rh, [X0, Z0] = P(e.x0, y0), [X1, Z1] = P(e.x1, y1);
-          add(caixa(Math.abs(X1 - X0), h, Math.abs(Z1 - Z0), conc, (X0 + X1) / 2, h / 2, (Z0 + Z1) / 2), true); lajes.push({ x0: e.x0, y0, x1: e.x1, y1, bot: 0, top: h }); } }
+          add(caixa(Math.abs(X1 - X0), h, Math.abs(Z1 - Z0), conc, (X0 + X1) / 2, h / 2, (Z0 + Z1) / 2), true); lajes.push({ x0: e.x0, y0, x1: e.x1, y1, bot: 0, top: h }); if (h > 0.34) obst(e.x0, y0, e.x1, y1, 'mureta', h); } }
     } else anel(ox0, oy0, ox1, oy1, q.x0 - 0.3, q.y0 - 0.3, q.x1 + 0.3, q.y1 + 0.3, deck, 0.04, 0.01);
-    const RED = q.forma === 'redonda', rc = Math.min(q.x1 - q.x0, q.y1 - q.y0) / 2, qcx = (q.x0 + q.x1) / 2, qcy = (q.y0 + q.y1) / 2;
+    const RED = q.forma === 'redonda' || q.forma === 'oval', rc = q.forma === 'oval' ? (q.y1 - q.y0) / 2 : Math.min(q.x1 - q.x0, q.y1 - q.y0) / 2, kx = q.forma === 'oval' ? (q.x1 - q.x0) / (q.y1 - q.y0) : 1, qcx = (q.x0 + q.x1) / 2, qcy = (q.y0 + q.y1) / 2;
     if (RED) { const HA = Math.max(AGUA, 0.05); // 22/12/2026 (Eng. Willian: "a piscina não é quadrada, ela é redonda, daquele tamanho"): cantos do quadrado viram deck, borda e parede redondas
-      const furo = (r) => { const h = new THREE.Path(); h.absarc(0, 0, r, 0, Math.PI * 2, true); return h; };
+      const furo = (r) => { const h = new THREE.Path(); h.absellipse(0, 0, r * kx, r, 0, Math.PI * 2, true); return h; }; // oval: elipse comprida para os lados
       const placa = (sh, h, y, mat) => { const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 48 }); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); const [X, Z] = P(qcx, qcy); m.position.set(X, y, Z); m.receiveShadow = true; add(m, true); return m; };
       const cantos = new THREE.Shape(); const hw = (q.x1 - q.x0) / 2, hl = (q.y1 - q.y0) / 2; cantos.moveTo(-hw, -hl); cantos.lineTo(hw, -hl); cantos.lineTo(hw, hl); cantos.lineTo(-hw, hl); cantos.lineTo(-hw, -hl); cantos.holes.push(furo(rc));
       placa(cantos, HA, 0, DK ? new THREE.MeshStandardMaterial({ color: '#bdb8ae', roughness: 0.95 }) : borda);
-      const anelB = new THREE.Shape(); anelB.absarc(0, 0, rc + 0.3, 0, Math.PI * 2, false); anelB.holes.push(furo(rc)); placa(anelB, 0.06, HA, borda);
-      const parede = new THREE.Mesh(new THREE.CylinderGeometry(rc - 0.005, rc - 0.005, HA, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#2f8fc4', roughness: 0.7, side: THREE.BackSide })); { const [X, Z] = P(qcx, qcy); parede.position.set(X, HA / 2, Z); add(parede); }
+      const anelB = new THREE.Shape(); anelB.absellipse(0, 0, rc * kx + 0.3, rc + 0.3, 0, Math.PI * 2, false); anelB.holes.push(furo(rc)); placa(anelB, 0.06, HA, borda);
+      const parede = new THREE.Mesh(new THREE.CylinderGeometry(rc - 0.005, rc - 0.005, HA, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#2f8fc4', roughness: 0.7, side: THREE.BackSide })); { const [X, Z] = P(qcx, qcy); parede.position.set(X, HA / 2, Z); parede.scale.set(kx, 1, 1); add(parede); }
       lajes.push({ x0: q.x0, y0: q.y0, x1: q.x0 + 0.4, y1: q.y0 + 0.4, bot: 0, top: AGUA }); }
     else if (AGUA > 0.05 && DK) { anel(q.x0 - 0.3, q.y0 - 0.3, q.x1 + 0.3, q.y1 + 0.3, q.x0, q.y0, q.x1, q.y1, borda, 0.06, AGUA + 0.03);
       { const [A0, B0] = P(q.x0, q.y0), [A1, B1] = P(q.x1, q.y1); const pa = new THREE.MeshStandardMaterial({ color: '#2f8fc4', roughness: 0.7 }), w = Math.abs(A1 - A0), l = Math.abs(B1 - B0), cx = (A0 + A1) / 2, cz = (B0 + B1) / 2;
@@ -546,7 +581,8 @@ function montar(G) {
     const [A0, B0] = P(q.x0, q.y0), [A1, B1] = P(q.x1, q.y1), wq = Math.abs(A1 - A0), lq = Math.abs(B1 - B0), cxq = (A0 + A1) / 2, czq = (B0 + B1) / 2;
     const fundoV = caixa(wq, 0.004, lq, new THREE.MeshStandardMaterial({ color: '#1d7eb0', roughness: 0.6 }), cxq, -0.016, czq); fundoV.castShadow = false; add(fundoV);
     const agua = new THREE.Mesh(RED ? new THREE.CircleGeometry(rc, 48) : new THREE.PlaneGeometry(wq, lq, 1, 1), new THREE.MeshStandardMaterial({ color: '#1f8fe0', roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.8, envMapIntensity: 1.6 }));
-    agua.rotation.x = -Math.PI / 2; agua.position.set(cxq, AGUA, czq); agua.renderOrder = 2; add(agua);
+    agua.rotation.x = -Math.PI / 2; agua.position.set(cxq, AGUA, czq); if (RED) agua.scale.set(kx, 1, 1); agua.renderOrder = 2; add(agua); lotInfo.aguaMesh = agua;
+    if (q.plantas || q.fonte) enfeitesPiscina(q, add, AGUA, P);
   }
   { // entrada em porcelanato até a casa; 21/12/2026: com a casa no fundo, só a faixa da frente da casa (a piscina e o quintal ficam livres)
     const y0e = cy0 > 6 ? cy0 - 2 : 0, R0 = [cx0 - 0.4, y0e, cx0 + W + 0.4, cy0 + 0.02];
@@ -1910,7 +1946,7 @@ function colide(x, y, r, z = 0) { // empurra o círculo para fora das caixas (pu
 // chão sob o boneco: piso, calçada ou laje (telhado plano) que esteja abaixo dele
 // piscina: a água fica rente à borda e o fundo, na altura em que a água bate no peito do boneco (menino ou adulto)
 let AGUA = 0.0; // 21/12/2026: piscina elevada (rascunho do sobrado) sobe a água junto com a borda
-const naPiscina = (x, y, m = 0) => { const q = lotInfo && lotInfo.piscina; if (q && q.forma === 'redonda') { const r = Math.min(q.x1 - q.x0, q.y1 - q.y0) / 2 - m; return Math.hypot(x - (q.x0 + q.x1) / 2, y - (q.y0 + q.y1) / 2) < r; } return !!q && x > q.x0 + m && x < q.x1 - m && y > q.y0 + m && y < q.y1 - m; };
+const naPiscina = (x, y, m = 0) => { const q = lotInfo && lotInfo.piscina; if (q && q.forma === 'oval') { const rx = (q.x1 - q.x0) / 2 - m, ry = (q.y1 - q.y0) / 2 - m; return rx > 0 && ry > 0 && ((x - (q.x0 + q.x1) / 2) / rx) ** 2 + ((y - (q.y0 + q.y1) / 2) / ry) ** 2 < 1; } if (q && q.forma === 'redonda') { const r = Math.min(q.x1 - q.x0, q.y1 - q.y0) / 2 - m; return Math.hypot(x - (q.x0 + q.x1) / 2, y - (q.y0 + q.y1) / 2) < r; } return !!q && x > q.x0 + m && x < q.x1 - m && y > q.y0 + m && y < q.y1 - m; };
 function peito() { // altura do peito acima dos pés, medida no boneco em pé
   const k = estiloHeroi + ':' + (heroi ? heroi.scale.y : 0); if (peito.k === k) return peito.v;
   let v = 1.3 * (heroi ? heroi.scale.y : 0.8) * (ESTILOS[estiloHeroi] ? ESTILOS[estiloHeroi].alt : 1);
@@ -1922,7 +1958,7 @@ let nado = 0, bracada = 0;
 function telhaEm(x, y) { let h = null; for (const t of TELHAS) { const u = t.eixoX ? y : x, v = t.eixoX ? (t.neg ? x - t.x0 : t.x1 - x) : (t.neg ? y - t.y0 : t.y1 - y); if (u < t.u0 || u > t.u1 || v < t.vb || v > t.vt) continue; const z = t.zb + v * t.inc + 0.025; if (h === null || z > h) h = z; } return h; }
 function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.top <= z + 0.35 && s.top > h) h = s.top; const t = telhaEm(x, y); if (t !== null && t <= z + 0.35 && t > h) h = t; return h; }
 function tetoEm(x, y, z) { let t = 99; for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.bot >= z + 0.5 && s.bot < t) t = s.bot; return t; }
-function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } if (naPiscina(x, y)) return AGUA - peito(); return 0.04; }
+function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); return q && q.tipo === 'garagem' ? 0.06 : 0.15; } if (naPiscina(x, y)) return AGUA - peito(); { const q = L.piscina; if (q && (q.forma === 'redonda' || q.forma === 'oval') && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return Math.max(AGUA, 0.05) + (naPiscina(x, y, -0.3) ? 0.06 : 0); } return 0.04; } // 22/12/2026 (Eng. Willian: "quando entra na piscina parece que tá entrando na calçada"): canto e borda da piscina curva são deck
 let comodoAtual = '';
 function rotulo() {
   const q = roomsAbs.find(q => pl.x > q.x0 && pl.x < q.x1 && pl.y > q.y0 && pl.y < q.y1), L = lotInfo;
@@ -1975,7 +2011,7 @@ function frame(t) {
     if (pl.fecha > 0) { pl.fecha -= dt; const k = Math.max(0, pl.fecha / 0.45); paraG.scale.set(k, k, k); paraG.position.y = 3.7 - (1 - k) * 2.0; if (pl.fecha <= 0) { paraG.visible = false; paraG.position.y = 3.7; } }
   }
   } // fim do andar a pé
-  heliQuadro(dt); carroQuadro(dt); portoesPasso(dt); try { somPasso(); } catch (e) {} try { caoPasso(dt); } catch (e) { if (!window.__caoErr) { window.__caoErr = 1; console.error("cao", e.message); } }
+  heliQuadro(dt); carroQuadro(dt); portoesPasso(dt); try { somPasso(); fontePasso(); } catch (e) {} try { caoPasso(dt); } catch (e) { if (!window.__caoErr) { window.__caoErr = 1; console.error("cao", e.message); } }
   { const sb = $('senta'), perto = pl.sentado || assentoPerto(); sb.classList.toggle('ver', !!perto && modo !== 'orb'); const tx = pl.sentado ? 'Levantar' : 'Sentar'; if (sb.textContent !== tx) sb.textContent = tx; }
   // animação de andar
   // 21/12/2026 (Eng. Willian: "o personagem quando movimenta na água ele nada"): parado fica em pé com a água no peito; andando, deita e dá braçadas
