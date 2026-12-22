@@ -112,7 +112,6 @@ body #bar #bOrb{display:none}
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
   <button id="bMov" type="button" class="on">Móveis</button>
-  <button id="bPers" type="button">Personagem: Engenheiro WF</button>
   <button id="bLuz" type="button">Luz: fim de tarde</button>
   <button id="bCarro" type="button">Carro: branco com faixas</button>
   <button id="b360" type="button">Ver a casa em 360°</button>
@@ -1524,6 +1523,115 @@ function caixaOsso(sk, re) {
     for (let i = 0; i < si.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) { const wq = gc(sw, i, q); if (wq > w) { w = wq; b = gc(si, i, q); } } if (b === ib) { o.getVertexPosition(i, v); hb.expandByPoint(v.applyMatrix4(o.matrixWorld)); } } }
   return { osso, box: hb, c: hb.getCenter(new THREE.Vector3()), s: hb.getSize(new THREE.Vector3()) };
 }
+// ---------- personagem WF (22/12/2026): boné preto para trás com F, moletom preto com capuz, cordão e a marca do compasso, raios azuis
+// nas mangas, ombros, lados e na calça, luvas sem dedos, calça cargo com bolsos e F, tênis cano alto branco e azul com F na lingueta
+function texWF(tipo) { const cv = document.createElement('canvas'), x = cv.getContext('2d');
+  if (tipo === 'F') { cv.width = cv.height = 256; x.fillStyle = '#ffffff'; x.font = 'italic 900 210px Arial Black,Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('F', 132, 136); x.globalCompositeOperation = 'destination-out'; x.lineWidth = 16; x.beginPath(); x.moveTo(40, 200); x.lineTo(215, 60); x.stroke(); }
+  else { cv.width = 512; cv.height = 512; x.strokeStyle = x.fillStyle = '#ffffff'; x.lineCap = 'round'; x.lineJoin = 'round';
+    const cx = 256; x.lineWidth = 10; x.beginPath(); x.moveTo(cx, 22); x.lineTo(cx, 58); x.stroke(); x.beginPath(); x.arc(cx, 74, 18, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 16; x.beginPath(); x.moveTo(cx - 8, 88); x.lineTo(cx - 92, 268); x.stroke(); x.beginPath(); x.moveTo(cx + 8, 88); x.lineTo(cx + 92, 268); x.stroke();
+    x.lineWidth = 7; x.beginPath(); x.moveTo(cx - 92, 268); x.lineTo(cx - 104, 296); x.stroke(); x.beginPath(); x.moveTo(cx + 92, 268); x.lineTo(cx + 100, 292); x.stroke();
+    x.lineWidth = 9; x.beginPath(); x.arc(cx, 92, 118, Math.PI * 0.36, Math.PI * 0.64); x.stroke(); x.beginPath(); x.moveTo(cx, 150); x.lineTo(cx, 230); x.stroke();
+    x.textAlign = 'center'; x.font = '900 118px Arial Black,Arial,sans-serif'; x.fillText('WF', cx, 418); x.font = '800 50px Arial,sans-serif'; x.fillText('ENGENHARIA', cx, 482); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function vertsOsso(sk, re) { const out = [], v = new THREE.Vector3(); let osso = null;
+  for (const o of sk) { const bones = o.skeleton.bones, idx = new Set(); bones.forEach((b, i) => { if (re.test(b.name)) { idx.add(i); if (!osso) osso = b; } }); if (!idx.size) continue;
+    const g = o.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    for (let i = 0; i < si.count; i++) { let b = 0, w = -1; for (let q = 0; q < 4; q++) { const wq = gc(sw, i, q); if (wq > w) { w = wq; b = gc(si, i, q); } } if (idx.has(b)) { o.getVertexPosition(i, v); out.push(v.clone().applyMatrix4(o.matrixWorld)); } } }
+  return { osso, pts: out }; }
+function vesteWF(sk, m) {
+  const grupos = [], prende = (mesh, osso) => { mesh.castShadow = true; scene.add(mesh); mesh.updateMatrixWorld(true); osso.attach(mesh); grupos.push(mesh); return mesh; };
+  const M = (geo, mat, x, y, z, osso, rx = 0, ry = 0, rz = 0) => { const mm = new THREE.Mesh(geo, mat); mm.position.set(x, y, z); mm.rotation.set(rx, ry, rz); return prende(mm, osso); };
+  const preto = new THREE.MeshStandardMaterial({ color: '#111215', roughness: 0.85 }), rib = new THREE.MeshStandardMaterial({ color: '#202226', roughness: 0.9 }), branco = new THREE.MeshStandardMaterial({ color: '#f2f3f5', roughness: 0.5 });
+  const azul = new THREE.MeshStandardMaterial({ color: '#2448d8', roughness: 0.4 }), cordao = new THREE.MeshStandardMaterial({ color: '#d9dadc', roughness: 0.7 }), olhoM = new THREE.MeshStandardMaterial({ color: '#16120f', roughness: 0.3 });
+  const decal = (tex, w, h) => new THREE.MeshBasicMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false });
+  const osso = re => { let b = null; m.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; }, wp = b => b.getWorldPosition(new THREE.Vector3());
+  const base = (X, Y, Z, pos) => { const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); return [q, pos]; };
+  const centroQuadril = wp(osso(/DEF-hips$/)), F0 = new THREE.Vector3(0, 0, -1);
+  // raio azul: segue a superfície do braço, perna ou tronco (medida nos vértices do próprio boneco)
+  const nucleo = new THREE.MeshBasicMaterial({ color: '#9fd0ff' }), brilho = new THREE.MeshBasicMaterial({ color: '#2f7dff', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }); window.__raioMat = brilho;
+  let sd = 7; const rnd2 = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  function raio(reOsso, reFilho, dir, t0, t1, n = 7, amp = 0.32, galho = true) {
+    const O = vertsOsso(sk, reOsso); if (!O.osso || !O.pts.length) return; const fb = osso(reFilho); if (!fb) return;
+    const a0 = wp(O.osso), a1 = wp(fb), ax = a1.clone().sub(a0), L = ax.length(); ax.normalize();
+    let f = F0.clone().addScaledVector(ax, -F0.dot(ax)); if (f.lengthSq() < 1e-4) f.set(1, 0, 0); f.normalize(); const sdv = new THREE.Vector3().crossVectors(ax, f);
+    const P = O.pts.map(p => { const d = p.clone().sub(a0), t = d.dot(ax) / L, rv = d.addScaledVector(ax, -d.dot(ax) * 1); return [t, Math.atan2(rv.dot(sdv), rv.dot(f)), rv.length()]; });
+    const rmed = P.map(p => p[2]).sort((a, b) => a - b)[Math.floor(P.length / 2)] || 0.05;
+    const R = (t, th) => { let r = 0; for (const p of P) { let da = Math.abs(p[1] - th); if (da > Math.PI) da = 2 * Math.PI - da; if (Math.abs(p[0] - t) < 0.09 && da < 0.42 && p[2] > r) r = p[2]; } return r || rmed; };
+    const th0 = Math.atan2(dir.dot(sdv), dir.dot(f)), ponto = (t, th) => a0.clone().addScaledVector(ax, t * L).addScaledVector(f, Math.cos(th) * (R(t, th) + 0.006)).addScaledVector(sdv, Math.sin(th) * (R(t, th) + 0.006));
+    const linha = (pts, rN, rB) => { if (pts.length < 2) return; const cur = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), seg = pts.length * 5;
+      const g1 = new THREE.Mesh(new THREE.TubeGeometry(cur, seg, rN, 5), nucleo), g2 = new THREE.Mesh(new THREE.TubeGeometry(cur, seg, rB, 6), brilho); g1.castShadow = g2.castShadow = false;
+      for (const g of [g1, g2]) { scene.add(g); g.updateMatrixWorld(true); O.osso.attach(g); grupos.push(g); } };
+    const pts = []; let th = th0; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n; th = th0 + (k % 2 ? 1 : -1) * amp * (0.4 + rnd2() * 0.6); pts.push(ponto(t, th)); }
+    linha(pts, 0.0038, 0.0105);
+    if (galho) { const k = 2 + Math.floor(rnd2() * (n - 3)), t = t0 + (t1 - t0) * k / n, s2 = rnd2() < 0.5 ? 1 : -1, g = [pts[k]]; for (let j = 1; j <= 3; j++) g.push(ponto(t + (t1 - t0) * 0.07 * j, th0 + s2 * amp * (1.2 + j * 0.55))); linha(g, 0.0028, 0.008); }
+  }
+  const fora = b => { const x = wp(b).x - centroQuadril.x; return new THREE.Vector3(Math.sign(x) || 1, 0, 0); };
+  for (const l of ['L', 'R']) {
+    const ua = osso(new RegExp('DEF-upper_arm' + l + '$')), out = fora(ua);
+    raio(new RegExp('DEF-upper_arm' + l + '$'), new RegExp('DEF-forearm' + l + '$'), out.clone().multiplyScalar(0.6).add(new THREE.Vector3(0, 0, -0.8)).normalize(), 0.0, 0.95, 7);
+    raio(new RegExp('DEF-upper_arm' + l + '$'), new RegExp('DEF-forearm' + l + '$'), out.clone().add(new THREE.Vector3(0, 0, 0.7)).normalize(), 0.15, 0.85, 5, 0.3, false);
+    raio(new RegExp('DEF-forearm' + l + '$'), new RegExp('DEF-hand' + l + '$'), out.clone().multiplyScalar(0.5).add(new THREE.Vector3(0, 0, -0.9)).normalize(), 0.0, 0.78, 6);
+    raio(new RegExp('DEF-forearm' + l + '$'), new RegExp('DEF-hand' + l + '$'), out.clone().add(new THREE.Vector3(0, 0, 0.4)).normalize(), 0.1, 0.7, 4, 0.3, false);
+    raio(new RegExp('DEF-shoulder' + l + '$'), new RegExp('DEF-upper_arm' + l + '$'), new THREE.Vector3(0, 1, -0.3).normalize(), 0.15, 0.95, 4, 0.35, false);
+    raio(/DEF-spine002$/, /DEF-spine003$/, out.clone().add(new THREE.Vector3(0, 0, -0.35)).normalize(), -0.6, 0.9, 6, 0.25);
+  }
+  { const sp = osso(/DEF-spine001$/); if (sp) raio(/DEF-spine001$/, /DEF-spine002$/, new THREE.Vector3(-0.55, 0, -0.85).normalize(), 0.1, 1.2, 4, 0.22, false); }
+  // calça: perna direita (lado esquerdo de quem olha) com raios na coxa e na canela; perna esquerda com um raio junto do bolso
+  raio(/DEF-thighR$/, /DEF-shinR$/, new THREE.Vector3(-0.35, 0, -0.95).normalize(), 0.02, 0.42, 5, 0.25);
+  raio(/DEF-shinR$/, /DEF-footR$/, new THREE.Vector3(0.75, 0, -0.65).normalize(), 0.05, 0.8, 6, 0.28);
+  raio(/DEF-thighR$/, /DEF-shinR$/, new THREE.Vector3(1, 0, -0.2).normalize(), 0.55, 0.95, 4, 0.25, false);
+  raio(/DEF-thighL$/, /DEF-shinL$/, new THREE.Vector3(-1, 0, -0.35).normalize(), 0.1, 0.35, 3, 0.25, false);
+  // bolsos cargo nas coxas, com lapela; o da coxa direita leva o F
+  for (const l of ['L', 'R']) { const th = osso(new RegExp('DEF-thigh' + l + '$')), sh = osso(new RegExp('DEF-shin' + l + '$')); if (!th || !sh) continue;
+    const a0 = wp(th), a1 = wp(sh), ax = a1.clone().sub(a0), L = ax.length(); ax.normalize(); const o = fora(th).add(new THREE.Vector3(0, 0, -0.75)).normalize(), X = o.clone().addScaledVector(ax, -o.dot(ax)).normalize(), Y = ax.clone().negate(), Z = new THREE.Vector3().crossVectors(X, Y);
+    const V = vertsOsso(sk, new RegExp('DEF-thigh' + l + '$')).pts; let rr = 0; const cpt = a0.clone().addScaledVector(ax, 0.5 * L); for (const p of V) { const d = p.clone().sub(cpt); if (Math.abs(d.dot(ax)) < 0.06) rr = Math.max(rr, d.dot(X)); }
+    const c = cpt.clone().addScaledVector(X, rr + 0.012); const [q] = base(X, Y, Z, c);
+    const bolso = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.15, 0.13), preto); bolso.position.copy(c); bolso.quaternion.copy(q); prende(bolso, th);
+    const lap = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, 0.138), rib); lap.position.copy(c).addScaledVector(Y, 0.062).addScaledVector(X, 0.004); lap.quaternion.copy(q); prende(lap, th);
+    if (l === 'R') { const [q2] = base(Z.clone().negate(), Y, X); const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.075), decal(texWF('F'))); fm.position.copy(c).addScaledVector(X, 0.0165).addScaledVector(Y, -0.015); fm.quaternion.copy(q2); prende(fm, th); } }
+  // cabeça: boné preto com a aba para trás e o F na frente, olhos e sobrancelhas
+  const H = caixaOsso(sk, /DEF-head$/);
+  if (H.osso) { const { c, s } = H, rx = s.x * 0.58, rz = s.z * 0.55, ry = s.y * 0.3, topo = c.y + s.y * 0.17; window.__cabMed = [s.x, s.y, s.z, c.y];
+    const HV = vertsOsso(sk, /DEF-head$/).pts;
+    M(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), preto, c.x, topo, c.z + rz * 0.02, H.osso).scale.set(rx, ry, rz);
+    M(new THREE.CylinderGeometry(1, 1.01, 1, 28, 1, true), preto, c.x, topo - s.y * 0.05, c.z + rz * 0.02, H.osso).scale.set(rx * 1.005, s.y * 0.1, rz * 1.005);
+    M(new THREE.CylinderGeometry(1, 1, 0.006, 22, 1, false, -Math.PI / 2, Math.PI), preto, c.x, topo - s.y * 0.08, c.z + rz * 0.95, H.osso, -0.18, 0, 0).scale.set(rx * 0.9, 1, rz * 0.72); // aba para trás
+    M(new THREE.SphereGeometry(0.009, 8, 6), preto, c.x, topo + ry * 0.98, c.z + rz * 0.02, H.osso);
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(rx * 0.55, rx * 0.55), decal(texWF('F'))); fm.position.set(c.x, topo + ry * 0.45, c.z - rz * 0.9); fm.rotation.set(-0.75, Math.PI, 0); prende(fm, H.osso);
+    // olhos (branco e íris escura), sobrancelhas e boca, colados na frente do rosto
+    const frente = (x, y, jan = 0.018) => { let z = 1e9; for (const p of HV) if (Math.abs(p.x - x) < jan && Math.abs(p.y - y) < jan && p.z < z) z = p.z; return z > 1e8 ? c.z - s.z * 0.5 : z; };
+    const ye = c.y - s.y * 0.02, branco2 = new THREE.MeshStandardMaterial({ color: '#f4f1ec', roughness: 0.3 }), sobr = new THREE.MeshStandardMaterial({ color: '#1d1611', roughness: 1 });
+    for (const sx of [-1, 1]) { const xe = c.x + sx * s.x * 0.2, ze = frente(xe, ye);
+      M(new THREE.SphereGeometry(0.0092, 12, 8), branco2, xe, ye, ze + 0.0035, H.osso).scale.set(1.3, 0.62, 0.45);
+      M(new THREE.SphereGeometry(0.0052, 10, 8), olhoM, xe + sx * -0.001, ye, ze - 0.0008, H.osso).scale.set(1, 1, 0.45);
+      M(new THREE.BoxGeometry(0.03, 0.0055, 0.008), sobr, xe, ye + 0.022, frente(xe, ye + 0.022) - 0.001, H.osso, 0, 0, sx * -0.1); }
+    M(new THREE.BoxGeometry(0.03, 0.004, 0.006), new THREE.MeshStandardMaterial({ color: '#9c5f52', roughness: 0.8 }), c.x, c.y - s.y * 0.2, frente(c.x, c.y - s.y * 0.2, 0.02) - 0.001, H.osso); }
+  // capuz caído nas costas e o cordão branco na frente
+  const N = caixaOsso(sk, /DEF-neck$/), T = caixaOsso(sk, /DEF-spine003$/);
+  if (N.osso && T.osso) { const R0 = Math.min(0.085, Math.max(N.s.x, N.s.z) * 0.62), yb = N.box.min.y + 0.01; window.__pescMed = [N.s.x, N.s.y, N.s.z];
+    const tor = M(new THREE.TorusGeometry(R0, 0.026, 10, 26, Math.PI * 1.3), rib, N.c.x, yb, N.c.z + 0.01, T.osso, Math.PI / 2, 0, -Math.PI * 0.15); tor.scale.set(1.25, 1.05, 1);
+    const cap = M(new THREE.SphereGeometry(0.12, 18, 10), preto, T.c.x, T.box.max.y - 0.07, T.box.max.z - 0.02, T.osso); cap.scale.set(1.15, 0.85, 0.42);
+    for (const sx of [-1, 1]) { M(new THREE.CylinderGeometry(0.0042, 0.0042, 0.1, 6), cordao, N.c.x + sx * 0.032, yb - 0.06, T.box.min.z + 0.002, T.osso, 0.15, 0, 0); M(new THREE.CylinderGeometry(0.0058, 0.0058, 0.02, 6), cordao, N.c.x + sx * 0.032, yb - 0.115, T.box.min.z - 0.006, T.osso, 0.15, 0, 0); } }
+  // marca do compasso WF ENGENHARIA no peito, colada no moletom
+  if (T.osso) { const V = vertsOsso(sk, /DEF-(spine|hips|neck)/).pts, w = 0.24, hh = 0.24, cx = T.c.x, cy = (N.osso ? N.box.min.y : T.box.max.y) - 0.175, n = 14, g = new THREE.PlaneGeometry(w, hh, n, n), P = g.getAttribute('position');
+    for (let i = 0; i < P.count; i++) { const x = cx - P.getX(i), y = cy + P.getY(i); let z = 1e9; for (const p of V) if (p.z < T.c.z - 0.02 && Math.abs(p.x - x) < 0.09 && Math.abs(p.y - y) < 0.07 && p.z < z) z = p.z; if (z > 1e8) z = T.box.min.z; /* só a frente do peito */ P.setXYZ(i, x, y, z - 0.016); }
+    g.computeVertexNormals(); const lg = new THREE.Mesh(g, decal(texWF('logo'))); lg.material.side = THREE.DoubleSide; prende(lg, T.osso); }
+  // luvas sem dedos: tira no punho e protetor nas costas da mão
+  for (const l of ['L', 'R']) { const hd = osso(new RegExp('DEF-hand' + l + '$')), fa = osso(new RegExp('DEF-forearm' + l + '$')); if (!hd || !fa) continue; const B = caixaOsso(sk, new RegExp('DEF-hand' + l + '$'));
+    const a = wp(fa), b = wp(hd), ax = b.clone().sub(a).normalize(), X = new THREE.Vector3(0, 0, 1).cross(ax).normalize(), Z = new THREE.Vector3().crossVectors(X, ax); const [q] = base(X, ax, Z);
+    const an = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.042, 0.035, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.6, side: THREE.DoubleSide })); an.position.copy(b).addScaledVector(ax, -0.005); an.quaternion.copy(q); prende(an, hd);
+    if (!B.box.isEmpty()) { const pd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.018), new THREE.MeshStandardMaterial({ color: '#202124', roughness: 0.5 })); pd.position.copy(B.c).addScaledVector(ax, 0.01); pd.quaternion.copy(q); pd.translateZ(B.s.z * 0.5); prende(pd, hd); } }
+  // tênis cano alto: colarinho branco com borda azul e o F na lingueta
+  for (const l of ['L', 'R']) { const sh = osso(new RegExp('DEF-shin' + l + '$')), ft = osso(new RegExp('DEF-foot' + l + '$')); if (!sh || !ft) continue;
+    const pa = wp(ft), V = vertsOsso(sk, new RegExp('DEF-shin' + l + '$')).pts; let rr = 0; for (const p of V) if (Math.abs(p.y - (pa.y + 0.06)) < 0.03) rr = Math.max(rr, Math.hypot(p.x - pa.x, p.z - pa.z)); rr = Math.max(rr, 0.045);
+    const col = M(new THREE.CylinderGeometry(rr + 0.012, rr + 0.016, 0.09, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#f3f4f6', roughness: 0.55, side: THREE.DoubleSide }), pa.x, pa.y + 0.03, pa.z, sh);
+    M(new THREE.TorusGeometry(rr + 0.013, 0.007, 6, 20), azul, pa.x, pa.y + 0.075, pa.z, sh, Math.PI / 2, 0, 0);
+    const lg = M(new THREE.BoxGeometry(0.05, 0.075, 0.012), new THREE.MeshStandardMaterial({ color: '#f3f4f6', roughness: 0.55 }), pa.x, pa.y + 0.04, pa.z - rr - 0.016, sh, -0.25, 0, 0);
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshBasicMaterial({ map: texWF('F'), color: '#1d2f8f', transparent: true, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false })); fm.position.set(pa.x, pa.y + 0.05, pa.z - rr - 0.0235); fm.rotation.set(-0.25, Math.PI, 0); prende(fm, sh);
+    for (let k = 0; k < 3; k++) M(new THREE.BoxGeometry(0.04, 0.006, 0.006), azul, pa.x, pa.y - 0.005 - k * 0.018, pa.z - rr - 0.03 - k * 0.022, ft, -0.5, 0, 0); }
+  return grupos;
+}
 function vesteEngenheiro(sk) { // medido com o boneco na origem: frente = -Z, lado direito dele = +X
   const grupos = [], M = (geo, mat, x, y, z, osso, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; scene.add(m); osso.attach(m); grupos.push(m); return m; };
   const preto = new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.7 }), amarelo = new THREE.MeshStandardMaterial({ color: '#f2c200', roughness: 0.5 });
@@ -1566,10 +1674,17 @@ function vesteEngenheiro(sk) { // medido com o boneco na origem: frente = -Z, la
 }
 // personagens: o engenheiro WF (padrão) e o menino WF (original nosso: camiseta branca, bermuda azul-marinho, tênis vermelho e boné azul de aba dourada)
 const ESTILOS = {
-  adulto: { PELE: '#bf8660', CAMISA: '#151618', CALCA: '#1a1b1e', TENIS: '#111214', LUVA: '#121212', AMARELO: '#f2c200', engenheiro: true, bermuda: false, alt: 1, cabeca: 1, bone: '#ffc928', aba: '#ffc928' },
+  // 22/12/2026 (Eng. Willian: "eu quero que o meu bonequinho fique igual ele... tem que ser um só"): o personagem WF de moletom preto com raios azuis
+  adulto: { PELE: '#efcbb0', CAMISA: '#121316', CALCA: '#16171a', TENIS: '#f3f4f6', LUVA: '#0d0d0f', RIB: '#25272c', CABELO: '#1f1712', AZUL: '#2448d8', wf: true, bermuda: false, alt: 1, cabeca: 1, bone: '#111214', aba: '#111214' },
   menino: { PELE: '#e2b48e', CAMISA: '#f3f5f7', CALCA: '#1f3a6b', TENIS: '#d64534', bermuda: true, alt: 0.74, cabeca: 1.3, bone: '#14284f', aba: '#d9a62a' }
 };
-let estiloHeroi = (() => { try { return localStorage.getItem('wf_pers2') === 'menino' ? 'menino' : 'adulto'; } catch (e) { return 'adulto'; } })();
+let estiloHeroi = 'adulto'; // um personagem só
+const WFH = { bainha: 0.535 };
+function wfMed(o, re) { const g = o.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), pos = g.getAttribute('position'), v = new THREE.Vector3(), bb = new THREE.Box3(), bn = o.skeleton.bones;
+  for (let i = 0; i < pos.count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const wk = gc(sw, i, k); if (wk > w) { w = wk; b = gc(si, i, k); } } if (re.test(bn[b]?.name || '')) { v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); bb.expandByPoint(v); } }
+  const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()); return { x0: bb.min.x, y0: bb.min.y, z0: bb.min.z, sx: sz.x || 1, sy: sz.y || 1, sz: sz.z || 1, cx: c.x }; }
+function wfCab(o) { o.userData.wfCab = o.userData.wfCab || wfMed(o, /head/); return o.userData.wfCab; }
+function wfPe(o, b, l) { const k = 'wfPe' + l; o.userData[k] = o.userData[k] || wfMed(o, new RegExp('(foot|toe)' + l + '$')); return o.userData[k]; }
 function pintaHeroi(o, est = estiloHeroi) {
   const g = o.geometry, si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), n = g.getAttribute('position').count, cor = new Float32Array(n * 3), c = new THREE.Color();
   const E = ESTILOS[est], PELE = E.PELE, CAMISA = E.CAMISA, CALCA = E.CALCA, TENIS = E.TENIS, pos = g.getAttribute('position');
@@ -1579,7 +1694,21 @@ function pintaHeroi(o, est = estiloHeroi) {
   for (let i = 0; i < n; i++) {
     let b = 0, w = -1; for (let k = 0; k < 4; k++) { const wk = gc(sw, i, k); if (wk > w) { w = wk; b = gc(si, i, k); } }
     const nm = o.skeleton.bones[b]?.name || '';
-    if (E.engenheiro) { vb.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); const h = (vb.y - y0) / yh; let cor = CAMISA;
+    if (E.wf) { vb.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); const h = (vb.y - y0) / yh, PRE = CAMISA; let cor = PRE;
+      const tOsso = (re) => { const fb = filho(b, re); if (fb < 0) return 0.5; const A = osBind[b], B = osBind[fb], ab = B.clone().sub(A), L2 = ab.lengthSq() || 1; return vb.clone().sub(A).dot(ab) / L2; };
+      if (/head/.test(nm)) { const H = wfCab(o, est), ry = (vb.y - H.y0) / H.sy, rz = (vb.z - H.z0) / H.sz; cor = (ry > 0.8 || (ry > 0.42 && rz < 0.5) || (ry > 0.55 && Math.abs(vb.x - H.cx) > H.sx * 0.42 && rz < 0.75)) ? E.CABELO : PELE; }
+      else if (/neck/.test(nm)) cor = PELE;
+      else if (/f_|thumb/.test(nm)) cor = /01/.test(nm) ? E.LUVA : PELE;
+      else if (/hand/.test(nm)) cor = E.LUVA;
+      else if (/forearm/.test(nm)) { const t = tOsso(/hand/); cor = t > 0.9 ? E.LUVA : t > 0.8 ? E.RIB : PRE; }
+      else if (/hips/.test(nm)) cor = h > WFH.bainha + 0.02 ? PRE : h > WFH.bainha ? E.RIB : CALCA;
+      else if (/spine|shoulder|upper_arm/.test(nm)) cor = PRE;
+      else if (/thigh/.test(nm)) cor = CALCA;
+      else if (/shin/.test(nm)) { const t = tOsso(/foot/); cor = t > 0.9 ? E.RIB : CALCA; }
+      else if (/foot|toe/.test(nm)) { const F = wfPe(o, b, /L$/.test(nm) ? 'L' : 'R'), u = (vb.z - F.z0) / F.sz, hf = (vb.y - F.y0) / F.sy, lado = Math.abs(vb.x - F.cx) / (F.sx / 2);
+        cor = E.TENIS; if (hf < 0.1) cor = '#f7f7f7'; else if (hf < 0.16) cor = E.AZUL; else if (u < 0.24) cor = E.AZUL; else if (lado > 0.55 && u > 0.3 && u < 0.72 && hf > 0.22 && hf < 0.62) cor = E.AZUL; else if (lado < 0.35 && u > 0.42 && u < 0.78 && hf > 0.6) cor = E.AZUL; }
+      c.set(cor).convertSRGBToLinear(); }
+    else if (E.engenheiro) { vb.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix); const h = (vb.y - y0) / yh; let cor = CAMISA;
       if (/hand|f_|thumb/.test(nm)) cor = E.LUVA;
       else if (/forearm/.test(nm)) cor = h > 0 && /forearm/.test(nm) ? PELE : PELE;
       else if (/upper_arm|upperarm/.test(nm)) { const fb = filho(b, /forearm/i), L = fb >= 0 ? osBind[b].distanceTo(osBind[fb]) : 0.3, t = vb.distanceTo(osBind[b]) / L; cor = t < 0.48 ? CAMISA : t < 0.56 ? E.AMARELO : PELE; }
@@ -1595,13 +1724,13 @@ function pintaHeroi(o, est = estiloHeroi) {
 }
 function vestir(est) { // troca de personagem sem recarregar
   estiloHeroi = est; try { localStorage.setItem('wf_pers2', est); } catch (e) {}
-  const b = document.getElementById('bPers'); if (b) b.textContent = 'Personagem: ' + (est === 'menino' ? 'Menino WF' : 'Engenheiro WF');
+
   if (!anim || !anim.m) return; const E = ESTILOS[est];
   for (const o of anim.sk) pintaHeroi(o, est);
   anim.m.scale.setScalar(anim.k * E.alt); anim.m.position.copy(anim.pos0).multiplyScalar(E.alt);
   if (anim.cab) anim.cab.scale.setScalar(E.cabeca);
   if (anim.capM) { anim.capM.color.set(E.bone); anim.abaM.color.set(E.aba); }
-  if (anim.capG) anim.capG.visible = !E.engenheiro; (anim.acess || []).forEach(g => { g.visible = !!E.engenheiro; });
+  if (anim.capG) anim.capG.visible = !E.engenheiro && !E.wf; (anim.acess || []).forEach(g => { g.visible = !!(E.engenheiro || E.wf); });
 }
 async function vesteHeroi() {
   try {
@@ -1632,7 +1761,7 @@ async function vesteHeroi() {
         window.__heroiMed = { altura: +(box.max.y - box.min.y).toFixed(3), k: +k.toFixed(4), cab: [ct.x, ct.y, ct.z].map(n => +n.toFixed(2)) };
       }
     }
-    const acess = vesteEngenheiro(sk);
+    const acess = ESTILOS[estiloHeroi].wf ? vesteWF(sk, m) : vesteEngenheiro(sk);
     // velocidade natural de cada passo (para o pé não escorregar): mede quanto o pé anda para trás em um ciclo
     const vClip = {}, pe = (() => { let p = null; m.traverse(o => { if (o.isBone && /foot\.?L$/i.test(o.name)) p = o; }); return p; })(), vp = new THREE.Vector3();
     if (pe) for (const nm of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Crouch_Fwd_Loop']) { const a = acts[nm]; if (!a) continue; mixer.stopAllAction(); a.reset().play(); let z0 = 1e9, z1 = -1e9; const d = a.getClip().duration;
@@ -1677,7 +1806,7 @@ const pl = { x: 0, y: 0, z: 0, vz: 0, dir: 0, vel: 0, chao: true, para: false, f
 function agachar(v) { pl.agacha = v === undefined ? !pl.agacha : v; const b = document.getElementById('agacha'); if (b) b.classList.toggle('on', pl.agacha); }
 let pularPedido = false;
 const olhar = new THREE.Vector3(); let PISO_VIEW = 0.15, PD_VIEW = 2.8, fantasmaV = 1;
-function fantasma(o) { if (!heroi || Math.abs(o - fantasmaV) < 0.02) return; fantasmaV = o; const pq = new Set(); paraG?.traverse(m => pq.add(m)); heroi.traverse(m => { if (m.isMesh && m.material && !pq.has(m)) { m.material.transparent = o < 1; m.material.opacity = o; m.material.depthWrite = o >= 1; } }); }
+function fantasma(o) { if (!heroi || Math.abs(o - fantasmaV) < 0.02) return; fantasmaV = o; const pq = new Set(); paraG?.traverse(m => pq.add(m)); heroi.traverse(m => { if (m.isMesh && m.material && !pq.has(m)) { const M0 = m.material, b0 = M0.userData.b0 || (M0.userData.b0 = { t: M0.transparent, o: M0.opacity, d: M0.depthWrite }); M0.transparent = b0.t || o < 1; M0.opacity = b0.o * o; M0.depthWrite = b0.d && o >= 1; } }); } // decalques e brilho dos raios guardam o próprio jeito
 let voltaCam = false, ultimoArraste = 0, heroi, modo = '3p', yaw = 0, pitch = 0.2, dist = 5.0, dCam = 5.0, correr = false;
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space' && !e.repeat) pularPedido = true; if (e.code === 'KeyP' && !e.repeat) paraquedas(); if (e.code === 'KeyC' && !e.repeat) agachar(); });
@@ -1726,7 +1855,7 @@ $('bLuz').onclick = () => aplicaLuz(luzModo === 'tarde' ? 'dia' : luzModo === 'd
 $('iDia').onclick = () => aplicaLuz('dia'); $('iTarde').onclick = () => aplicaLuz('tarde'); $('iNoite').onclick = () => aplicaLuz('noite');
 $('iChuva').onclick = () => { chuvaOn = !chuvaOn; if (chuvaOn && !CHUVA) CHUVA = chuvaCria(); aplicaLuz(luzModo); };
 $('i360').onclick = () => { if (modo === 'orb') $('bJogo').click(); else $('bOrb').click(); }; $('iTop').onclick = () => { if (modo === 'orb') { modo = '3p'; } modo = modo === 'top' ? '3p' : 'top'; atualizaModo(); };
-$('bPers').onclick = () => vestir(estiloHeroi === 'menino' ? 'adulto' : 'menino');
+
 $('bMov').onclick = () => { comMoveis = !comMoveis; $('bMov').classList.toggle('on', comMoveis); if (moveisG) moveisG.visible = comMoveis; };
 const marcaCorrer = () => { bRun.classList.toggle('on', correr); $('corre').classList.toggle('on', correr); }; bRun.onclick = () => { correr = !correr; marcaCorrer(); };
 $('corre').addEventListener('pointerdown', e => { e.preventDefault(); correr = !correr; marcaCorrer(); });
@@ -2007,9 +2136,14 @@ function motoEsportiva(g, R) {
   // piloto: só aparece quando você está pilotando
   const pt = R.piloto = new THREE.Group(); pt.visible = false; g.add(pt);
   const tr = caixa(0.34, 0.52, 0.24, M.roupa, 0, 1.22, 0.02, -0.8, pt);
-  const cp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), M.capacete); cp.position.set(0, 1.42, -0.24); pt.add(cp); caixa(0.21, 0.07, 0.05, M.vidro, 0, 1.43, -0.37, 0, pt);
+  // o piloto é o personagem WF: cabeça com boné preto para trás, moletom preto com raios azuis e tênis branco e azul
+  const pele = new THREE.MeshStandardMaterial({ color: '#efcbb0', roughness: 0.7 }), cab = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), pele); cab.scale.set(0.9, 1.1, 1); cab.position.set(0, 1.42, -0.24); pt.add(cab);
+  const bn = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.roupa); bn.scale.set(0.95, 0.72, 1.05); bn.position.set(0, 1.46, -0.24); pt.add(bn);
+  const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.006, 16, 1, false, -Math.PI / 2, Math.PI), M.roupa); ab.position.set(0, 1.45, -0.15); ab.rotation.x = -0.2; pt.add(ab);
+  const raioM = new THREE.MeshBasicMaterial({ color: '#7fbfff' }); for (const sx of [-1, 1]) { const pts = [[sx * 0.21, 1.3, -0.14], [sx * 0.235, 1.22, -0.24], [sx * 0.22, 1.18, -0.3], [sx * 0.25, 1.1, -0.4]].map(v => new THREE.Vector3(...v)); const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 16, 0.006, 5), raioM); pt.add(tb); }
+  { const mt = new THREE.MeshStandardMaterial({ color: '#f3f4f6', roughness: 0.5 }); for (const sx of [-1, 1]) caixa(0.1, 0.09, 0.22, mt, sx * 0.17, 0.48, 0.11, 0, pt); }
   for (const sx of [-1, 1]) { cil([sx * 0.18, 1.33, -0.12], [sx * 0.27, 1.04, -0.48], 0.045, M.roupa, pt); cil([sx * 0.12, 0.98, 0.22], [sx * 0.19, 0.86, -0.14], 0.06, M.roupa, pt);
-    cil([sx * 0.19, 0.86, -0.14], [sx * 0.17, 0.5, 0.16], 0.05, M.roupa, pt); caixa(0.09, 0.08, 0.2, M.preto, sx * 0.17, 0.47, 0.12, 0, pt); }
+    cil([sx * 0.19, 0.86, -0.14], [sx * 0.17, 0.5, 0.16], 0.05, M.roupa, pt); }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // farol, brilho e nitro
   R.luz = []; R.fogo = []; R.farol = false;
@@ -2323,7 +2457,7 @@ function frame(t) {
   if ((qps.k = (qps.k || 0) + 1) % 3 === 0) desenharMapa();
   rotulo();
   if (window.__camFix) { const f = window.__camFix; camera.position.set(...f.p); camera.lookAt(...f.l); heroi.visible = true; }
-  chuvaPasso(dt); ceuMat.uniforms.tempo.value = t / 1000;
+  chuvaPasso(dt); ceuMat.uniforms.tempo.value = t / 1000; if (window.__raioMat) { const R0 = window.__raioMat, base = 0.42 + 0.14 * Math.sin(t / 380) + 0.06 * Math.sin(t / 97); if (R0.userData.b0) R0.userData.b0.o = base; R0.opacity = base * (fantasmaV ?? 1); } // raios do moletom brilham de leve
   if (AO.on && AO.comp) { ceuMat.uniforms.lin.value = 1; AO.comp.render(dt); } else { ceuMat.uniforms.lin.value = 0; renderer.render(scene, camera); } if (GRAV.on && GRAV.track) { const tq = performance.now(); if (tq - GRAV.ult >= 31) { GRAV.ult = tq; try { GRAV.track.requestFrame(); } catch (e) {} } } requestAnimationFrame(frame);
 }
 // 22/12/2026 (Eng. Willian: o render mais top): sombra suave nos cantos e encontros (oclusão de ambiente, GTAO). No computador fica ligada;
