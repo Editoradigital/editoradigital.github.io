@@ -802,6 +802,18 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     const el = $('#leitot'); if (el) el.textContent = '· ' + br(t) + ' m²';
   }
   document.addEventListener('input', ev => { if (ev.target.form?.id === 'leiform') leituraTotal(); });
+  document.addEventListener('change', async ev => {
+    const inp = ev.target.closest && ev.target.closest('[data-dxfvolta]'); if (!inp || !inp.files || !inp.files[0]) return;
+    const f = inp.files[0], msg = $('#dxfmsg'), dizer = t => { if (msg) msg.textContent = t; };
+    if (!/\.dxf$/i.test(f.name)) { inp.value = ''; return dizer('Esse arquivo não é DXF. No AutoCAD, use Salvar como > DXF (o site não lê o DWG).'); }
+    if (f.size > 12e6) { inp.value = ''; return dizer('O DXF passou de 12 MB. Apague o que não é da planta e salve de novo.'); }
+    dizer('Lendo a planta corrigida…');
+    try { const txt = await f.text(); const { data, error } = await sb.functions.invoke('dxf-volta', { body: { pedido: inp.dataset.dxfvolta, dxf: txt } });
+      if (error || data?.error) { let m = data?.error; try { m = m || (await error.context.json()).error; } catch { } throw new Error(m || 'Não consegui ler o DXF agora.'); }
+      aviso(`Planta corrigida lida: ${data.achados} de ${data.total} cômodos e ${data.vaos} portas, vãos e janelas.${data.mudou && data.mudou.length ? ' Mudou: ' + data.mudou.join(', ') + '.' : ''}${data.avisos && data.avisos.length ? ' ' + data.avisos.join(' ') : ''} O projeto foi gerado de novo.`);
+      render(); }
+    catch (x) { dizer(x.message); inp.value = ''; }
+  });
   document.addEventListener('submit', async ev => {
     if (ev.target.id !== 'leiform') return; ev.preventDefault();
     const l = leituraLer(); if (!l) return;
@@ -904,12 +916,15 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     }
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2"><a class="bt bt-p" href="passeio.html?v=20&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=20&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
+    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=20&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=20&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 3D realista pelo Gemini (teste do dono, pedido do Eng. Willian em 16/12/2026). O servidor desenha só a geometria do 3D (sem nome,
   // CPF ou endereço), aqui vira PNG e o Gemini devolve a mesma casa com cara de foto. O cliente ainda não vê esta caixa.
+  const R3D_LIGADO = false;
   async function r3dIni(id) {
+    // 22/12/2026 (Eng. Willian: "não tá dando certo, fala que o Gemini limitou"): fica escondido até ele trazer uma chave paga
+    if (!R3D_LIGADO) return;
     if (!(await souAdm()) || COMOCLI === id || $('#r3d')) return;
     const box = $('#projcf'); if (!box) return;
     box.insertAdjacentHTML('afterend', `<section class="cx" id="r3d" style="margin-top:14px"><h2 style="margin-top:0">3D realista (teste, só você vê)</h2>
@@ -1037,7 +1052,7 @@ ${normaBox(Lx)}
       secs.find(e => e.querySelector('[data-final],[data-baixa]'))].filter((e, i, a) => e && a.indexOf(e) === i);
     let ref = cab; for (const e of prin) { if (ref) { ref.after(e); ref = e; } }
     for (const e of secs) {
-      if (e === cab || prin.includes(e) || e.classList.contains('vcli') || e.id === 'rascadm' || e.id === 'excluir') continue;
+      if (e === cab || prin.includes(e) || e.classList.contains('vcli') || e.id === 'rascadm' || e.id === 'excluir' || e.id === 'dxfvolta') continue;
       if (e.id === 'leitura' && (e.hidden || e.querySelector('.lei-load, #leiform'))) continue;
       if (e.id === 'norma') { sanfona(e, 'O que ajustamos pela lei de Rio Verde'); continue; }
       sanfona(e);
@@ -1093,7 +1108,9 @@ ${artHtml(p, c)}
     // 21/12/2026 (Eng. Willian: "lá no final, esteja o botão também de excluir projeto ... Eu excluo pessoalmente"): só o dono vê;
     // apaga só este pedido (com as fotos e o 3D dele), depois de confirmar
     const excl = adm ? `<section class="cx" id="excluir"><h2>Excluir projeto</h2><p class="mut peq" style="margin:0 0 10px">Apaga só este pedido do site, com o rascunho e as fotos dele. Não tem como desfazer.</p><button class="bt" style="background:#b42318;color:#fff;border-color:#b42318" data-excluir="${esc(p.id)}" data-pago="${p.pago_em ? 1 : 0}">Excluir projeto</button></section>` : '';
-    return vcli + cab + rasc + corpo + excl + '<p><a href="#/meus">Meus projetos</a></p>';
+    // 22/12/2026 (Eng. Willian: "baixar, arrumar a planta no AutoCAD, anexar de novo e o site gerar de novo de forma certa"): só o dono vê
+    const dxfv = adm ? `<section class="cx" id="dxfvolta"><h2>Anexar planta corrigida (DXF)</h2><p class="mut peq" style="margin:0 0 10px">Baixe o DXF, arrume a planta no AutoCAD sem tirar ela do lugar na folha, deixe o nome de cada cômodo escrito dentro dele e salve como DXF (Salvar como &gt; DXF). O site lê as paredes, as portas e as janelas e gera a folha, a fachada e o 3D de novo.</p><label class="bt" style="cursor:pointer">Escolher o DXF corrigido<input type="file" accept=".dxf" data-dxfvolta="${esc(p.id)}" style="display:none"></label><p class="mut peq" id="dxfmsg" style="margin:8px 0 0"></p></section>` : '';
+    return vcli + cab + rasc + corpo + dxfv + excl + '<p><a href="#/meus">Meus projetos</a></p>';
   };
   function vigiar(id) {
     if (vigia) clearInterval(vigia); let n = 0;
