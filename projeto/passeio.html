@@ -21,13 +21,14 @@ canvas#c,#joy,#jump,#agacha,#bar,#map{touch-action:none;-webkit-touch-callout:no
 #bar #bOrb,#bar #bJogo{background:var(--blue);border-color:#9fc0ff}
 #bar #bMenu{width:38px;justify-content:center;padding:0;font-size:18px}
 #bar #bSom{width:38px;justify-content:center;padding:0;font-size:15px;opacity:.85}
-#info{left:10px;top:104px;max-width:calc(100% - 150px)}
+#info{left:10px;top:54px;max-width:calc(100% - 150px)}
 #room{display:inline-block;background:var(--panel);padding:3px 9px;border-radius:8px;font-weight:800;font-size:13px;backdrop-filter:blur(4px)}
 #room small{display:none}
 #check{margin-top:5px;font-size:11px;background:var(--panel);padding:3px 8px;border-radius:8px;display:none}
 body.orb #check{display:inline-block}
-#icones{left:10px;top:54px;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;pointer-events:auto;max-width:calc(100% - 150px)}#icones button{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff44;background:var(--panel);color:#fff;font:700 10px Overpass,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;backdrop-filter:blur(4px)}#icones button b{font-size:16px;line-height:1}#icones button.on{background:var(--blue);border-color:#9fc0ff}@media (orientation:landscape) and (max-height:520px){#icones{top:124px;flex-direction:row}#icones button{width:44px;height:40px}}body.girado #icones{top:124px;flex-direction:row}body.girado #icones button{width:44px;height:40px}
-@media (max-width:520px){#icones{max-width:calc(100% - 138px)}#icones button{width:38px;height:40px;font-size:9px}#info{top:100px}}
+/* 22/12/2026 (Eng. Willian: "esses ícones eu queria lá em cima"): Dia, Tarde, Noite, Chuva, 360° e De cima ficam na barra do topo, na mesma linha do título, menores, sem tampar a cena (deitado e em pé) */
+#bar h1{flex:0 1 auto;min-width:0}#icones{display:flex;flex:1 1 auto;justify-content:center;align-items:center;gap:4px;min-width:0;overflow:hidden;pointer-events:auto}#bar #icones button{height:32px;width:auto;padding:0 8px;border-radius:9px;font:700 11px Overpass,sans-serif;gap:4px;flex-direction:row;justify-content:center}#bar #icones button b{font-size:14px;line-height:1}#bar #icones button.on{background:var(--blue);border-color:#9fc0ff}@media (orientation:landscape) and (max-height:520px){#bar #icones button{height:28px;padding:0 7px}}body.girado #bar #icones button{height:28px;padding:0 7px}body.estreito #bar #icones button{width:30px;padding:0}body.estreito #bar #icones button span{display:none}body.estreito #bar #icones{gap:3px}body.mini #bar h1{display:none}body.mini #bar #icones button{width:29px}
+@media (max-width:520px){#info{top:54px}}
 #map{right:10px;top:54px;width:120px;height:120px;border-radius:12px;background:var(--panel);border:2px solid #ffffff55;backdrop-filter:blur(4px)}
 #btns{right:10px;top:54px;display:none;flex-direction:column;gap:6px;pointer-events:auto;align-items:stretch;background:rgba(10,22,32,.88);padding:8px;border-radius:12px;border:1px solid #ffffff33;z-index:5;min-width:170px}
 body.menu #btns{display:flex}
@@ -97,6 +98,7 @@ body #bar #bOrb{display:none}
 <div class="hud" id="bar">
   <a id="bVolta" href="./" hidden aria-label="Voltar ao pedido">‹ Pedido</a>
   <h1>Sua casa em 3D</h1>
+  <div id="icones"><button id="iDia" type="button" aria-label="Dia"><b>☀</b><span>Dia</span></button><button id="iTarde" type="button" aria-label="Fim de tarde"><b>◐</b><span>Tarde</span></button><button id="iNoite" type="button" aria-label="Noite"><b>☾</b><span>Noite</span></button><button id="iChuva" type="button" aria-label="Chuva"><b>☂</b><span>Chuva</span></button><button id="i360" type="button" aria-label="Ver a casa em 360 graus"><b>360°</b><span>Casa</span></button><button id="iTop" type="button" aria-label="Vista de cima"><b>▦</b><span>De cima</span></button></div>
   <button id="bOrb" type="button">Ver a casa em 360°</button>
   <button id="bJogo" type="button">Andar pela casa</button>
   <button id="bPrancha" type="button">Prancha</button>
@@ -105,7 +107,6 @@ body #bar #bOrb{display:none}
 </div>
 <div class="hud" id="info"><div id="room">Na rua<small>Ande até a porta da frente</small></div><br><div id="check"></div></div>
 <canvas class="hud" id="map" width="320" height="320"></canvas>
-<div class="hud" id="icones"><button id="iDia" type="button" aria-label="Dia"><b>☀</b>Dia</button><button id="iTarde" type="button" aria-label="Fim de tarde"><b>◐</b>Tarde</button><button id="iNoite" type="button" aria-label="Noite"><b>☾</b>Noite</button><button id="iChuva" type="button" aria-label="Chuva"><b>☂</b>Chuva</button><button id="i360" type="button" aria-label="Ver a casa em 360 graus"><b>360°</b>Casa</button><button id="iTop" type="button" aria-label="Vista de cima"><b>▦</b>De cima</button></div>
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
   <button id="bMov" type="button" class="on">Móveis</button>
@@ -1738,6 +1739,7 @@ function deitar() { if (!TOUCH) return; const el = document.documentElement, fs 
 var VW = innerWidth, VH = innerHeight, girado = false;
 function checaGiro() { const g0 = girado; girado = TOUCH && innerHeight > innerWidth; if (g0 !== girado) try { soltaTudo(); } catch (x) {} const b = document.body; b.classList.toggle('girado', girado);
   if (girado) { b.style.width = innerHeight + 'px'; b.style.height = innerWidth + 'px'; VW = innerHeight; VH = innerWidth; } else { b.style.width = b.style.height = ''; VW = innerWidth; VH = innerHeight; }
+  b.classList.toggle('estreito', VW < 760); b.classList.toggle('mini', VW < 470); // 22/12/2026: ícones do topo só com o símbolo quando a tela (já girada) é estreita
   try { resize(); } catch (e) {} }
 function lp(e) { return girado ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
 retrato.addEventListener ? retrato.addEventListener('change', checaGiro) : retrato.addListener(checaGiro);
