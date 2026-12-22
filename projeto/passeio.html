@@ -30,6 +30,8 @@ body.orb #check{display:inline-block}
 #bar h1{flex:0 1 auto;min-width:0}#icones{display:flex;flex:1 1 auto;justify-content:center;align-items:center;gap:4px;min-width:0;overflow:hidden;pointer-events:auto}#bar #icones button{height:32px;width:auto;padding:0 8px;border-radius:9px;font:700 11px Overpass,sans-serif;gap:4px;flex-direction:row;justify-content:center}#bar #icones button b{font-size:14px;line-height:1}#bar #icones button.on{background:var(--blue);border-color:#9fc0ff}@media (orientation:landscape) and (max-height:520px){#bar #icones button{height:28px;padding:0 7px}}body.girado #bar #icones button{height:28px;padding:0 7px}body.estreito #bar #icones button{width:30px;padding:0}body.estreito #bar #icones button span{display:none}body.estreito #bar #icones{gap:3px}body.mini #bar h1{display:none}body.mini #bar #icones button{width:29px}
 @media (max-width:520px){#info{top:54px}}
 #map{right:10px;top:54px;width:120px;height:120px;border-radius:12px;background:var(--panel);border:2px solid #ffffff55;backdrop-filter:blur(4px)}
+/* 22/12/2026 (Eng. Willian: "gravar a tela por 1 minuto com qualidade top"): gravação do 3D; o contador fica fora do vídeo */
+#bGrava{color:#ffd9d9!important;border-color:#ff8a8a88!important}#grav{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:10px;background:#0a1620e6;color:#fff;border:1px solid #ff6b6b;border-radius:12px;padding:6px 8px 6px 12px;font:800 14px Overpass,sans-serif}#grav[hidden],#gravFim[hidden]{display:none}#gravT::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff3b3b;margin-right:8px;animation:pisca 1s infinite}@keyframes pisca{50%{opacity:.25}}#gravPara{font:800 13px Overpass,sans-serif;color:#fff;background:#c62828;border:0;border-radius:9px;padding:6px 12px;cursor:pointer}#gravFim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;display:flex;flex-direction:column;gap:8px;background:#0a1620f2;color:#fff;border:1px solid #ffffff44;border-radius:14px;padding:14px;width:min(420px,90vw);font:600 14px Overpass,sans-serif}#gravFim small{opacity:.8}#gravFim video{width:100%;max-height:40vh;border-radius:10px;background:#000}#gravFim div{display:flex;gap:8px;flex-wrap:wrap}#gravFim button,#gravFim a{font:800 13px Overpass,sans-serif;color:#fff;background:var(--blue);border:1px solid #9fc0ff;border-radius:10px;padding:8px 12px;text-decoration:none;cursor:pointer}#gravFim #gravFecha{background:var(--panel);border-color:#ffffff44}
 #btns{right:10px;top:54px;display:none;flex-direction:column;gap:6px;pointer-events:auto;align-items:stretch;background:rgba(10,22,32,.88);padding:8px;border-radius:12px;border:1px solid #ffffff33;z-index:5;min-width:170px}
 body.menu #btns{display:flex}
 #btns button,#casas button{font:800 13px Overpass,sans-serif;color:#fff;background:#ffffff14;border:1px solid #ffffff33;border-radius:9px;min-height:38px;padding:6px 12px;cursor:pointer;text-align:left}
@@ -119,7 +121,10 @@ body #bar #bOrb{display:none}
   <button id="bTop" type="button">Vista de cima</button>
   <button id="bPara" type="button">Helicóptero</button>
   <button id="bHome" type="button">Voltar à rua</button>
+  <button id="bGrava" type="button">● Gravar vídeo (1 min)</button>
 </div>
+<div id="grav" hidden><span id="gravT">Preparando a gravação…</span><button id="gravPara" type="button">Parar</button></div>
+<div id="gravFim" hidden><b>Seu vídeo está pronto</b><small id="gravInfo"></small><video id="gravVer" playsinline controls muted></video><div><button id="gravSalva" type="button">Salvar ou compartilhar</button><a id="gravBaixa" download>Baixar</a><button id="gravFecha" type="button">Fechar</button></div></div>
 <div class="hud" id="help">Andar: W A S D ou setas · Correr: Shift · Pular: espaço · Paraquedas: P · Girar a câmera: arraste · Zoom: roda do mouse</div>
 <button id="jump" type="button">Pular</button>
 <button id="bHeli" type="button" style="display:none">Entrar</button>
@@ -516,15 +521,18 @@ function enfeitesPiscina(q, add, H, P) {
   if (q.plantas && muros.length) { // buxinhos baixos e fechados em faixa encostada no muro
     const geo = new THREE.IcosahedronGeometry(0.11, 0), mats = ['#2f6b2a', '#3a7d31', '#2a5f26', '#4a8a3a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true })), pts = [];
     let sd = 11; const r = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
-    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1;
+    // 22/12/2026 (Eng. Willian: "a planta de dentro do muro não pode passar pra fora"): o muro da frente fica dentro do lote (0 a 0,15 m),
+    // os laterais fora; as plantas começam na face de dentro do muro e nenhuma folha encosta nele
+    const face = (o, at) => o === 'h' && at < 0.05 ? 0.17 : 0.03;
+    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1, f0 = face(o, at);
       for (let u = a + 0.15; u < b - 0.1; u += 0.13) { if (q.fonte && o === 'v' && Math.abs(at - fx) < 0.1 && Math.abs(u - fonteY) < 0.55) continue; if (q.escada && u > (o === 'h' ? q.escada.x0 : q.escada.y0) - 0.2 && u < (o === 'h' ? q.escada.x1 : q.escada.y1) + 0.2 && Math.abs(at - (o === 'h' ? q.escada.y0 : q.escada.x0)) < 0.3) continue;
-        for (const v of [0.12, 0.27]) for (let k = 0; k < 2; k++) { const x = o === 'v' ? at + inc * (v + (r() - 0.5) * 0.05) : u + (r() - 0.5) * 0.06, y = o === 'v' ? u + (r() - 0.5) * 0.06 : at + inc * (v + (r() - 0.5) * 0.05);
-          if (naPiscina(x, y, -0.35)) continue; pts.push([x, y, z + 0.08 + k * 0.13 + r() * 0.05, 0.8 + r() * 0.6, (pts.length) % 4]); } } }
+        for (const v of [f0 + 0.17, f0 + 0.31]) for (let k = 0; k < 2; k++) { const x = o === 'v' ? at + inc * (v + (r() - 0.5) * 0.04) : u + (r() - 0.5) * 0.06, y = o === 'v' ? u + (r() - 0.5) * 0.06 : at + inc * (v + (r() - 0.5) * 0.04);
+          if (naPiscina(x, y, -0.35)) continue; const sc = Math.min(0.8 + r() * 0.6, (Math.abs((o === 'v' ? x : y) - at) - f0 - 0.01) / 0.11); pts.push([x, y, z + 0.08 + k * 0.13 + r() * 0.05, sc, (pts.length) % 4]); } } }
     for (let m = 0; m < 4; m++) { const lst = pts.filter(p => p[4] === m); if (!lst.length) continue; const im = new THREE.InstancedMesh(geo, mats[m], lst.length), o3 = new THREE.Object3D();
       lst.forEach((p, i) => { const [X, Z] = P(p[0], p[1]); o3.position.set(X, p[2], Z); o3.scale.setScalar(p[3]); o3.rotation.set(p[3] * 3, p[3] * 5, 0); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); }); im.castShadow = true; add(im); }
     // vasinho de concreto em volta, baixo
     const vm = new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: 0.95 });
-    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1, x0 = o === 'v' ? Math.min(at, at + inc * 0.38) : a + 0.05, x1 = o === 'v' ? Math.max(at, at + inc * 0.38) : b - 0.05, y0 = o === 'v' ? a + 0.05 : Math.min(at, at + inc * 0.38), y1 = o === 'v' ? b - 0.05 : Math.max(at, at + inc * 0.38);
+    for (const [o, at, a, b] of muros) { const inc = at < 0.05 ? 1 : -1, f0 = face(o, at), p0 = at + inc * f0, p1 = at + inc * (f0 + 0.42), x0 = o === 'v' ? Math.min(p0, p1) : a + 0.05, x1 = o === 'v' ? Math.max(p0, p1) : b - 0.05, y0 = o === 'v' ? a + 0.05 : Math.min(p0, p1), y1 = o === 'v' ? b - 0.05 : Math.max(p0, p1);
       const [X0, Z0] = P(x0, y0), [X1, Z1] = P(x1, y1); add(caixa(Math.abs(X1 - X0), 0.12, Math.abs(Z1 - Z0), vm, (X0 + X1) / 2, z + 0.06, (Z0 + Z1) / 2)); } }
   if (q.fonte) { // painel de pedra no muro, bica, arco de gotas animado caindo na água e respingo
     const sx = fx === 0 ? 1 : -1, pedra = new THREE.MeshStandardMaterial({ color: '#6f6a63', roughness: 0.85 }), [PX, PZ] = P(fx + sx * 0.08, fonteY);
@@ -1154,8 +1162,8 @@ function paisagem(fr, prof, calc, add, obst) {
       const lg = r[3] - r[1] >= r[2] - r[0]; for (let t = (lg ? r[1] : r[0]) + 0.6; t < (lg ? r[3] : r[2]) - 0.05; t += 0.6) { const [A, B] = lg ? P(r[0], t) : P(t, r[1]), [C, D] = lg ? P(r[2], t) : P(t, r[3]); const j = caixa(lg ? Math.abs(C - A) : 0.02, 0.032, lg ? 0.02 : Math.abs(D - B), jt, (A + C) / 2, 0.017, (B + D) / 2); j.castShadow = false; add(j); } } }
   const pts = []; for (let i = 0; i < (LOW ? 700 : 1800); i++) { const x = 0.2 + rnd() * (fr - 0.4), y = 0.2 + rnd() * (prof - 0.4); if (naCasaOuPiso(x, y) || naPassa(x, y, 0.15)) continue; const borda = Math.min(x, fr - x, prof - y) < 0.6; if (!borda && rnd() < 0.25) continue; const [X, Z] = P(x, y); pts.push([X, Z]); }
   tufos(add, pts);
-  const canteiro = []; if (L.cx0 > 1.0) canteiro.push([0.5, L.cx0 - 0.6]); if (fr - (L.cx0 + L.W) > 1.0) canteiro.push([L.cx0 + L.W + 0.6, fr - 0.5]);
-  for (const [a, b] of canteiro) for (let x = a; x <= b; x += 0.9) { const y = 0.5 + rnd() * 0.25; if (naPassa(x, y, 0.45) || (temFachada(L.cy0, fr) && vaoPortao(x, 0.45))) continue; const [X, Z] = P(x, y); arbusto(add, X, Z, 0.8 + rnd() * 0.35, rnd() < 0.45); obst(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 'arv', 0.7); }
+  const canteiro = []; if (L.cx0 - 0.6 > 1.05) canteiro.push([1.05, L.cx0 - 0.6]); if (fr - 1.05 > L.cx0 + L.W + 0.6) canteiro.push([L.cx0 + L.W + 0.6, fr - 1.05]); // 22/12/2026 (Eng. Willian: "a planta de dentro do muro não pode passar pra fora"): a copa não encosta no muro
+  for (const [a, b] of canteiro) for (let x = a; x <= b; x += 0.9) { const y = 0.98 + rnd() * 0.1; if (naPassa(x, y, 0.45) || (temFachada(L.cy0, fr) && vaoPortao(x, 0.45))) continue; const [X, Z] = P(x, y); arbusto(add, X, Z, 0.8 + rnd() * 0.35, rnd() < 0.45); obst(x - 0.3, y - 0.3, x + 0.3, y + 0.3, 'arv', 0.7); }
   // luzes de jardim ao longo do acesso, arandelas nos muros e palmeiras na frente
   LUZ_EMIS.length = 0; LUZ_EMIS.push(MATLAMP);
   { const yA = L.cy0 - 0.4; for (let y = 1.0; y < yA; y += 2.2) { for (const x of [L.cx0 - 0.75, L.cx0 + L.W + 0.75]) if (x > 0.3 && x < fr - 0.3 && !naPassa(x, y, 0.3)) { const [X, Z] = P(x, y); baliza(add, X, Z); obst(x - 0.08, y - 0.08, x + 0.08, y + 0.08, 'arv', 0.6); } } }
@@ -1749,7 +1757,7 @@ $('agacha').addEventListener('pointerdown', e => { e.preventDefault(); if (pl.he
 const bJump = $('jump'); bJump.addEventListener('pointerdown', e => { e.preventDefault(); pularPedido = true; subindo = true; });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => bJump.addEventListener(t, () => { subindo = false; }));
 for (const [id, k] of [['pedalA', 'a'], ['pedalF', 'f']]) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); pedal[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { pedal[k] = false; b.classList.remove('on'); }); }
-$('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else if (pl.carro) sairCarro(); else if (CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8) dirigir(); else helicoptero(true); });
+$('bHeli').addEventListener('click', e => { e.preventDefault(); if (pl.heli) { if (pl.chao) sairHeli(); } else if (pl.carro) sairCarro(); else if (veiculoPerto()) dirigir(veiculoPerto()); else helicoptero(true); });
 function atualizaModo() { { const a = document.getElementById('i360'), b = document.getElementById('iTop'); if (a) a.classList.toggle('on', modo === 'orb'); if (b) b.classList.toggle('on', modo === 'top'); } document.body.classList.toggle('orb', modo === 'orb'); if (typeof checaGiro === 'function') checaGiro(); vizG.forEach(m => m.visible = modo !== 'orb'); if (modo === 'orb') { tetos.forEach(t => t.visible = true); pitch = 0.5; dist = Math.max(lotInfo.W, lotInfo.C) * 0.75 + 8; yaw = 0.45; return; } bFp.classList.toggle('on', modo === '1p'); bTop.classList.toggle('on', modo === 'top'); tetos.forEach(t => t.visible = modo !== 'top'); if (modo === 'top') { pitch = 1.1; dist = Math.max(lotInfo.prof, lotInfo.fr) * 1.05; } else if (modo === '3p') { pitch = 0.2; dist = 5.0; } else pitch = 0; }
 function irRua() { fimPara(true); pl.x = spawn.x; pl.y = spawn.y; pl.z = alturaPiso(spawn.x, spawn.y); pl.vz = 0; pl.chao = true; pl.dir = 0; yaw = 0; modo = modo === 'top' ? '3p' : modo; atualizaModo(); }
 
@@ -1869,11 +1877,11 @@ function sairHeli() {
 }
 function botoesHeli() {
   const perto = !pl.heli && !pl.carro && H.ok && Math.hypot(pl.x - H.x, pl.y - H.y) < 4 && Math.abs(pl.z - H.z) < 1.5, b = $('bHeli');
-  const pertoCarro = !pl.heli && !pl.carro && CR.ok && Math.hypot(pl.x - CR.x, pl.y - CR.y) < 2.8 && Math.abs(pl.z - CR.z) < 1;
+  const pertoV = veiculoPerto(), pertoCarro = !!pertoV;
   document.body.classList.toggle('dirigindo', !!pl.carro);
   document.body.classList.toggle('voando', !!pl.heli);
   bJump.textContent = pl.heli ? 'Subir' : 'Pular';
-  if (b) { const tx = pl.heli ? (pl.chao && areaAPe(pl.x, pl.y) ? 'Sair' : '') : pl.carro ? (Math.abs(CR.v) < 0.6 ? 'Sair do carro' : '') : pertoCarro ? 'Dirigir' : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
+  if (b) { const tx = pl.heli ? (pl.chao && areaAPe(pl.x, pl.y) ? 'Sair' : '') : pl.carro ? (Math.abs(CR.v) < 0.6 ? (CR.tipo === 'moto' ? 'Sair da moto' : 'Sair do carro') : '') : pertoCarro ? (pertoV.tipo === 'moto' ? 'Pilotar a moto' : 'Dirigir') : (perto ? 'Entrar' : ''); b.textContent = tx; b.style.display = tx ? '' : 'none'; }
 }
 function heliPasso(dt) {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -1911,10 +1919,15 @@ function heliQuadro(dt) {
 }
 // ---------- carro da garagem: entrar, dirigir pelas ruas do bairro e estacionar onde quiser
 const pedal = { a: false, f: false };
-const CR = { x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas: [] };
+const CAR = { tipo: 'carro', x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas: [] };
+// 22/12/2026 (Eng. Willian: "na garagem tem que ter uma moto dessa também, que solta nitro e farol quando anda"): moto esportiva ao lado do carro
+const MOTO = { tipo: 'moto', x: 0, y: 0, z: 0, dir: 0, v: 0, ester: 0, gira: 0, ok: false, rodas: [], g: null };
+let CR = CAR; // o veículo em uso (ou o último usado)
+const veiculos = () => [CAR, MOTO].filter(R => R.ok);
+function veiculoPerto() { if (pl.heli || pl.carro) return null; let m = null, dm = 9; for (const R of veiculos()) { const d = Math.hypot(pl.x - R.x, pl.y - R.y), lim = R.tipo === 'moto' ? 1.8 : 2.8; if (d < lim && d < dm && Math.abs(pl.z - R.z) < 1) { dm = d; m = R; } } return m; }
 let carG = null, carrosG = [];
 function montarCarro() {
-  const L = lotInfo; CR.ok = false; CR.rodas = []; pl.carro = false; if (!L || !world) return;
+  const L = lotInfo; CR = CAR; CAR.ok = false; CAR.rodas = []; MOTO.ok = false; MOTO.rodas = []; if (MOTO.g && MOTO.g.parent) MOTO.g.parent.remove(MOTO.g); MOTO.g = null; pl.carro = false; if (!L || !world) return;
   let g0 = carrosG[0], zc = 2.15; carG = new THREE.Group(); world.add(carG);
   if (g0) { // o carro que o gerador pôs na garagem
     g0.updateMatrixWorld(true); const wp = g0.localToWorld(new THREE.Vector3(0, 0, zc)), f = new THREE.Vector3(0, 0, -1).transformDirection(g0.matrixWorld);
@@ -1925,7 +1938,8 @@ function montarCarro() {
     g0 = new THREE.Group(); carroEsportivo(g0, 4.6); zc = 2.3; CR.dir = Math.PI / 2; CR.x = L.fr / 2 + 5; CR.y = -L.calc - 1.8; CR.z = 0.02;
   }
   g0.position.set(0, 0, -zc); g0.rotation.set(0, 0, 0); g0.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.userData.roda) { o.rotation.order = 'YXZ'; CR.rodas.push([o, o.userData.roda === 'frente']); } } });
-  carG.add(g0); CR.v = 0; CR.ester = 0; CR.ok = true; posCarro(); pintaCarro(corCarro); faroisCarro();
+  carG.add(g0); CR.g = carG; CR.v = 0; CR.ester = 0; CR.ok = true; posCarro(); pintaCarro(corCarro); faroisCarro();
+  try { montarMoto(); } catch (e) { console.error('moto', e); }
 }
 // 22/12/2026 (Eng. Willian: "quando entrar nele já liga o farol... fica de farol aceso" e "sair nitro atrás, aquele fogo no escapamento")
 function faroisCarro() {
@@ -1941,29 +1955,108 @@ function faroisCarro() {
     f.visible = false; carG.add(f); CR.fogo.push(f); }
   CR.fogoLuz = new THREE.PointLight('#ff8a2a', 0, 6, 2); CR.fogoLuz.position.set(xm, 0.45, zr + 0.6); carG.add(CR.fogoLuz);
 }
-function posCarro() { carG.position.set(CR.x, CR.z, -CR.y); carG.rotation.y = -CR.dir; }
+// moto esportiva genérica (branca, carenada, rodas azuis, sem marca), frente para -z, centro no meio do entre-eixos
+function motoEsportiva(g, R) {
+  const M = { branco: new THREE.MeshPhysicalMaterial({ color: '#f4f6f8', roughness: 0.2, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    preto: new THREE.MeshStandardMaterial({ color: '#141518', roughness: 0.55, metalness: 0.3 }), banco: new THREE.MeshStandardMaterial({ color: '#0e0e10', roughness: 0.9 }),
+    pneu: new THREE.MeshStandardMaterial({ color: '#0b0b0c', roughness: 0.85 }), azul: new THREE.MeshStandardMaterial({ color: '#1f74d6', roughness: 0.3, metalness: 0.5 }),
+    prata: new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.25, metalness: 0.9 }), motor: new THREE.MeshStandardMaterial({ color: '#2a2c31', roughness: 0.5, metalness: 0.6 }),
+    vidro: new THREE.MeshPhysicalMaterial({ color: '#203040', roughness: 0.05, transparent: true, opacity: 0.55 }), lanterna: new THREE.MeshStandardMaterial({ color: '#c01020', emissive: '#ff1a2a', emissiveIntensity: 1.2 }),
+    roupa: new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.7 }), capacete: new THREE.MeshPhysicalMaterial({ color: '#f5f6f8', roughness: 0.2, clearcoat: 1 }) };
+  const caixa = (w, h, d, m, x, y, z, rx = 0, pai = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; pai.add(o); return o; };
+  const cil = (a, b, r, m, pai = g) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m);
+    o.position.copy(A).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); pai.add(o); return o; };
+  const roda = (z, pai) => { const w = new THREE.Group(); w.position.set(0, 0.31, z); pai.add(w);
+    const pn = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.065, 12, 30), M.pneu); pn.rotation.y = Math.PI / 2; w.add(pn);
+    const ar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 28), M.azul); ar.rotation.y = Math.PI / 2; w.add(ar);
+    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.37, 0.03), M.azul); sp.rotation.x = k * Math.PI / 5; w.add(sp); }
+    const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.13, 12), M.prata); cb.rotation.z = Math.PI / 2; w.add(cb);
+    const ds = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 24), M.prata); ds.rotation.z = Math.PI / 2; ds.position.x = 0.06; w.add(ds);
+    R.rodas.push([w, z < 0]); return w; };
+  // garfo (vira com o guidão) com a roda da frente e o paralama
+  const gf = R.garfo = new THREE.Group(); gf.position.set(0, 0, -0.71); g.add(gf); roda(0, gf);
+  for (const sx of [-1, 1]) cil([sx * 0.09, 0.31, 0], [sx * 0.08, 0.98, 0.2], 0.026, M.prata, gf);
+  caixa(0.15, 0.04, 0.36, M.branco, 0, 0.64, -0.02, -0.15, gf);
+  roda(0.71, g);
+  // balança e quadro
+  for (const sx of [-1, 1]) { caixa(0.04, 0.07, 0.74, M.preto, sx * 0.12, 0.4, 0.36, 0.12); cil([sx * 0.15, 0.92, -0.42], [sx * 0.15, 0.55, 0.18], 0.018, M.prata); cil([sx * 0.15, 0.9, 0.02], [sx * 0.15, 0.5, 0.2], 0.018, M.prata); }
+  caixa(0.28, 0.3, 0.38, M.motor, 0, 0.47, 0.02); cil([0, 0.35, -0.2], [0, 0.6, -0.2], 0.11, M.motor);
+  // carenagem branca numa peça só (perfil lateral de moto esportiva, com bico, tanque e rabeta), banco preto por cima
+  { const peca = (pf, w) => { const sh = new THREE.Shape(); pf.forEach(([z, y], i) => i ? sh.lineTo(-z, y) : sh.moveTo(-z, y)); sh.closePath();
+      const eg = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.035, bevelSegments: 4, curveSegments: 6 }); eg.translate(0, 0, -w / 2);
+      const m = new THREE.Mesh(eg, M.branco); m.rotation.y = Math.PI / 2; g.add(m); return m; };
+    peca([[-1.04, 0.84], [-0.92, 0.98], [-0.72, 1.04], [-0.52, 1.02], [-0.44, 0.88], [-0.22, 0.72], [-0.06, 0.44], [-0.12, 0.3], [-0.38, 0.27], [-0.62, 0.47], [-0.82, 0.6], [-1.0, 0.72]], 0.2); // carenagem da frente e barriga
+    peca([[-0.5, 1.02], [-0.25, 1.1], [0.04, 1.02], [0.06, 0.9], [-0.42, 0.88]], 0.22); // tanque
+    peca([[0.22, 0.93], [0.6, 0.97], [0.9, 1.04], [1.02, 1.02], [0.94, 0.93], [0.55, 0.85], [0.28, 0.84]], 0.14); // rabeta
+    for (const sx of [-1, 1]) { caixa(0.012, 0.04, 0.52, M.azul, sx * 0.17, 0.5, -0.48, -0.45); caixa(0.012, 0.028, 0.5, M.azul, sx * 0.112, 0.93, 0.6, -0.12); } }
+  caixa(0.27, 0.07, 0.42, M.banco, 0, 0.97, 0.26, 0.05); caixa(0.18, 0.05, 0.26, M.banco, 0, 1.04, 0.62, -0.1);
+  caixa(0.3, 0.12, 0.34, M.preto, 0, 0.3, -0.15);
+  caixa(0.14, 0.04, 0.03, M.lanterna, 0, 0.97, 1.03);
+  caixa(0.18, 0.02, 0.3, M.preto, 0, 0.74, 0.98, -0.6);
+  caixa(0.28, 0.2, 0.012, M.vidro, 0, 1.12, -0.8, -0.75);
+  // guidão e retrovisores
+  caixa(0.62, 0.028, 0.028, M.preto, 0, 1.02, -0.48);
+  for (const sx of [-1, 1]) { cil([sx * 0.2, 1.0, -0.68], [sx * 0.27, 1.13, -0.7], 0.008, M.preto); caixa(0.1, 0.055, 0.02, M.preto, sx * 0.28, 1.15, -0.71); }
+  // escapamento do lado direito, ponta prata (de onde sai o nitro)
+  cil([0.17, 0.33, 0.05], [0.19, 0.42, 0.62], 0.06, M.preto); cil([0.19, 0.42, 0.62], [0.195, 0.44, 0.7], 0.05, M.prata);
+  // piloto: só aparece quando você está pilotando
+  const pt = R.piloto = new THREE.Group(); pt.visible = false; g.add(pt);
+  const tr = caixa(0.34, 0.52, 0.24, M.roupa, 0, 1.22, 0.02, -0.8, pt);
+  const cp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), M.capacete); cp.position.set(0, 1.42, -0.24); pt.add(cp); caixa(0.21, 0.07, 0.05, M.vidro, 0, 1.43, -0.37, 0, pt);
+  for (const sx of [-1, 1]) { cil([sx * 0.18, 1.33, -0.12], [sx * 0.27, 1.04, -0.48], 0.045, M.roupa, pt); cil([sx * 0.12, 0.98, 0.22], [sx * 0.19, 0.86, -0.14], 0.06, M.roupa, pt);
+    cil([sx * 0.19, 0.86, -0.14], [sx * 0.17, 0.5, 0.16], 0.05, M.roupa, pt); caixa(0.09, 0.08, 0.2, M.preto, sx * 0.17, 0.47, 0.12, 0, pt); }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // farol, brilho e nitro
+  R.luz = []; R.fogo = []; R.farol = false;
+  R.glow = new THREE.MeshBasicMaterial({ color: '#fffbe8', transparent: true, opacity: 0, depthWrite: false });
+  for (const sx of [-1, 1]) { const gl = new THREE.Mesh(new THREE.CircleGeometry(0.05, 14), R.glow); gl.position.set(sx * 0.08, 0.86, -1.075); gl.rotation.y = Math.PI; g.add(gl); }
+  const sp = new THREE.SpotLight('#fff3d6', 0, 38, 0.42, 0.5, 1); sp.position.set(0, 0.9, -1.0); sp.target.position.set(0, 0, -14); sp.castShadow = false; g.add(sp, sp.target); R.luz.push(sp);
+  const f = new THREE.Group(); f.position.set(0.195, 0.44, 0.71); f.rotation.x = -0.15;
+  const fo = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.8, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fo.rotation.x = Math.PI / 2; fo.position.z = 0.4; f.add(fo);
+  const fi = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.32, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#7cc0ff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fi.rotation.x = Math.PI / 2; fi.position.z = 0.16; f.add(fi);
+  f.visible = false; g.add(f); R.fogo.push(f);
+  R.fogoLuz = new THREE.PointLight('#ff8a2a', 0, 5, 2); R.fogoLuz.position.set(0.2, 0.45, 1.2); g.add(R.fogoLuz);
+}
+// a moto fica ao lado do carro na garagem; sem lugar livre, fica na rua em frente ao lote
+function montarMoto() {
+  const L = lotInfo; if (!L || !world || !CAR.ok) return;
+  const livre = (x, y, d) => { const s = Math.sin(d), c = Math.cos(d);
+    for (const k of [-0.95, 0, 0.95]) { const px = x + s * k, py = y + c * k; for (const o of colis) { if (o.tag === 'movel') continue; const top = o.top ?? 99; if (top <= CAR.z + 0.35 || (o.bot || 0) > CAR.z + 1.4) continue;
+      const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < 0.5 * 0.5) return false; } }
+    return Math.abs(chaoEm(x, y, CAR.z + 0.4) - CAR.z) < 0.3; };
+  const s = Math.sin(CAR.dir), c = Math.cos(CAR.dir); let pos = null;
+  for (const lat of [1.45, -1.45, 1.65, -1.65, 1.3, -1.3]) { for (const lon of [0.4, 0, 0.9, -0.4]) { const x = CAR.x + c * lat + s * lon, y = CAR.y - s * lat + c * lon; if (livre(x, y, CAR.dir)) { pos = [x, y, CAR.dir]; break; } } if (pos) break; }
+  if (!pos) { const x = Math.max(1, L.fr / 2 - 3.5), y = -L.calc - 1.6; pos = [x, y, Math.PI / 2]; }
+  const R = MOTO; R.rodas = []; R.g = new THREE.Group(); world.add(R.g); motoEsportiva(R.g, R);
+  R.x = pos[0]; R.y = pos[1]; R.dir = pos[2]; R.z = chaoEm(R.x, R.y, CAR.z + 0.4); R.v = 0; R.ester = 0; R.incl = 0; R.gira = 0; R.ok = true;
+  const i = colis.findIndex(o => o.tag === 'movel' && R.x > o.x0 && R.x < o.x1 && R.y > o.y0 && R.y < o.y1); if (i >= 0) colis.splice(i, 1);
+  posCarro(R);
+}
+function posCarro(R = CR) { const g = R.g || carG; if (!g) return; g.position.set(R.x, R.z, -R.y); if (R.tipo === 'moto') { g.rotation.order = 'YXZ'; g.rotation.set(0, -R.dir, R.incl || 0); } else g.rotation.y = -R.dir; }
 function bateCarro(x, y, dir, z) { // três círculos ao longo do carro contra parede, muro, pilar, árvore e o fim do mapa
   const s = Math.sin(dir), c = Math.cos(dir);
-  for (const k of [-1.45, 0, 1.45]) { const px = x + s * k, py = y + c * k;
+  const mo = CR.tipo === 'moto', rr = mo ? 0.42 : 0.85;
+  for (const k of (mo ? [-0.75, 0, 0.75] : [-1.45, 0, 1.45])) { const px = x + s * k, py = y + c * k;
     for (const o of colis) { if (o.tag === 'movel') continue; const top = o.top ?? 99; if (top <= z + 0.35 || (o.bot || 0) > z + 1.4) continue;
-      const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < 0.85 * 0.85) { CR.ultimo = o; return true; } } }
+      const nx = Math.max(o.x0, Math.min(px, o.x1)), ny = Math.max(o.y0, Math.min(py, o.y1)); if ((px - nx) ** 2 + (py - ny) ** 2 < rr * rr) { CR.ultimo = o; return true; } } }
   return false;
 }
-function dirigir() { if (!CR.ok || pl.heli) return; pl.carro = true; agachar(false); pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; yaw = -CR.dir; pitch = 0.22; dist = 7.5; voltaCam = false; botoesHeli(); }
+function dirigir(R = CR) { if (!R || !R.ok || pl.heli) return; CR = R; pl.carro = true; agachar(false); pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; yaw = -CR.dir; pitch = 0.22; dist = CR.tipo === 'moto' ? 5.2 : 7.5; voltaCam = false; if (CR.piloto) CR.piloto.visible = true; botoesHeli(); }
 function sairCarro() {
-  if (!pl.carro) return; pl.carro = false; CR.v = 0; pedal.a = pedal.f = false;
+  if (!pl.carro) return; pl.carro = false; CR.v = 0; CR.incl = 0; posCarro(); pedal.a = pedal.f = false; if (CR.piloto) CR.piloto.visible = false; const lt = CR.tipo === 'moto' ? 0.95 : 1.5;
   const s = Math.sin(CR.dir), c = Math.cos(CR.dir);
-  for (const lado of [1, -1]) { const nx = CR.x - c * 1.5 * lado, ny = CR.y + s * 1.5 * lado, [qx, qy] = colide(nx, ny, 0.22, CR.z); if (Math.hypot(qx - nx, qy - ny) < 0.05 && !bateCarro(qx, qy, CR.dir, 99)) { pl.x = qx; pl.y = qy; break; } else { pl.x = qx; pl.y = qy; } }
+  for (const lado of [1, -1]) { const nx = CR.x - c * lt * lado, ny = CR.y + s * lt * lado, [qx, qy] = colide(nx, ny, 0.22, CR.z); if (Math.hypot(qx - nx, qy - ny) < 0.05 && !bateCarro(qx, qy, CR.dir, 99)) { pl.x = qx; pl.y = qy; break; } else { pl.x = qx; pl.y = qy; } }
   pl.z = chaoEm(pl.x, pl.y, CR.z + 0.4); pl.vz = 0; pl.chao = true; pl.dir = CR.dir; voltaCam = true; botoesHeli();
 }
 function carroPasso(dt) {
   let ix = 0, iy = 0; if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
   ix += joyV[0]; if (pedal.a) iy += 1; if (pedal.f) iy -= 1; ix = Math.max(-1, Math.min(1, ix)); iy = Math.max(-1, Math.min(1, iy)); // joystick da esquerda só vira; pedais na direita
-  const vmax = correr || keys.ShiftLeft ? 19 : 13;
-  if (iy > 0.08) CR.v += iy * (CR.v < 0 ? 12 : 5.5) * dt; else if (iy < -0.08) CR.v += iy * (CR.v > 0.3 ? 11 : 3.5) * dt; else CR.v *= 1 - Math.min(1, dt * 0.9);
-  CR.v = Math.max(-4.5, Math.min(vmax, CR.v)); if (Math.abs(CR.v) < 0.03 && Math.abs(iy) < 0.08) CR.v = 0;
+  const mo = CR.tipo === 'moto', vmax = correr || keys.ShiftLeft ? (mo ? 24 : 19) : (mo ? 15 : 13);
+  if (iy > 0.08) CR.v += iy * (CR.v < 0 ? 12 : mo ? 7 : 5.5) * dt; else if (iy < -0.08) CR.v += iy * (CR.v > 0.3 ? 11 : 3.5) * dt; else CR.v *= 1 - Math.min(1, dt * 0.9);
+  CR.v = Math.max(mo ? -2 : -4.5, Math.min(vmax, CR.v)); if (Math.abs(CR.v) < 0.03 && Math.abs(iy) < 0.08) CR.v = 0;
   CR.acel = iy > 0.08; CR.ester += (ix * 0.55 - CR.ester) * Math.min(1, dt * 6);
-  const nd = CR.dir + CR.v * Math.tan(CR.ester) / 2.5 * dt, nx = CR.x + Math.sin(nd) * CR.v * dt, ny = CR.y + Math.cos(nd) * CR.v * dt;
+  if (mo) { const alvoI = Math.max(-0.5, Math.min(0.5, -CR.ester * Math.min(1, Math.abs(CR.v) / 9) * 1.1)); CR.incl = (CR.incl || 0) + (alvoI - (CR.incl || 0)) * Math.min(1, dt * 5); }
+  const nd = CR.dir + CR.v * Math.tan(CR.ester) / (mo ? 1.5 : 2.5) * dt, nx = CR.x + Math.sin(nd) * CR.v * dt, ny = CR.y + Math.cos(nd) * CR.v * dt;
   if (bateCarro(nx, ny, nd, CR.z)) CR.v *= -0.25; else { CR.x = nx; CR.y = ny; CR.dir = nd; }
   const ch = chaoEm(CR.x, CR.y, CR.z + 0.45); CR.z += (ch - CR.z) * Math.min(1, dt * 10);
   pl.x = CR.x; pl.y = CR.y; pl.z = CR.z; pl.dir = CR.dir; pl.vel = Math.abs(CR.v); pl.chao = true;
@@ -1972,18 +2065,31 @@ function carroPasso(dt) {
 }
 function carroQuadro(dt) {
   if (!H.ok) botoesHeli();
-  if (!CR.ok || !carG) return;
-  CR.gira += CR.v * dt / 0.35; for (const [m, frente] of CR.rodas) { m.rotation.x = CR.gira; m.rotation.y = frente ? -CR.ester : 0; }
-  if (CR.luz) { if (pl.carro) CR.farol = true; CR.luz.forEach(l => { l.intensity = CR.farol ? 90 : 0; }); CR.glow.opacity = CR.farol ? 1 : 0;
-    const nit = pl.carro && CR.acel && CR.v > 1.2, forte = correr || keys.ShiftLeft ? 1.5 : 1; CR.fogo.forEach(f => { f.visible = nit; if (nit) f.scale.set(1, 1, (0.6 + Math.random() * 0.7) * forte); }); CR.fogoLuz.intensity = nit ? (2 + Math.random() * 5) * forte : 0; }
-  posCarro();
+  for (const R of veiculos()) { const ativo = pl.carro && R === CR;
+    R.gira += R.v * dt / (R.tipo === 'moto' ? 0.31 : 0.35); for (const [m, frente] of R.rodas) { m.rotation.x = R.gira; if (R.tipo !== 'moto') m.rotation.y = frente ? -R.ester : 0; }
+    if (R.garfo) R.garfo.rotation.y = -R.ester * 0.7;
+    if (R.luz) { if (ativo) R.farol = true; R.luz.forEach(l => { l.intensity = R.farol ? (R.tipo === 'moto' ? 70 : 90) : 0; }); R.glow.opacity = R.farol ? 1 : 0;
+      const nit = ativo && R.acel && R.v > 1.2, forte = correr || keys.ShiftLeft ? 1.5 : 1; R.fogo.forEach(f => { f.visible = nit; if (nit) f.scale.set(1, 1, (0.6 + Math.random() * 0.7) * forte); }); R.fogoLuz.intensity = nit ? (2 + Math.random() * 5) * forte : 0; }
+    posCarro(R); }
 }
 // 22/12/2026 (Eng. Willian: "colocar o som do helicóptero... e o carro acelerando"): sons feitos no navegador, ligam no primeiro toque; botão de mudo
 const SOM = { ctx: null, mudo: (() => { try { return localStorage.getItem('passeioMudo') === '1'; } catch (e) { return false; } })() };
+// 22/12/2026 (Eng. Willian: "o som parece que não tá funcionando nada"): no iPhone o som só liga dentro de um toque, e a chave do silencioso
+// cala o som da página. Por isso: liga em todo toque (também quando o iPhone interrompe), toca um trechinho mudo para destravar, pede ao
+// iPhone o modo "reprodução" (audioSession) e mantém um áudio mudo em laço, que faz o som tocar mesmo com o silencioso ligado.
+let somMudoEl = null;
+function somDestravaIOS(c) {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch (e) {}
+  try { if (!somMudoEl) { const n = 2205, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer), w = (o, t) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 22050, true); dv.setUint32(28, 22050, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); buf.fill(128, 44);
+      let bin = ''; for (const x of buf) bin += String.fromCharCode(x); somMudoEl = new Audio('data:audio/wav;base64,' + btoa(bin)); somMudoEl.loop = true; somMudoEl.setAttribute('playsinline', ''); somMudoEl.volume = 0.01; }
+    if (somMudoEl.paused) { const pr = somMudoEl.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {}
+}
 function somIniciar() {
-  if (SOM.ctx) { if (SOM.ctx.state === 'suspended') SOM.ctx.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC();
-  const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; master.connect(c.destination);
+  if (SOM.ctx) { if (SOM.ctx.state !== 'running') { somDestravaIOS(SOM.ctx); try { SOM.ctx.resume(); } catch (e) {} } else if (somMudoEl && somMudoEl.paused) somDestravaIOS(SOM.ctx); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = SOM.ctx = new AC(); somDestravaIOS(c); try { c.resume(); } catch (e) {}
+  const master = SOM.master = c.createGain(); master.gain.value = SOM.mudo ? 0 : 0.9; master.connect(c.destination); try { SOM.dest = c.createMediaStreamDestination(); master.connect(SOM.dest); } catch (e) {}
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ruido = () => { const r = c.createBufferSource(); r.buffer = nb; r.loop = true; r.start(); return r; };
   const filtro = (tipo, f, q = 1) => { const b = c.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; return b; };
@@ -1992,23 +2098,57 @@ function somIniciar() {
   const m = SOM.motor = { g: ganho(0), o1: c.createOscillator(), o2: c.createOscillator(), f: filtro('lowpass', 500, 3) };
   m.o1.type = 'sawtooth'; m.o2.type = 'square'; const m2 = ganho(0.45); m.o1.connect(m.f); m.o2.connect(m2); m2.connect(m.f);
   const rn = ruido(), rf = filtro('bandpass', 220, 0.8), rg = ganho(0.35); rn.connect(rf); rf.connect(rg); rg.connect(m.f);
-  m.f.connect(m.g); m.g.connect(master); m.o1.start(); m.o2.start();
+  m.o3 = c.createOscillator(); m.o3.type = 'sawtooth'; const m3 = ganho(0.3); m.o3.connect(m3); m3.connect(m.f);
+  m.f.connect(m.g); m.g.connect(master); m.o1.start(); m.o2.start(); m.o3.start();
   // helicóptero: ruído grave batendo no ritmo das pás + assobio da turbina
   const h = SOM.heli = { g: ganho(0), amp: ganho(0.5), lfo: c.createOscillator(), tur: c.createOscillator() };
-  const hn = ruido(), hf = filtro('lowpass', 420, 0.7); hn.connect(hf); hf.connect(h.amp); h.amp.connect(h.g);
+  const hn = ruido(), hf = filtro('lowpass', 900, 0.7); hn.connect(hf); hf.connect(h.amp); h.amp.connect(h.g);
   const ld = ganho(0.5); h.lfo.type = 'sine'; h.lfo.connect(ld); ld.connect(h.amp.gain); h.lfo.start();
   h.tur.type = 'triangle'; const tg = ganho(0.05), tf = filtro('bandpass', 1800, 2); h.tur.connect(tf); tf.connect(tg); tg.connect(h.g); h.tur.start();
   h.g.connect(master);
 }
 function somPasso() {
   if (!SOM.ctx || SOM.ctx.state !== 'running') return; const t = SOM.ctx.currentTime, alvo = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k);
-  if (SOM.motor) { const v = Math.abs(CR.v || 0), ligado = CR.ok && pl.carro, marcha = Math.min(4, Math.floor(v / 4.5)), fr = (v - marcha * 4.5) / 4.5, hz = 34 + fr * 58 + marcha * 7 + (CR.acel ? 10 : 0);
-    alvo(SOM.motor.o1.frequency, hz); alvo(SOM.motor.o2.frequency, hz * 0.5); alvo(SOM.motor.f.frequency, 350 + hz * (CR.acel ? 14 : 8)); alvo(SOM.motor.g.gain, ligado ? (CR.acel ? 0.2 : 0.11) : 0, 0.15); }
+  if (SOM.motor) { const mo = CR.tipo === 'moto', v = Math.abs(CR.v || 0), ligado = CR.ok && pl.carro, pm = mo ? 5.5 : 4.5, marcha = Math.min(5, Math.floor(v / pm)), fr = (v - marcha * pm) / pm,
+      hz = mo ? 62 + fr * 120 + marcha * 16 + (CR.acel ? 18 : 0) : 38 + fr * 58 + marcha * 7 + (CR.acel ? 10 : 0); // moto: giro mais alto, ronco mais agudo
+    alvo(SOM.motor.o1.frequency, hz); alvo(SOM.motor.o2.frequency, hz * 0.5); alvo(SOM.motor.o3.frequency, hz * 2.01); alvo(SOM.motor.f.frequency, (mo ? 700 : 500) + hz * (CR.acel ? 16 : 9)); alvo(SOM.motor.g.gain, ligado ? (CR.acel ? 0.3 : 0.16) : 0, 0.15); }
   if (SOM.heli && typeof H !== 'undefined' && H.ok) { const gi = H.giro || 0, dd = pl.heli ? 0 : Math.hypot(pl.x - H.x, pl.y - H.y); alvo(SOM.heli.lfo.frequency, 3 + gi * 15); alvo(SOM.heli.tur.frequency, 140 + gi * 120); alvo(SOM.heli.g.gain, gi * 0.7 / (1 + dd / 7), 0.12); }
 }
-['pointerdown', 'keydown', 'touchend'].forEach(ev => window.addEventListener(ev, somIniciar, { capture: true, passive: true }));
+['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'].forEach(ev => window.addEventListener(ev, somIniciar, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && SOM.ctx && SOM.ctx.state !== 'running') try { SOM.ctx.resume(); } catch (e) {} });
 $('bSom').textContent = SOM.mudo ? '🔇' : '🔊';
 $('bSom').onclick = () => { SOM.mudo = !SOM.mudo; try { localStorage.setItem('passeioMudo', SOM.mudo ? '1' : '0'); } catch (e) {} $('bSom').textContent = SOM.mudo ? '🔇' : '🔊'; somIniciar(); if (SOM.master) SOM.master.gain.setTargetAtTime(SOM.mudo ? 0 : 0.9, SOM.ctx.currentTime, 0.05); };
+// ---------- gravar vídeo do passeio (1 minuto), na maior resolução que o aparelho roda liso; botões e contador ficam fora do vídeo
+var GRAV = { on: false, prep: false };
+function gravMime() { if (!window.MediaRecorder) return null; for (const t of ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} } return ''; }
+function medeFps(ms) { return new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(n * 1000 / (performance.now() - t0)); }; requestAnimationFrame(f); }); }
+async function gravarVideo() {
+  if (GRAV.on || GRAV.prep) return;
+  const mime = gravMime(); if (mime === null || !canvas.captureStream) { alert('Este navegador não grava vídeo. No iPhone, atualize o iOS; no computador, use o Chrome, o Edge ou o Safari.'); return; }
+  document.body.classList.remove('menu'); $('bMenu').textContent = '☰'; $('gravFim').hidden = true; $('grav').hidden = false; $('gravT').textContent = 'Preparando a gravação…'; $('gravPara').hidden = true;
+  GRAV.prep = true; GRAV.pr0 = renderer.getPixelRatio(); const longo = Math.max(VW, VH), alvos = TOUCH ? [2560, 1920, 1280] : [3840, 2560, 1920, 1280];
+  let esc = alvos[alvos.length - 1];
+  for (const L of alvos) { renderer.setPixelRatio(Math.min(4, L / longo)); resize(); await medeFps(300); const f = await medeFps(1100); if (f >= 27) { esc = L; break; } }
+  renderer.setPixelRatio(Math.min(4, esc / longo)); resize(); GRAV.prep = false;
+  const W = canvas.width, Hh = canvas.height, nome = esc >= 3840 ? '4K' : esc >= 2560 ? '2K' : esc >= 1920 ? 'Full HD' : 'HD';
+  let st = canvas.captureStream(0), tv = st.getVideoTracks()[0]; if (tv && typeof tv.requestFrame === 'function') { GRAV.track = tv; GRAV.ult = 0; } else { st.getTracks().forEach(t => t.stop()); st = canvas.captureStream(30); GRAV.track = null; } // quadro pedido logo depois de desenhar: nunca sai preto try { if (SOM.dest) SOM.dest.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) {}
+  const br = esc >= 3840 ? 45e6 : esc >= 2560 ? 24e6 : esc >= 1920 ? 14e6 : 8e6; let rec;
+  try { rec = new MediaRecorder(st, Object.assign({ videoBitsPerSecond: br, audioBitsPerSecond: 160000 }, mime ? { mimeType: mime } : {})); } catch (e) { try { rec = new MediaRecorder(st); } catch (e2) { $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); alert('Não consegui começar a gravação neste aparelho.'); return; } }
+  const partes = []; rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+  rec.onstop = () => { clearInterval(GRAV.tm); GRAV.on = false; $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); st.getVideoTracks().forEach(t => t.stop());
+    const tipo = (rec.mimeType || mime || 'video/mp4').split(';')[0], ext = /mp4/.test(tipo) ? 'mp4' : 'webm', blob = new Blob(partes, { type: tipo }), seg = Math.round((performance.now() - GRAV.t0) / 1000);
+    if (GRAV.url) URL.revokeObjectURL(GRAV.url); GRAV.url = URL.createObjectURL(blob); GRAV.arq = new File([blob], 'minha-casa-3d.' + ext, { type: tipo });
+    $('gravVer').src = GRAV.url; $('gravBaixa').href = GRAV.url; $('gravBaixa').download = 'minha-casa-3d.' + ext;
+    $('gravInfo').textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')} · ${W} × ${Hh} (${nome}) · ${(blob.size / 1048576).toFixed(0)} MB`;
+    $('gravSalva').hidden = !(navigator.canShare && navigator.canShare({ files: [GRAV.arq] })); $('gravFim').hidden = false; };
+  GRAV.rec = rec; GRAV.on = true; GRAV.t0 = performance.now(); rec.start(1000); $('gravPara').hidden = false;
+  const tique = () => { const s = Math.floor((performance.now() - GRAV.t0) / 1000); $('gravT').textContent = `Gravando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:00 · ${nome}`; if (s >= 60 && rec.state === 'recording') rec.stop(); };
+  tique(); GRAV.tm = setInterval(tique, 250);
+}
+$('bGrava').onclick = () => gravarVideo();
+$('gravPara').onclick = () => { if (GRAV.rec && GRAV.rec.state === 'recording') GRAV.rec.stop(); };
+$('gravFecha').onclick = () => { $('gravFim').hidden = true; try { $('gravVer').pause(); } catch (e) {} };
+$('gravSalva').onclick = async () => { try { await navigator.share({ files: [GRAV.arq], title: 'Minha casa em 3D' }); } catch (e) { if (e && e.name !== 'AbortError') $('gravBaixa').click(); } };
 function paraquedas() {
   const L = lotInfo; if (!L) return;
   pl.para = true; pl.fecha = 0; pl.x = L.cx0 + L.W / 2 + 1.5; pl.y = L.cy0 + Math.min(L.C / 2, 5) - 2.5; pl.z = 34; pl.vz = -3.4; pl.chao = false; pl.dir = 0;
@@ -2050,7 +2190,7 @@ function rotulo() {
   else if (q) { nome = q.nome; sub = (q.x1 - q.x0).toFixed(2).replace('.', ',') + ' × ' + (q.y1 - q.y0).toFixed(2).replace('.', ',') + ' m · ' + ((q.x1 - q.x0) * (q.y1 - q.y0)).toFixed(1).replace('.', ',') + ' m²'; }
   else if (pl.x > L.cx0 && pl.x < L.cx0 + L.W && pl.y > L.cy0 && pl.y < L.cy0 + L.C) { nome = 'Circulação'; sub = 'Dentro da casa'; }
   else if (pl.y < 0) { nome = 'Na rua'; sub = 'Ande até a porta da frente'; } else { nome = pl.y > L.cy0 + L.C ? 'Quintal' : 'Lote'; sub = 'Terreno ' + L.fr + ' × ' + L.prof + ' m'; }
-  if (modo !== 'orb' && pl.carro) { nome = 'Carro'; sub = TOUCH ? 'Joystick vira · Acelerar e Freio na direita' : 'W acelera · S freia e dá ré · A e D viram'; }
+  if (modo !== 'orb' && pl.carro) { nome = CR.tipo === 'moto' ? 'Moto' : 'Carro'; sub = TOUCH ? 'Joystick vira · Acelerar e Freio na direita' : 'W acelera · S freia e dá ré · A e D viram'; }
   if (modo !== 'orb' && pl.heli) { nome = 'Helicóptero'; sub = pl.chao ? 'Pousado · Subir para decolar' : 'Joystick para voar · Subir e Descer'; }
   if (modo !== 'orb' && pl.para && pl.z > 2.4) { nome = 'Paraquedas'; sub = 'Mire no telhado da casa'; }
   const k = nome + sub; if (k === comodoAtual) return; comodoAtual = k; const r = $('room'); r.textContent = nome; const s = document.createElement('small'); s.textContent = sub; r.appendChild(s);
@@ -2161,12 +2301,12 @@ function frame(t) {
     { const fb = camera.userData.fovBase || camera.fov, fa = Math.min(100, fb * (dentro && !pl.heli ? 1.4 : 1.06)); if (Math.abs(camera.fov - fa) > 0.05) { camera.fov += (fa - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } } // dentro da casa a lente abre um pouco: mais noção de espaço
     for (const [ag, cy, cr] of arvoresG) { const dx = camera.position.x - ag.position.x, dz = camera.position.z - ag.position.z, dy = camera.position.y - cy; ag.visible = dx * dx + dz * dz + dy * dy * 0.6 > cr * cr && (dx * dx + dz * dz > 0.36 || camera.position.y > cy + 2); } fantasma(dCam < 1.5 && modo !== 'top' ? Math.max(0.3, (dCam - 0.55) / 0.95) : 1);
   }
-  qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (f < 38 && AO.on) { AO.on = false; AO.quer = false; } else if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
+  qps.n++; qps.t += dt; if (qps.t > 1.5) { const f = qps.n / qps.t; if (GRAV && (GRAV.on || GRAV.prep)) { /* gravando: resolução fixa */ } else if (f < 38 && AO.on) { AO.on = false; AO.quer = false; } else if (f < 42 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25)); resize(); } qps.n = 0; qps.t = 0; window.__qps = f; }
   if ((qps.k = (qps.k || 0) + 1) % 3 === 0) desenharMapa();
   rotulo();
   if (window.__camFix) { const f = window.__camFix; camera.position.set(...f.p); camera.lookAt(...f.l); heroi.visible = true; }
   chuvaPasso(dt); ceuMat.uniforms.tempo.value = t / 1000;
-  if (AO.on && AO.comp) { ceuMat.uniforms.lin.value = 1; AO.comp.render(dt); } else { ceuMat.uniforms.lin.value = 0; renderer.render(scene, camera); } requestAnimationFrame(frame);
+  if (AO.on && AO.comp) { ceuMat.uniforms.lin.value = 1; AO.comp.render(dt); } else { ceuMat.uniforms.lin.value = 0; renderer.render(scene, camera); } if (GRAV.on && GRAV.track) { const tq = performance.now(); if (tq - GRAV.ult >= 31) { GRAV.ult = tq; try { GRAV.track.requestFrame(); } catch (e) {} } } requestAnimationFrame(frame);
 }
 // 22/12/2026 (Eng. Willian: o render mais top): sombra suave nos cantos e encontros (oclusão de ambiente, GTAO). No computador fica ligada;
 // no celular, e se o computador cair abaixo de 38 quadros por segundo, desliga sozinha. As fotos do 3D sempre saem com ela.
@@ -2223,7 +2363,7 @@ function carregar(i) {
 async function prancha(opc = {}) {
   const L = lotInfo; if (!L) return null;
   const Wd = opc.w || 3508, Hd = Math.round(Wd * 594 / 841), cv = document.createElement('canvas'); cv.width = Wd; cv.height = Hd; const x = cv.getContext('2d');
-  const pr0 = renderer.getPixelRatio(), esc = [heroi, heliG, carG].filter(Boolean).map(o => [o, o.visible]); heroi && (heroi.visible = false); heliG && (heliG.visible = false); if (carG && CR.y < 0) carG.visible = false;
+  const pr0 = renderer.getPixelRatio(), esc = [heroi, heliG, carG, MOTO.g].filter(Boolean).map(o => [o, o.visible]); heroi && (heroi.visible = false); heliG && (heliG.visible = false); if (carG && CAR.y < 0) carG.visible = false; if (MOTO.g && MOTO.y < 0) MOTO.g.visible = false;
   try { aplicaLuz('dia'); } catch (e) { }
   const cx = L.cx0 + L.W / 2, zf = -L.cy0, zb = -(L.cy0 + L.C), zc = (zf + zb) / 2, R = Math.max(L.W, L.C), Hc = 4.2;
   const foto = (w, h, cam, semArv) => { // uma vista: some com as árvores na frente da câmera, renderiza e copia
@@ -2280,12 +2420,7 @@ async function fotos3d(opc = {}) {
     ['Perspectiva do fundo', pc(44, [cx - L.W * 0.6 - 2, 5.8, zb - Math.max(7, L.W * 0.8 + 4)], [cx, 1.6, zb + Math.min(L.C * 0.35, 6)]), new THREE.Vector3(cx, 1.4, zb)],
   ];
   for (const [tit, cam, alvo] of vistas) { out.push({ titulo: tit, url: foto(cam, alvo) }); await new Promise(r => setTimeout(r, 0)); }
-  // planta humanizada em 3D: de cima, sem forro, sem telhado e sem o andar de cima
-  { const deit = L.C > L.W * 1.3, a1 = deit ? L.C : L.W, a2 = deit ? L.W : L.C, k = Math.max((a1 + 1.5) / W0, (a2 + 1.5) / H0), oc = new THREE.OrthographicCamera(-W0 * k / 2, W0 * k / 2, H0 * k / 2, -H0 * k / 2, 0.1, 100);
-    oc.position.set(cx, 40, zc); if (deit) oc.up.set(-1, 0, 0); else oc.up.set(0, 0, -1); oc.lookAt(cx, 0, zc);
-    const some = []; world.traverse(o => { if (!o.isMesh && !o.isInstancedMesh) return; let alta = false; if (o.userData.telhado) alta = true; else if (o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); alta = bb.min.y > 3.0; } if (alta && o.visible) { o.visible = false; some.push(o); } });
-    const tv = tetos.map(t => [t, t.visible]); tetos.forEach(t => t.visible = false); const mv = moveisG ? moveisG.visible : null; if (moveisG) moveisG.visible = true; const lc = MAT.laje.color.clone(); MAT.laje.color.set('#3a3f45'); const cg = carG ? carG.visible : null; if (carG) carG.visible = false;
-    out.push({ titulo: 'Planta humanizada em 3D', url: foto(oc, null) }); MAT.laje.color.copy(lc); tv.forEach(([t, v]) => t.visible = v); some.forEach(o => o.visible = true); if (moveisG) moveisG.visible = mv; if (carG) carG.visible = cg; }
+  // 22/12/2026 (Eng. Willian: "só essa imagem que ficou feia pode remover"): a foto "Planta humanizada em 3D" (de cima) saiu; ficam as vistas acima
   esc.forEach(([o, v]) => o.visible = v); sun.shadow.mapSize.set(ms0, ms0); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.setPixelRatio(pr0); resize();
   return out;
 }
@@ -2318,7 +2453,7 @@ async function iniciar() {
   if (FOTOS) setTimeout(async () => { try { const f = await fotos3d({ w: LOW ? 1100 : 1600 }); window.parent.postMessage({ tipo: 'fotos3d', fotos: f }, location.origin); } catch (e) { window.parent.postMessage({ tipo: 'fotos3d', erro: String(e && e.message || e) }, location.origin); } }, 1800); prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100); if (AO.quer && !FOTOS) aoPreparar().then(ok => { AO.on = ok && AO.quer; });
   setTimeout(() => $('load').remove(), 250);
-  window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), CR, pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, CR, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
+  window.__passeio = { cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), get CR() { return CR; }, CAR, MOTO, som: () => SOM, dirigir: R => dirigir(R), sairCarro: () => sairCarro(), pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
 }
 iniciar();
 }
