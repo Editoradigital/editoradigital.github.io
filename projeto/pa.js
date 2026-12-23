@@ -340,12 +340,14 @@ ${visBox}<div class="adm-num">${num}</div>
   function lerCad() {
     let o = {}; try { o = JSON.parse(localStorage.getItem(CAD_KEY) || '{}') || {}; } catch { }
     try { o.cpf = sessionStorage.getItem(CPF_KEY) || ''; } catch { }
-    if (!o.cidade) o.cidade = 'Rio Verde - GO';
+    // 23/12/2026 (Eng. Willian: "como a pessoa não marcou Rio Verde lá nos questionários, você não podia ter mudado o projeto"): a cidade não vem
+    // preenchida sozinha; a que ficou salva antes desta mudança pode ter sido o preenchimento automático, então só vale a que a pessoa digitou
+    if (!o.cidade_v2) o.cidade = '';
     return o;
   }
   function gravarCad(o) {
     const { cpf, ...resto } = o; // CPF só nesta aba, não fica salvo no aparelho
-    try { localStorage.setItem(CAD_KEY, JSON.stringify(resto)); sessionStorage.setItem(CPF_KEY, cpf || ''); } catch { }
+    resto.cidade_v2 = 1; try { localStorage.setItem(CAD_KEY, JSON.stringify(resto)); sessionStorage.setItem(CPF_KEY, cpf || ''); } catch { }
   }
   // terreno escrito do jeito da pessoa: "9x30", "12,5 x 30", "frente 10 fundo 12 lados 30 e 32"
   function lerTerreno(txt) {
@@ -387,7 +389,7 @@ ${visBox}<div class="adm-num">${num}</div>
 <form id="cadform" novalidate autocomplete="on">
 ${campo('Nome completo', 'nome', 'autocomplete="name" placeholder="Como vai no carimbo" ' + v('nome'))}
 <div class="g2 q">${campo('CPF', 'cpf', 'inputmode="numeric" placeholder="000.000.000-00" maxlength="14" ' + v('cpf'))}${campo('WhatsApp', 'zap', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="(64) 99999-1234" ' + v('zap'))}</div>
-<div class="g2 q">${campo('Tamanho do terreno', 'terreno', 'placeholder="Ex.: 10x30" autocomplete="off" ' + v('terreno'))}${campo('Cidade', 'cidade', 'placeholder="Rio Verde - GO" ' + v('cidade'))}</div>
+<div class="g2 q">${campo('Tamanho do terreno', 'terreno', 'placeholder="Ex.: 10x30" autocomplete="off" ' + v('terreno'))}${campo('Cidade', 'cidade', 'placeholder="Digite a cidade (ex.: Rio Verde - GO)" ' + v('cidade'))}</div>
 <div class="g21">${campo('Rua', 'rua', 'placeholder="Rua, avenida…" ' + v('rua'))}${campo('Nº', 'numero', 'inputmode="numeric" placeholder="se tiver" ' + v('numero'))}</div>
 <div class="g3">${campo('Quadra', 'quadra', 'placeholder="Qd" ' + v('quadra'))}${campo('Lote', 'lote', 'placeholder="Lt" ' + v('lote'))}${campo('Bairro', 'bairro', 'placeholder="opcional" ' + v('bairro'))}</div>
 </form></header>`;
@@ -496,14 +498,14 @@ ${u ? `<p class="mut peq">Conta: <b>${esc(u.email)}</b></p>` : `<div class="cont
         if (senha.length < 6) { f.elements.senha.closest('.campo').classList.add('erro'); throw new Error('A senha precisa ter pelo menos 6 letras ou números.'); }
         u = await entrar(email, senha);
       }
-      const L = lerTerreno(o.terreno), nome = o.nome, cidade = o.cidade || 'Rio Verde - GO';
+      const L = lerTerreno(o.terreno), nome = o.nome, cidade = String(o.cidade || '').trim(), cidadeDig = !!cidade; // 23/12/2026: sem cidade digitada o projeto segue o desenho, sem regra de Rio Verde
       const med = L ? { testada: L.fr, fundo: L.fu, lado_esq: L.e, lado_dir: L.d, area_lote: +L.area.toFixed(2) } : {};
       const dados = { origem: 'site-projeto', lote_txt: o.terreno.slice(0, 120), ...med,
         conf_fundo: o.conf_fundo, conf_esq: o.conf_esq, conf_dir: o.conf_dir,
-        proprietario: nome, cpf: dig(o.cpf), whatsapp: normZap(o.zap), cidade_uf: cidade, rua: o.rua, numero: o.numero, quadra: o.quadra, lote: o.lote, bairro: o.bairro,
+        proprietario: nome, cpf: dig(o.cpf), whatsapp: normZap(o.zap), cidade_uf: cidade, cidade_digitada: cidadeDig, rua: o.rua, numero: o.numero, quadra: o.quadra, lote: o.lote, bairro: o.bairro,
         calcada: 2.5, tipo: 'terrea', obs_cliente: g('obs').slice(0, 400) };
       const titulo = `${nome} · Qd ${o.quadra} Lt ${o.lote}`.slice(0, 120);
-      const { data, error } = await sb.from('projetos_pedidos').insert({ uid: u.id, publico: true, status: 'enviado', titulo, cidade: cidade.replace(/\s*-\s*GO$/i, '').slice(0, 60) || 'Rio Verde', dados }).select('id').single();
+      const { data, error } = await sb.from('projetos_pedidos').insert({ uid: u.id, publico: true, status: 'enviado', titulo, cidade: cidade.replace(/\s*-\s*GO$/i, '').slice(0, 60) || 'Não informada', dados }).select('id').single();
       if (error) throw new Error(/limite|5 pedidos|check|policy/i.test(error.message) ? 'Você já enviou muitos pedidos hoje. Tente amanhã ou fale com o engenheiro.' : error.message);
       for (let i = 0; i < FOTOS.length; i++) { const r = await sb.from('projetos_fotos').insert({ pedido_id: data.id, nome: `rascunho-${i + 1}.jpg`, img: FOTOS[i] }); if (r.error) throw r.error; }
       FOTOS = []; try { sessionStorage.removeItem(OBS_KEY); } catch { }
@@ -917,7 +919,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     fotos3dIni(id, box, g);
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=34&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=34&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
+    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=35&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=35&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 22/12/2026 (Eng. Willian: "na planta humanizada, por que você já não bota a imagem que a gente fez no modo jogo? Ela tá tão bonita"):
@@ -935,8 +937,8 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       sec.querySelector('.prev').innerHTML = its.map(i => `<figure><a data-zoom href="${i.u}"><img alt="${esc(i.t)}" src="${i.u}" draggable="false"></a><figcaption>${esc(i.t)}</figcaption></figure>`).join('');
       if (alvo) alvo.style.display = 'none';
     };
-    const ch = 'f3d:' + id + ':34'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
-    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=34'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    const ch = 'f3d:' + id + ':35'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
+    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=35'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:500px;border:0;opacity:0;pointer-events:none'; document.body.appendChild(fr);
     const fim = () => { window.removeEventListener('message', ouve); fr.remove(); clearTimeout(to); };
     const ouve = e => { if (e.origin !== location.origin || e.source !== fr.contentWindow || !e.data || e.data.tipo !== 'fotos3d') return; fim();
