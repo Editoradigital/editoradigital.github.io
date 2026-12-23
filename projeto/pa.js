@@ -919,12 +919,23 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     fotos3dIni(id, box, g);
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=40&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=40&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
+    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=41&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=41&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 22/12/2026 (Eng. Willian: "na planta humanizada, por que você já não bota a imagem que a gente fez no modo jogo? Ela tá tão bonita"):
   // fotos tiradas do próprio 3D da casa (fachada, perspectivas, aérea e planta humanizada em 3D), no lugar do 3D humanizado desenhado.
   // O 3D abre escondido (passeio.html?fotos=1), tira as fotos e manda para esta página; antes do pagamento levam a marca d'água.
+  async function folhaComFotos(box, g, its) {
+    const ft = t => (its.find(i => i.t === t) || {}).u, fotoF = ft('Fachada'), foto3 = ft('Perspectiva da frente') || ft('Vista aérea'); if (!fotoF && !foto3) return;
+    for (const [i, f] of (g.folhas || []).entries()) {
+      if (!f.svg || !/fill="#fefef[cd]"/.test(f.svg)) continue;
+      const caixa = cor => { const m = f.svg.match(new RegExp('<polygon points="([^"]+)" fill="' + cor + '"')); if (!m) return null; const p = m[1].trim().split(/\s+/).map(q => q.split(',').map(Number)); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
+      const img = (u, b) => u && b ? `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="#ffffff"/><image href="${u}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" preserveAspectRatio="xMidYMid slice"/><rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="none" stroke="#1f2a37" stroke-width="0.4"/>` : '';
+      const extra = img(fotoF, caixa('#fefefc')) + img(foto3, caixa('#fefefd')); if (!extra) continue;
+      const svg2 = f.svg.replace(/<\/svg>\s*$/, extra + '</svg>'), src = await marcaDagua(svg2), fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
+      const a = fig.querySelector('a[data-zoom]'), im = fig.querySelector('img'); if (a) a.href = src; if (im) im.src = src;
+    }
+  }
   function fotos3dIni(id, box, g) {
     if ((g.revisao && COMOCLI) || $('#f3d')) return;
     const alvo = [...box.querySelectorAll('figure')].find(f => /3D humanizad/i.test(f.querySelector('figcaption')?.textContent || ''));
@@ -935,11 +946,13 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
         x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-0.42); x.font = `700 ${Math.round(c.width / 22)}px Inter, Arial, sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,0.32)'; x.strokeStyle = 'rgba(31,42,55,0.18)'; x.lineWidth = 2;
         for (let k = -2; k <= 2; k++) { x.fillText('PRÉVIA · WF ENGENHARIA', 0, k * c.height / 3.2); x.strokeText('PRÉVIA · WF ENGENHARIA', 0, k * c.height / 3.2); } x.restore(); u = c.toDataURL('image/jpeg', 0.86); } catch (e) { } } return { t: f.titulo, u }; }));
       sec.querySelector('.prev').innerHTML = its.map(i => `<figure><a data-zoom href="${i.u}"><img alt="${esc(i.t)}" src="${i.u}" draggable="false"></a><figcaption>${esc(i.t)}</figcaption></figure>`).join('');
-      if (alvo) alvo.style.display = 'none';
+      // 23/12/2026 (Eng. Willian: "por que você não já faz uma coisa para pegar a imagem de lá e botar aí"): a folha da fachada e do 3D humanizados
+      // recebe, sozinha, as fotos do próprio 3D da casa no lugar do desenho simplificado (em todo projeto, toda vez que a página abre)
+      try { await folhaComFotos(box, g, its); } catch (e) { console.error('folha com fotos', e); }
     };
-    const ch = 'f3d:' + id + ':40'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
-    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=40'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
-    fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:500px;border:0;opacity:0;pointer-events:none'; document.body.appendChild(fr);
+    const ch = 'f3d:' + id + ':41'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
+    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=41'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:500px;border:0;opacity:0.01;pointer-events:none;z-index:-1'; // na tela (quase invisível): fora da tela o celular para de desenhar o 3D document.body.appendChild(fr);
     const fim = () => { window.removeEventListener('message', ouve); fr.remove(); clearTimeout(to); };
     const ouve = e => { if (e.origin !== location.origin || e.source !== fr.contentWindow || !e.data || e.data.tipo !== 'fotos3d') return; fim();
       if (!e.data.fotos || !e.data.fotos.length) { sec.querySelector('.peq') && (sec.querySelector('.peq').textContent = 'Não consegui tirar as fotos do 3D agora. Toque em Ver em 3D para ver a casa.'); return; }
