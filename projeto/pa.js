@@ -136,7 +136,7 @@
   // medida do lote como ele escreve: largura x comprimento, ex. 10x30m (nunca só m², a largura muda tudo)
   const loteMed = it => { const n = String(it.lote || '').match(/\d+(?:[.,]\d+)?/g); if (!n || n.length < 2) return ''; const f = x => String(+x.replace(',', '.')).replace('.', ','); return f(n[0]) + 'x' + f(n[1]) + 'm'; };
   const fichaTxt = it => [it.area ? br(+it.area, (+it.area) % 1 ? 2 : 0) + ' m²' : '', it.quartos ? qt(it.quartos, 'quarto', 'quartos') : '', it.suites ? qt(it.suites, 'suíte', 'suítes') : '', loteMed(it) ? 'lote ' + loteMed(it) : ''].filter(Boolean).join(' · ');
-  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea moderna com platibanda, porta de madeira ripada, muro e portão'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=4'], ['folha-aprovada', 'Projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=9']];
+  const CAR_EX = [['casa-exemplo', 'Vista 3D do projeto', 'Vista 3D de uma casa térrea moderna com platibanda, porta de madeira ripada, muro e portão'], ['car-fachada', 'Fachada em 3D', 'Fachada de casa moderna em 3D: portão preto, porta de madeira ripada e jardim'], ['car-aerea', 'Vista aérea em 3D', 'Vista aérea em 3D de uma casa térrea com piscina e quadra de beach tennis no fundo do lote'], ['car-fundo', 'Fundos com piscina em 3D', 'Fundos de casa moderna em 3D, com piscina, jardim e quadra'], ['car-cortes', 'Cortes do projeto · toque para ampliar', 'Corte longitudinal AA e corte transversal BB de uma casa térrea, no padrão da prefeitura', 'img/car-cortes-g.jpg?v=1'], ['folha-wf', 'Projeto padrão prefeitura · toque para ampliar', 'Folha A1 de projeto no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D e carimbo WF Engenharia', 'img/folha-wf-g.jpg?v=4'], ['folha-aprovada', 'Projeto padrão prefeitura · toque para ampliar', 'Exemplo de folha A1 no padrão da prefeitura: planta baixa, cobertura, cortes, fachada, 3D, quadros e carimbo', 'img/folha-aprovada-g.jpg?v=9']];
   let _carT = 0;
   function carrossel() {
     clearInterval(_carT); const c = $('#car'); if (!c) return; const t = c.querySelector('.car-t'), ds = [...c.querySelectorAll('[data-car]')], n = ds.length;
@@ -148,7 +148,7 @@
     t.addEventListener('touchstart', reinicia, { passive: true }); reinicia();
   }
   const cartaoLoja = it => `<a class="lj-c" href="#/loja/${esc(it.id)}"><span class="lj-im"><img src="${esc(lojaImg(it.capa))}?v=2" alt="${esc(it.titulo)}" loading="lazy" width="1200" height="900">${it.publicado ? '' : '<i class="lj-rasc">Rascunho · só você vê</i>'}</span>
-<span class="lj-tx"><b>${esc(it.titulo)}</b><small>${esc(fichaTxt(it))}</small><span class="lj-pr">${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</span></span></a>`;
+<span class="lj-tx"><b>${esc(it.titulo)}</b><small>${esc(fichaTxt(it))}</small><span class="lj-pr">${it.preco_cents ? brl(it.preco_cents) : 'Ver planta e 3D'}</span></span></a>`;
   rotas[''] = async () => {
     const [its, adm] = await Promise.all([lojaItens(), souAdm()]);
     const vis = its.filter(it => it.publicado || adm);
@@ -171,6 +171,8 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const u = await eu(); if (!u) return null;
     try { const { data } = await sb.from('projetos_compras').select('id,pago_em').eq('uid', u.id).eq('item', id).not('pago_em', 'is', null).limit(1); return data?.[0] || null; } catch { return null; }
   }
+  // 23/12/2026 (Eng. Willian): projetos prontos com o passeio 3D aberto ao público (só ver, sem baixar)
+  const LOJA_3D = new Set(['sobrado-12x35', 'casa-15x50']);
   const lojaDaTela = () => (location.hash.match(/#\/loja\/([a-z0-9-]{3,40})/) || [])[1];
   rotas.loja = async id => {
     if (!/^[a-z0-9-]{3,40}$/.test(id || '')) { location.hash = '#/'; return null; }
@@ -182,7 +184,11 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Lote', loteMed(it)], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
     const msg = `Olá! Tenho uma dúvida sobre o projeto pronto "${it.titulo}".`;
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
-    const compra = pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
+    // 23/12/2026 (Eng. Willian: "conseguiria ver a planta baixa ... mas não conseguiria fazer o download, mas sim visualizar"): sem preço, o projeto
+    // fica só na vitrine para ver (folhas com marca d'água e passeio 3D), sem pagamento e sem download
+    const soVer = !it.preco_cents && !adm;
+    const compra = soVer ? `<section class="cx lj-buy"><h2>Projeto para ver</h2><p class="mut">Veja a planta, as folhas e a casa em 3D. Este projeto é só para ver e não fica para baixar.</p>
+<p>Quer um projeto parecido, do seu jeito? Desenhe no papel, tire uma foto e mande.</p><div class="down"><a class="bt bt-p" href="#/novo">Começar meu projeto</a>${zapic}</div></section>` : pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <p class="mut peq">Para aprovar na prefeitura, o projeto precisa da ART de um engenheiro e dos dados do seu lote. Peça um orçamento pelo WhatsApp.</p></section>`
       : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">PDF da folha A1 completa, sem marca d'água.</span></div>
@@ -194,10 +200,10 @@ ${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)
 ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
 <div class="g2">${campo('Preço (R$)', 'preco', `inputmode="decimal" value="${it.preco_cents ? br(it.preco_cents / 100) : ''}"`)}<label class="campo lj-pub"><span>Na loja</span><span class="lj-sw"><input type="checkbox" name="publicado" ${it.publicado ? 'checked' : ''}> Publicado</span></label></div>
 <div class="bts2"><button class="bt bt-p">Salvar</button><button type="button" class="bt" data-ljbaixa="${esc(it.id)}">${IBX}PDF sem marca</button></div></form></section>` : '';
-    if (!pago && it.publicado) _pos.push(() => lojaVigiar(id));
+    if (!pago && it.publicado && !soVer) _pos.push(() => lojaVigiar(id));
     return `<p class="lj-volta"><a href="#/">‹ Todos os projetos</a></p>
 <section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=2" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=2" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
-<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>
+<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>${LOJA_3D.has(it.id) ? `<p class="lj-3d"><a class="bt bt-p" href="passeio.html?loja=${esc(it.id)}&v=1">Ver a casa em 3D</a> <a class="bt" href="passeio.html?loja=${esc(it.id)}&m=3d&v=1">Vista 360</a></p>` : ''}
 <div class="lj-ficha">${ficha.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
 <p class="mut peq">As imagens são prévias com marca d'água. Toque para ampliar e conferir cada parte da folha.</p>${compra}</div></section>
 ${it.descricao ? `<section class="cx"><h2>Sobre o projeto</h2><p class="lj-desc">${esc(it.descricao)}</p></section>` : ''}

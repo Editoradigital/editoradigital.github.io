@@ -2927,6 +2927,15 @@ async function fotos3d(opc = {}) {
 window.__fotos3d = fotos3d;
 async function doSite() { // página do site: busca só a geometria do pedido (servidor), nunca dados pessoais
   const q = new URLSearchParams(location.search), id = (q.get('p') || '').replace(/[^0-9a-f-]/gi, '');
+  // 23/12/2026 (Eng. Willian: "pode deixar para as pessoas visualizar ... o modo 3D lá ... mas não conseguiria fazer o download"):
+  // projeto pronto da vitrine, aberto para qualquer visitante. Só a geometria (sem nome, CPF, endereço ou foto do cliente) e sem a prancha para baixar.
+  const lj = q.get('loja') || '';
+  if (/^[a-z0-9-]{3,40}$/.test(lj)) {
+    const vl = $('bVolta'); vl.href = './#/loja/' + lj; vl.hidden = false; vl.textContent = '‹ Projeto'; vl.setAttribute('aria-label', 'Voltar ao projeto'); $('bPrancha')?.remove(); document.head.insertAdjacentHTML('beforeend', '<style>#bGrava,#gravFim{display:none!important}</style>');
+    const r = await fetch('./loja/' + lj + '-3d.json?v=' + encodeURIComponent(q.get('v') || '1')); if (!r.ok) throw new Error('Não consegui abrir a casa agora. Tente de novo.');
+    window.CASAS = [{ nome: 'Projeto', g: await r.json() }]; $('casas').style.display = 'none'; $('bar').querySelector('h1').textContent = 'Projeto em 3D';
+    return q.get('m') === '3d' ? 'orb' : 'jogo';
+  }
   const volta = $('bVolta'); volta.href = './#/p/' + id; volta.hidden = false;
   if (!window.supabase) throw new Error('Não consegui abrir agora. Atualize a página.');
   const sb = window.supabase.createClient('https://srupdryynsnkqfgzcnqm.supabase.co', 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' } });
