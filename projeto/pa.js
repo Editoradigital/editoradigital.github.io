@@ -172,7 +172,7 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     try { const { data } = await sb.from('projetos_compras').select('id,pago_em').eq('uid', u.id).eq('item', id).not('pago_em', 'is', null).limit(1); return data?.[0] || null; } catch { return null; }
   }
   // 23/12/2026 (Eng. Willian): projetos prontos com o passeio 3D aberto ao público (só ver, sem baixar)
-  const LOJA_3D = new Set(['sobrado-12x35', 'casa-15x50']);
+  const LOJA_3D = new Set(['sobrado-12x35', 'casa-15x50', 'casa-12x30', 'casa-10x25']);
   const lojaDaTela = () => (location.hash.match(/#\/loja\/([a-z0-9-]{3,40})/) || [])[1];
   rotas.loja = async id => {
     if (!/^[a-z0-9-]{3,40}$/.test(id || '')) { location.hash = '#/'; return null; }
