@@ -936,6 +936,20 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       const a = fig.querySelector('a[data-zoom]'), im = fig.querySelector('img'); if (a) a.href = src; if (im) im.src = src;
     }
   }
+  // 23/12/2026 (Eng. Willian: "Arrumar o PDF final"): guarda no servidor as fotos limpas do 3D (fachada e perspectiva), já cortadas no
+  // tamanho das caixas da folha, para o PDF final pago sair com elas. Só o dono do pedido ou o admin conseguem gravar.
+  async function guardaFotos(id, g, fotos) {
+    try {
+      const svg = (g.folhas || []).map(f => f.svg || '').find(v => /fill="#fefef[cd]"/.test(v)); if (!svg) return;
+      const prop = cor => { const m = svg.match(new RegExp('<polygon points="([^"]+)" fill="' + cor + '"')); if (!m) return 0; const p = m[1].trim().split(/\s+/).map(q => q.split(',').map(Number)); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return (Math.max(...xs) - Math.min(...xs)) / ((Math.max(...ys) - Math.min(...ys)) || 1); };
+      const ft = t => (fotos.find(f => f.titulo === t) || {}).url;
+      const corta = async (u, r) => { if (!u || !(r > 0)) return null; const im = new Image(); im.src = u; await im.decode(); let w = im.width, h = w / r; if (h > im.height) { h = im.height; w = h * r; }
+        const W = Math.min(1800, Math.round(w)), c = document.createElement('canvas'); c.width = W; c.height = Math.round(W / r); c.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.84); };
+      const fachada = await corta(ft('Fachada'), prop('#fefefc')), perspectiva = await corta(ft('Perspectiva da frente') || ft('Vista aérea'), prop('#fefefd'));
+      if (!fachada && !perspectiva) return;
+      const { error } = await sb.from('projetos_fotos3d').upsert({ pedido_id: id, fachada, perspectiva }, { onConflict: 'pedido_id' }); if (error) console.warn('fotos do 3D', error.message);
+    } catch (e) { console.warn('fotos do 3D', e); }
+  }
   function fotos3dIni(id, box, g) {
     if ((g.revisao && COMOCLI) || $('#f3d')) return;
     const alvo = [...box.querySelectorAll('figure')].find(f => /3D humanizad/i.test(f.querySelector('figcaption')?.textContent || ''));
@@ -950,13 +964,14 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       // recebe, sozinha, as fotos do próprio 3D da casa no lugar do desenho simplificado (em todo projeto, toda vez que a página abre)
       try { await folhaComFotos(box, g, its); } catch (e) { console.error('folha com fotos', e); }
     };
-    const ch = 'f3d:' + id + ':41'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
-    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=41'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
-    fr.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:500px;border:0;opacity:0.01;pointer-events:none;z-index:-1'; // na tela (quase invisível): fora da tela o celular para de desenhar o 3D document.body.appendChild(fr);
+    const ch = 'f3d:' + id + ':42'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
+    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=42'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    // na tela (quase invisível): fora da tela o celular para de desenhar o 3D
+    fr.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:500px;border:0;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(fr);
     const fim = () => { window.removeEventListener('message', ouve); fr.remove(); clearTimeout(to); };
     const ouve = e => { if (e.origin !== location.origin || e.source !== fr.contentWindow || !e.data || e.data.tipo !== 'fotos3d') return; fim();
       if (!e.data.fotos || !e.data.fotos.length) { sec.querySelector('.peq') && (sec.querySelector('.peq').textContent = 'Não consegui tirar as fotos do 3D agora. Toque em Ver em 3D para ver a casa.'); return; }
-      try { sessionStorage.setItem(ch, JSON.stringify(e.data.fotos)); } catch (x) { } mostra(e.data.fotos); };
+      try { sessionStorage.setItem(ch, JSON.stringify(e.data.fotos)); } catch (x) { } mostra(e.data.fotos); guardaFotos(id, g, e.data.fotos); };
     window.addEventListener('message', ouve);
     const to = setTimeout(() => { fim(); const q = sec.querySelector('.peq'); if (q) q.textContent = 'As fotos do 3D demoraram. Toque em Ver em 3D para ver a casa.'; }, 90000);
   }
