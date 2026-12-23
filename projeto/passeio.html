@@ -290,6 +290,13 @@ function texturas() {
   T.ext = tex(256, (x, s) => { x.fillStyle = '#c9bba7'; x.fillRect(0, 0, s, s); ruido(x, s, 16, 2.5); }, 1.5, 0.12);
   T.graf = tex(256, (x, s) => { x.fillStyle = '#4a4f54'; x.fillRect(0, 0, s, s); ruido(x, s, 12, 2.5); }, 1.5, 0.12);
   T.muro = tex(256, (x, s) => { x.fillStyle = '#e3ddd2'; x.fillRect(0, 0, s, s); ruido(x, s, 22, 2.5); }, 1.5, 0.12);
+  // 23/12/2026 (Eng. Willian: "meu sogro quer colocar umas pedra bonita no piso"): pedra natural bege em placas irregulares (tipo São Tomé)
+  T.pedra = tex(1024, (x, s) => { x.fillStyle = '#a8977a'; x.fillRect(0, 0, s, s); const tons = ['#d8c8a8', '#cdb995', '#e0d2b6', '#c9b38e', '#d4c3a0', '#dccbad', '#c4ad88'], hs = []; let t = 0; while (t < 0.999) { const h = Math.min(1 - t, 0.13 + rnd() * 0.12); hs.push(h); t += h; }
+    let y = 0; for (const h of hs) { let xx = -rnd() * s * 0.2; while (xx < s) { const w = s * (0.16 + rnd() * 0.2), c = new THREE.Color(tons[(rnd() * tons.length) | 0]); c.offsetHSL((rnd() - .5) * .02, (rnd() - .5) * .06, (rnd() - .5) * .06);
+        for (const ox of [0, s]) { const px = xx + ox - (xx + w > s && ox ? s : 0); x.fillStyle = '#' + c.getHexString(); x.fillRect(px + 2, y * s + 2, w - 4, h * s - 4);
+          for (let k = 0; k < 5; k++) { const r = 6 + rnd() * 30, gx = px + 2 + rnd() * (w - 4), gy = y * s + 2 + rnd() * (h * s - 4), g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, rnd() < .5 ? 'rgba(150,120,80,0.22)' : 'rgba(250,240,220,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(Math.max(px + 2, gx - r), Math.max(y * s + 2, gy - r), Math.min(2 * r, w - 4), Math.min(2 * r, h * s - 4)); } }
+        xx += w; } y += h; } ruido(x, s, 14, 0.7); }, 1.8, 0.5);
+  T.filete = tex(512, (x, s) => { x.fillStyle = '#2f3133'; x.fillRect(0, 0, s, s); for (let y = 0; y < s; ) { const h = 8 + rnd() * 14; let xx = -rnd() * 60; while (xx < s) { const w = 40 + rnd() * 120, c = new THREE.Color(['#5c5e60', '#6d6f72', '#4e5052', '#7a7c7f', '#646058'][(rnd() * 5) | 0]); c.offsetHSL(0, 0, (rnd() - .5) * .06); x.fillStyle = '#' + c.getHexString(); x.fillRect(xx + 1, y + 1, w - 2, h - 2); xx += w; } y += h; } ruido(x, s, 18, 0.6); }, 1.0, 0.35);
   T.rip = tex(512, (x, s) => { const n = 10, w = s / n; for (let i = 0; i < n; i++) { const c = new THREE.Color('#8a5a34'); c.offsetHSL(0, 0, (rnd() - .5) * .1); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * w, 0, w * .78, s); x.fillStyle = '#2a1c12'; x.fillRect(i * w + w * .78, 0, w * .22, s); } ruido(x, s, 10); }, 1.0, 2);
 }
 const MAT = {}; window.__MAT = MAT;
@@ -306,6 +313,7 @@ function materiais() {
   MAT.asf = st({ ...T.asf, roughness: 0.95 }); MAT.reb = st({ ...T.reb, roughness: 0.92 }); MAT.ext = st({ ...T.ext, roughness: 0.9 });
   MAT.graf = st({ ...T.graf, roughness: 0.85 }); MAT.azul = st({ ...T.azul, roughness: 0.3 }); MAT.muro = st({ ...T.muro, roughness: 0.95 });
   MAT.rip = st({ ...T.rip, roughness: 0.7 });
+  MAT.pedra = st({ ...T.pedra, roughness: 0.7 }); MAT.filete = st({ ...T.filete, roughness: 0.85 });
   MAT.teto = st({ color: '#ece8e0', roughness: 0.95 }); MAT.laje = st({ color: '#9a9a96', roughness: 0.95 });
   MAT.vidro = st({ color: '#8fc6c0', roughness: 0.03, metalness: 0.25, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.3 }); // 22/12/2026 (Eng. Willian): blindex em todo vão de janela, não só o buraco
   MAT.alu = st({ color: '#2b2f33', roughness: 0.4, metalness: 0.7 }); MAT.porta = st({ ...T.mad, color: '#d9b48a', roughness: 0.55 });
@@ -329,10 +337,68 @@ function extrasSobrado(G, k) {
     bx(...R(a, a + 0.03, -0.035, 0.035), za + 0.04, zb - 0.04, MAT.alu, false); bx(...R(b - 0.03, b, -0.035, 0.035), za + 0.04, zb - 0.04, MAT.alu, false);
     bx(...R(md - 0.03, md - 0.005, -0.03, -0.004), za + 0.04, zb - 0.04, MAT.alu, false); bx(...R(md + 0.005, md + 0.03, 0.004, 0.03), za + 0.04, zb - 0.04, MAT.alu, false); };
   const luz = (x, y, z) => { const [X, Z] = P(x, y); const L = new THREE.PointLight('#ffe9c7', 12, 8, 2); L.position.set(X, z - 0.35, Z); add(L); interiorLuzes.push(L); };
+  // 23/12/2026 (Eng. Willian: "faz uma área pra churrasco moderna"): cozinha gourmet preta com granito, churrasqueira de vidro e coifa, parede de pedra filete, ilha com banquetas, mesa de madeira, pendentes e forro de madeira com LED
+  const gourmet3d = (a, f0, zt) => { const esq = a.gourmet.lado !== 'direita', W = (x0, x1) => esq ? [x0, x1] : [2 * (a.x0 + a.x1) / 2 - x1, 2 * (a.x0 + a.x1) / 2 - x0];
+    const st = o => new THREE.MeshStandardMaterial(o), M = window.__GMAT || (window.__GMAT = { preto: st({ color: '#1c1d1f', roughness: 0.55 }), gran: st({ color: '#141416', roughness: 0.18, metalness: 0.1, envMapIntensity: 1.2 }), inox: st({ color: '#c3c7cc', roughness: 0.22, metalness: 0.85 }),
+      vid: st({ color: '#22282b', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.45, depthWrite: false }), brasa: st({ color: '#ff7a1a', emissive: '#ff5a00', emissiveIntensity: 2.2 }), mad: st({ ...T.mad, color: '#c98f5a', roughness: 0.55 }),
+      forro: st({ ...T.rip, color: '#ffd8a6', roughness: 0.6 }), viga: st({ ...T.mad, color: '#a86a3c', roughness: 0.6 }), led: st({ color: '#fff4dc', emissive: '#fff0d0', emissiveIntensity: 1.6 }), bulbo: st({ color: '#ffd9a0', emissive: '#ffb860', emissiveIntensity: 2.4 }),
+      ferro: st({ color: '#151515', roughness: 0.45, metalness: 0.6 }), vasoC: st({ color: '#8d8a84', roughness: 0.9 }), garr: [st({ color: '#5a1020', roughness: 0.2 }), st({ color: '#1f4a24', roughness: 0.2 }), st({ color: '#d8c070', roughness: 0.25 }), st({ color: '#b02a1a', roughness: 0.3 })] });
+    const B = (x0, y0, x1, y1, z0, z1, m, sol) => { const [u0, u1] = W(x0, x1), o = bx(u0, y0, u1, y1, z0, z1, m); if (sol) obst(u0, y0, u1, y1, 'parede', z1); return o; };
+    const pc = {}; for (const q of a.gourmet.pecas || []) pc[q.k] = q; const xb = esq ? a.x0 : null; // peças vêm do gerador (mesmo lugar da planta), sempre medidas a partir da parede fechada
+    const U = q => esq ? [q.x0 - a.x0, q.x1 - a.x0] : [a.x1 - q.x1, a.x1 - q.x0], X0 = a.x0; void xb;
+    const pl = (x, y, e, z = 0) => { const [u] = W(x, x); const [X, Z] = P(u, y), c = new THREE.Mesh(copaGeo('arb', Math.floor(rnd() * 4)), matFolha('arb')); c.position.set(X, z, Z); c.rotation.y = rnd() * 6.28; c.scale.setScalar(e); c.castShadow = true; add(c); };
+    // bancada: armário preto, tampo de granito preto, cuba inox, torneira preta, adega
+    if (pc.bancada) { const q = pc.bancada, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
+      B(x0, q.y0, x1 - 0.03, q.y1, f0, f0 + 0.86, M.preto, true); B(x0, q.y0 - 0.02, x1 + 0.02, q.y1, f0 + 0.86, f0 + 0.9, M.gran);
+      for (let y = q.y0 + 0.75; y < q.y1 - 0.1; y += 0.6) B(x1 - 0.035, y, x1 - 0.02, y + 0.01, f0 + 0.08, f0 + 0.8, M.ferro); // junta das portas
+      B(x0 + 0.12, q.y0 + 0.6, x1 - 0.12, q.y0 + 1.05, f0 + 0.88, f0 + 0.905, M.inox); B(x0 + 0.06, q.y0 + 0.8, x0 + 0.09, q.y0 + 0.83, f0 + 0.9, f0 + 1.22, M.ferro); B(x0 + 0.06, q.y0 + 0.8, x0 + 0.3, q.y0 + 0.83, f0 + 1.19, f0 + 1.22, M.ferro);
+      B(x1 - 0.05, q.y0 + 0.05, x1 - 0.02, q.y0 + 0.62, f0 + 0.1, f0 + 0.84, M.inox); B(x1 - 0.045, q.y0 + 0.09, x1 - 0.015, q.y0 + 0.58, f0 + 0.14, f0 + 0.8, M.vid);
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) B(x1 - 0.2, q.y0 + 0.12 + k * 0.075, x1 - 0.08, q.y0 + 0.17 + k * 0.075, f0 + 0.18 + r * 0.16, f0 + 0.26 + r * 0.16, M.garr[(r + k) % 4]);
+      // prateleiras de madeira com mão-francesa preta e vasinhos
+      for (const z of [1.55, 1.95]) { B(x0, q.y0 + 0.35, x0 + 0.3, q.y0 + 2.4, f0 + z, f0 + z + 0.04, M.mad); for (const y of [q.y0 + 0.4, q.y0 + 2.3]) B(x0, y, x0 + 0.3, y + 0.03, f0 + z - 0.25, f0 + z, M.ferro);
+        for (const y of [q.y0 + 0.7, q.y0 + 1.5, q.y0 + 2.1]) { B(x0 + 0.08, y, x0 + 0.2, y + 0.12, f0 + z + 0.04, f0 + z + 0.16, M.vasoC); pl(x0 + 0.14, y + 0.06, 0.16, f0 + z + 0.14); } } }
+    // churrasqueira de alvenaria revestida de granito, frente de vidro, brasa, coifa preta e parede de pedra filete atrás
+    if (pc.churrasqueira) { const q = pc.churrasqueira, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
+      B(x0 - 0.0, q.y0 - 0.05, x0 + 0.06, q.y1 + 1.4, f0, zt - 0.03, MAT.filete);
+      B(x0 + 0.06, q.y0, x1, q.y1, f0, f0 + 0.86, M.preto, true); B(x0 + 0.06, q.y0 - 0.02, x1 + 0.02, q.y1 + 0.02, f0 + 0.86, f0 + 0.9, M.gran);
+      B(x0 + 0.12, q.y0 + 0.08, x1 - 0.06, q.y1 - 0.08, f0 + 0.9, f0 + 0.93, M.brasa); for (let y = q.y0 + 0.12; y < q.y1 - 0.08; y += 0.06) B(x0 + 0.12, y, x1 - 0.06, y + 0.012, f0 + 1.05, f0 + 1.06, M.inox);
+      for (const yy of [q.y0 + 0.04, q.y1 - 0.06]) B(x0 + 0.06, yy, x1, yy + 0.02, f0 + 0.9, f0 + 1.5, M.inox); B(x1 - 0.02, q.y0 + 0.06, x1, q.y1 - 0.06, f0 + 0.95, f0 + 1.48, M.vid); B(x0 + 0.06, q.y0 + 0.04, x1, q.y1 - 0.04, f0 + 1.48, f0 + 1.52, M.inox);
+      B(x0 + 0.06, q.y0 - 0.06, x1 + 0.06, q.y1 + 0.06, f0 + 1.62, f0 + 2.2, M.preto); B(x0 + 0.06, q.y0 + 0.15, x1 - 0.2, q.y1 - 0.15, f0 + 2.2, zt - 0.03, M.preto);
+      { const [u0] = W(x1 + 0.35, x1 + 0.35), [X, Z] = P(u0, (q.y0 + q.y1) / 2), L = new THREE.PointLight('#ff8a3a', 1.2, 3, 2); L.position.set(X, f0 + 1.15, Z); add(L); }
+      for (const y of [q.y1 + 0.25, q.y1 + 0.75, q.y1 + 1.2]) for (const z of [0.9, 1.5, 2.1]) pl(x0 + 0.17, y, 0.3, f0 + z + 0.02); // jardim vertical na pedra
+      for (const y of [q.y1 + 0.25, q.y1 + 0.75, q.y1 + 1.2]) for (const z of [0.82, 1.42, 2.02]) B(x0 + 0.06, y - 0.12, x0 + 0.24, y + 0.12, f0 + z, f0 + z + 0.14, M.vasoC); }
+    // ilha de granito preto com cooktop e 4 banquetas de madeira e ferro
+    if (pc.ilha) { const q = pc.ilha, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
+      B(x0 + 0.05, q.y0, x1 - 0.05, q.y1, f0, f0 + 0.95, M.gran, true); B(x0, q.y0 - 0.03, x1 + 0.25, q.y1 + 0.03, f0 + 0.95, f0 + 1.0, M.gran); B(x0 + 0.15, q.y0 + 0.5, x0 + 0.65, q.y0 + 1.1, f0 + 1.0, f0 + 1.008, M.vid);
+      [0.4, 1.2, 2.0, 2.8].forEach(t => { const cx = x1 + 0.5, cy = q.y0 + t; if (cy > q.y1) return;
+        B(cx - 0.2, cy - 0.2, cx + 0.2, cy + 0.2, f0 + 0.72, f0 + 0.77, M.mad); B(cx + 0.17, cy - 0.19, cx + 0.2, cy + 0.19, f0 + 0.95, f0 + 1.12, M.mad);
+        for (const [dx, dy] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) B(cx + dx - 0.015, cy + dy - 0.015, cx + dx + 0.015, cy + dy + 0.015, f0, f0 + 0.72, M.ferro);
+        B(cx + 0.17, cy - 0.19, cx + 0.2, cy - 0.16, f0 + 0.72, f0 + 1.0, M.ferro); B(cx + 0.17, cy + 0.16, cx + 0.2, cy + 0.19, f0 + 0.72, f0 + 1.0, M.ferro); B(cx - 0.18, cy - 0.18, cx + 0.18, cy + 0.18, f0 + 0.3, f0 + 0.32, M.ferro);
+        const [u] = W(cx, cx); ASSENTOS.push({ x: u, y: cy, dir: Math.atan2(esq ? -1 : 1, 0), h: f0 + 0.77 }); });
+      for (const t of [0.25, 0.5, 0.75]) { const y = q.y0 + (q.y1 - q.y0) * t, xc = (x0 + x1) / 2 + 0.1; B(xc - 0.005, y - 0.005, xc + 0.005, y + 0.005, f0 + 1.75, zt - 0.03, M.ferro);
+        B(xc - 0.11, y - 0.11, xc + 0.11, y + 0.11, f0 + 1.72, f0 + 1.75, M.ferro); for (const [dx, dy] of [[-0.1, -0.1], [0.09, -0.1], [-0.1, 0.09], [0.09, 0.09]]) B(xc + dx, y + dy, xc + dx + 0.012, y + dy + 0.012, f0 + 1.48, f0 + 1.73, M.ferro);
+        B(xc - 0.1, y - 0.1, xc + 0.1, y + 0.1, f0 + 1.47, f0 + 1.49, M.ferro); B(xc - 0.05, y - 0.05, xc + 0.05, y + 0.05, f0 + 1.52, f0 + 1.64, M.bulbo); }
+      { const [u] = W(x1 + 0.1, x1 + 0.1), [X, Z] = P(u, (q.y0 + q.y1) / 2), L = new THREE.PointLight('#ffd49a', 7, 6, 2); L.position.set(X, f0 + 1.5, Z); add(L); interiorLuzes.push(L); } }
+    // mesa de madeira com 6 cadeiras
+    if (pc.mesa) { const q = pc.mesa, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
+      B(x0, q.y0, x1, q.y1, f0 + 0.72, f0 + 0.76, M.mad, true); for (const [xx, yy] of [[x0 + 0.06, q.y0 + 0.06], [x1 - 0.1, q.y0 + 0.06], [x0 + 0.06, q.y1 - 0.1], [x1 - 0.1, q.y1 - 0.1]]) B(xx, yy, xx + 0.04, yy + 0.04, f0, f0 + 0.72, M.ferro);
+      for (const t of [0.35, 1.1, 1.85]) for (const sd of [-1, 1]) { const cy = q.y0 + t, cx = sd < 0 ? x0 - 0.3 : x1 + 0.3, bk = sd < 0 ? cx - 0.22 : cx + 0.19; if (cy > q.y1) continue;
+        B(cx - 0.21, cy - 0.21, cx + 0.21, cy + 0.21, f0 + 0.44, f0 + 0.48, M.mad); B(bk, cy - 0.2, bk + 0.03, cy + 0.2, f0 + 0.48, f0 + 0.95, M.mad);
+        for (const [dx, dy] of [[-0.19, -0.19], [0.17, -0.19], [-0.19, 0.17], [0.17, 0.17]]) B(cx + dx, cy + dy, cx + dx + 0.025, cy + dy + 0.025, f0, f0 + 0.44, M.ferro);
+        const [u] = W(cx, cx); ASSENTOS.push({ x: u, y: cy, dir: Math.atan2(esq ? -sd : sd, 0), h: f0 + 0.48 }); }
+      { const xc = (x0 + x1) / 2; for (const y of [q.y0 + 0.6, q.y1 - 0.6]) { B(xc - 0.004, y - 0.004, xc + 0.004, y + 0.004, f0 + 1.7, zt - 0.03, M.ferro); B(xc - 0.09, y - 0.09, xc + 0.09, y + 0.09, f0 + 1.55, f0 + 1.7, M.ferro); B(xc - 0.05, y - 0.05, xc + 0.05, y + 0.05, f0 + 1.5, f0 + 1.56, M.bulbo); } }
+      pl((x0 + x1) / 2, (q.y0 + q.y1) / 2, 0.2, f0 + 0.82); B((x0 + x1) / 2 - 0.15, (q.y0 + q.y1) / 2 - 0.15, (x0 + x1) / 2 + 0.15, (q.y0 + q.y1) / 2 + 0.15, f0 + 0.76, f0 + 0.84, M.vasoC); }
+    // vasos grandes com plantas nos cantos livres da área gourmet
+    for (const [x, y] of [[X0 + 0.45, a.y0 + 0.5], [X0 + 3.4, a.y0 + 0.5], [X0 + 0.45, a.y1 - 0.6]]) { B(x - 0.22, y - 0.22, x + 0.22, y + 0.22, f0, f0 + 0.5, M.vasoC, true); pl(x, y, 1.0); }
+    // forro de réguas de madeira com fitas de LED e vigas de madeira aparente (na área toda)
+    { const m = bx(a.x0, a.y0, a.x1, a.y1, zt - 0.03, zt - 0.004, M.forro); if (m) { m.castShadow = false; tetos.push(m); } }
+    for (let y = a.y0 + 1.6; y < a.y1 - 0.5; y += 2.4) { const m = bx(a.x0 + 0.5, y, a.x1 - 0.5, y + 0.04, zt - 0.045, zt - 0.03, M.led); if (m) { m.castShadow = false; tetos.push(m); } }
+    for (const y of [a.y0 + 0.02, (a.y0 + a.y1) / 2]) { const m = bx(a.x0, y, a.x1, y + 0.16, zt - 0.3, zt - 0.03, M.viga); if (m) tetos.push(m); }
+  };
   // edícula (fechada) e área coberta (aberta) no lote
   for (const a of G.anexos || []) {
     const zt = PISO + PD;
-    { const m = bx(a.x0, a.y0, a.x1, a.y1, 0, PISO, matPiso({ tipo: a.aberto ? 'varanda' : a.tipo, aberto: a.aberto })); if (m) m.castShadow = false; }
+    { const m = a.aberto && a.piso === 'pedra' ? bx(a.x0, a.y0, a.x1, a.y1, 0, 0.05, MAT.pedra) : bx(a.x0, a.y0, a.x1, a.y1, 0, PISO, matPiso({ tipo: a.aberto ? 'varanda' : a.tipo, aberto: a.aberto })); if (m) m.castShadow = false; } // 23/12/2026: pedra rente ao caminho do carro
     laje(a.x0, a.y0, a.x1, a.y1, zt);
     const telha = a.telhado === 'ceramica';
     if (telha) aguaUma(add, a.x0, a.y0, a.x1, a.y1, zt + 0.12, a.x0 < 0.3 ? 'x+' : a.x1 > lotInfo.fr - 0.3 ? 'x-' : 'y-', 0.4, 0.3, a.aberto && a.placas ? a.placas : 0, !a.aberto); // 22/12/2026 (Eng. Willian): telhado de uma água, telha laranja
@@ -342,6 +408,7 @@ function extrasSobrado(G, k) {
       const t = 0.15, ao = f === 'esquerda' || f === 'direita', at = f === 'esquerda' ? a.x0 : f === 'direita' ? a.x1 - t : f === 'frente' ? a.y0 : a.y1 - t, u0 = ao ? a.y0 : a.x0, u1 = ao ? a.y1 : a.x1, n = Math.max(1, Math.ceil((u1 - u0) / 0.3));
       for (let i = 0; i < n; i++) { const ua = u0 + (u1 - u0) * i / n, ub = u0 + (u1 - u0) * (i + 1) / n, cx = ao ? at + t / 2 : (ua + ub) / 2, cy = ao ? (ua + ub) / 2 : at + t / 2, tz = telhaEm(cx, cy), top = tz !== null ? tz - 0.04 : zt + 0.12;
         const r = ao ? [at, ua, at + t, ub] : [ua, at, ub, at + t]; bx(...r, 0, top, MAT.ext); obst(...r, 'parede', top); } }
+    if (a.aberto && a.gourmet) gourmet3d(a, a.piso === 'pedra' ? 0.05 : PISO, zt);
     if (a.aberto) { (a.pilares || []).forEach(([x, y]) => { bx(x - 0.1, y - 0.1, x + 0.1, y + 0.1, 0, zt, MAT.graf); obst(x - 0.1, y - 0.1, x + 0.1, y + 0.1, 'pilar', zt); }); continue; }
     const pt = a.porta || { o: 'v', at: a.x1, m: (a.y0 + a.y1) / 2 }, pw = pt.w || 0.8, hv = PISO + 2.1;
     // 22/12/2026 (Eng. Willian: porta e janela da dispensa e da casa de ferramentas no lado do rascunho)
