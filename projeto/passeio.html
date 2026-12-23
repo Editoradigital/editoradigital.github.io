@@ -912,11 +912,14 @@ function montar(G) {
   // 21/12/2026 (Eng. Willian: "platibanda de fora a fora, mesmo que seja duas alturas"): a platibanda fecha toda a volta da casa,
   // também por cima dos vãos abertos da garagem, da varanda e da área (frente, lados e fundo); a sala alta fica com a dela, mais alta
   (G.abertos || []).forEach(e => {
-    const fr0 = e.o === 'h' ? e.at < 0.01 : e.at < 0.01, fr1 = e.o === 'h' ? e.at > C - 0.01 : e.at > W - 0.01; if (!fr0 && !fr1) return;
+    let fr0 = e.o === 'h' ? e.at < 0.01 : e.at < 0.01, fr1 = e.o === 'h' ? e.at > C - 0.01 : e.at > W - 0.01;
+    // 23/12/2026 (Eng. Willian: "a platibanda também fechar toda"): na casa em L do desenho, o vão aberto que dá para fora no recorte (estendal, área) também leva platibanda
+    let vL = null; if (!fr0 && !fr1 && G.desenho) { const m = (e.a + e.b) / 2, an = e.o === 'h' ? roomEm(m, e.at - 0.1) : roomEm(e.at - 0.1, m), de = e.o === 'h' ? roomEm(m, e.at + 0.1) : roomEm(e.at + 0.1, m); if (!an && de) vL = e.at; else if (an && !de) vL = e.at - EP; }
+    if (!fr0 && !fr1 && vL === null) return;
     const mid = (e.a + e.b) / 2, px = e.o === 'h' ? mid : Math.min(Math.max(e.at, 0.01), W - 0.01), py = e.o === 'h' ? Math.min(Math.max(e.at, 0.01), C - 0.01) : mid, al = dentroAlto(px, py);
     if (TB.length && baixoEm(px, py) !== null) return; // telhado baixo à vista: sem platibanda ali
     const z0 = PISO + (al ? PDs : PD) + 0.12, z1 = al ? G.Hs : G.Hp; if (z1 - z0 < 0.05) return;
-    const v0 = fr0 ? 0 : (e.o === 'h' ? C : W) - EP, v1 = v0 + EP; // dentro da linha da casa, como as paredes de fora
+    const v0 = vL !== null ? vL : fr0 ? 0 : (e.o === 'h' ? C : W) - EP, v1 = v0 + EP; // dentro da linha da casa, como as paredes de fora
     const x0 = e.o === 'h' ? e.a : v0, x1 = e.o === 'h' ? e.b : v1, y0 = e.o === 'h' ? v0 : e.a, y1 = e.o === 'h' ? v1 : e.b;
     const [X0, Z0] = P(cx0 + x0, cy0 + y0), [X1, Z1] = P(cx0 + x1, cy0 + y1);
     add(caixa(Math.abs(X1 - X0), z1 - z0, Math.abs(Z1 - Z0), MAT.ext, (X0 + X1) / 2, (z0 + z1) / 2, (Z0 + Z1) / 2), true); obst(cx0 + x0, cy0 + y0, cx0 + x1, cy0 + y1, 'parede', z1, z0);
@@ -1085,6 +1088,14 @@ function mobiliar(G, rooms, K) {
       const encosta = it => { const n = NRM[it.l] || [0, 1], r = it.r, v = n[0] > 0 ? r[0] : n[0] < 0 ? r[2] : n[1] > 0 ? r[1] : r[3], q = rooms[it.q]; if (!q) return null;
         const wv = n[0] > 0 ? q.x0 : n[0] < 0 ? q.x1 : n[1] > 0 ? q.y0 : q.y1; return Math.abs(v - wv) < 0.3 ? wv : null; };
       const ehJan = (lado, wv, a, b) => G.ops.some(o => o.t !== undefined && o.o === (lado === 'W' || lado === 'E' ? 'v' : 'h') && Math.abs(o.at - wv) < 0.2 && o.a < b && o.a + o.w > a);
+      const texQuadro = () => { const tx = new THREE.Texture(); tx.colorSpace = THREE.SRGBColorSpace; const usa = url => new THREE.TextureLoader().load(url, t => { tx.image = t.image; tx.needsUpdate = true; });
+        if (typeof G.quadro === 'string') usa(G.quadro); else fetch(G.quadro.arq).then(r => r.arrayBuffer()).then(async b => { const raw = Uint8Array.from(atob(G.quadro.chave), ch => ch.charCodeAt(0));
+          const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); const pl = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, key, new Uint8Array(b, 12));
+          usa(URL.createObjectURL(new Blob([pl], { type: 'image/jpeg' }))); }).catch(e => console.error('quadro', e)); return tx; };
+      // 23/12/2026 (Eng. Willian: "faltou o quadro aqui nessa parede"): o pedido pode dizer em que parede vai o quadro (pos: ponto na linha da parede e o lado do cômodo)
+      const qPos = G.quadro && typeof G.quadro === 'object' && G.quadro.pos && isFinite(G.quadro.pos.x) && isFinite(G.quadro.pos.y) && /^[NSEW]$/.test(G.quadro.pos.lado || '') ? G.quadro.pos : null;
+      if (qPos && /^q\/[0-9a-f]{16,40}\.bin$/.test(G.quadro.arq || '')) { const q = rooms.find(r => qPos.x >= r.x0 - 0.2 && qPos.x <= r.x1 + 0.2 && qPos.y >= r.y0 - 0.2 && qPos.y <= r.y1 + 0.2) || rooms[0];
+        quadroNaParede(qPos.lado, qPos.x, qPos.y, 0.82, 1.2, Math.min(zt(q) - 0.55, PISO + 1.55), new THREE.MeshStandardMaterial({ map: texQuadro(), roughness: 0.6 }), 0.08); lotInfo.quadroCasal = true; }
       for (const it of G.moveis) { if (!it.r) continue; const q = rooms[it.q]; if (!q) continue; const n = NRM[it.l] || [0, 1], ho = n[0] === 0, r = it.r, u = ho ? (r[0] + r[2]) / 2 : (r[1] + r[3]) / 2;
         if (it.m === 'cama' || it.m === 'sofa') { const wv = encosta(it); if (wv == null) continue; const w = Math.min(1.2, (ho ? r[2] - r[0] : r[3] - r[1]) * 0.6), a = u - w / 2, b = u + w / 2; if (ehJan(it.l, wv, a - 0.1, b + 0.1)) continue;
           const zc = Math.min(zt(q) - 0.45, PISO + (it.m === 'cama' ? 1.55 : 1.6)); quadroNaParede(it.l, ho ? u : wv, ho ? wv : u, w, w * 0.62, zc, arte); }
@@ -1099,7 +1110,7 @@ function mobiliar(G, rooms, K) {
           const [Xl, Zl] = P(cx0 + (r[0] + r[2]) / 2 - dir[0] * (w / 2 - 0.25), cy0 + (r[1] + r[3]) / 2 - dir[1] * (w / 2 - 0.25)); moveisG.add(caixa(0.22, 0.05, 0.16, MAT.branco, Xl, top + 0.025, Zl)); moveisG.add(caixa(0.2, 0.04, 0.15, new THREE.MeshStandardMaterial({ color: '#3a4a5a' }), Xl, top + 0.07, Zl));
           // quadro do casal ao lado da TV (foto que o dono mandou para este pedido)
           const qOk = G.quadro && ((typeof G.quadro === 'string' && G.quadro.startsWith('data:image/jpeg;base64,')) || (typeof G.quadro === 'object' && /^q\/[0-9a-f]{16,40}\.bin$/.test(G.quadro.arq || '') && /^[A-Za-z0-9+/]{43}=$/.test(G.quadro.chave || '')));
-          if (qOk) { const wv = encosta(it); if (wv != null) {
+          if (qOk && !qPos) { const wv = encosta(it); if (wv != null) {
             const qq = rooms[it.q], ini = ho ? qq.x0 : qq.y0, fim = ho ? qq.x1 : qq.y1, pw = w + 0.3, l0 = u - pw / 2 - ini, l1 = fim - (u + pw / 2), qw = 0.7, qh = 1.08;
             const lado = l1 >= l0 ? 1 : -1, cu = lado > 0 ? u + pw / 2 + Math.min(0.55, (l1 - qw) / 2) + qw / 2 : u - pw / 2 - Math.min(0.55, (l0 - qw) / 2) - qw / 2;
             if (Math.max(l0, l1) >= qw + 0.2 && !ehJan(it.l, wv, cu - qw / 2, cu + qw / 2)) { const tx = new THREE.Texture(); tx.colorSpace = THREE.SRGBColorSpace; const usa = url => new THREE.TextureLoader().load(url, t => { tx.image = t.image; tx.needsUpdate = true; });
