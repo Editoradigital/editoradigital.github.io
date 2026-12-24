@@ -539,14 +539,16 @@ function quiosque3d(q, add, obst) {
   const viga = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.6, R - 0.4), 0.09, 6, 8), mad); viga.rotation.x = Math.PI / 2; viga.rotation.z = Math.PI / 8; viga.position.set(X, H, Z); add(viga);
   const tl = new THREE.Mesh(new THREE.ConeGeometry(RT, ht, 8, 1, true), matTelha()); tl.position.set(X, H + ht / 2, Z); tl.rotation.y = Math.PI / 8; tl.castShadow = true; tl.userData.telhado = 1; add(tl);
   const fo = new THREE.Mesh(new THREE.ConeGeometry(RT - 0.03, ht - 0.03, 8, 1, true), new THREE.MeshStandardMaterial({ color: '#9b6a3e', roughness: 0.8, side: THREE.BackSide })); fo.position.set(X, H + ht / 2 - 0.02, Z); fo.rotation.y = Math.PI / 8; fo.userData.telhado = 1; add(fo);
-  for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2, L = Math.hypot(RT, ht) - 0.1, c = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, L), cai); // caibros aparentes
-    c.position.set(X + Math.cos(t) * RT / 2, H + ht / 2 - 0.08, Z + Math.sin(t) * RT / 2); c.rotation.y = -t + Math.PI / 2; c.rotateX(Math.atan2(ht, RT)); c.userData.telhado = 1; add(c); }
+  for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2, L = Math.hypot(RT * 0.9, ht * 0.9) - 0.1, c = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, L), cai); // caibros aparentes (24/12/2026: param antes da beirada, senão furam o telhado no meio das águas do quiosque grande)
+    c.position.set(X + Math.cos(t) * RT * 0.45, H + ht * 0.55 - 0.24, Z + Math.sin(t) * RT * 0.45); c.rotation.y = -t + Math.PI / 2; c.rotateX(Math.atan2(ht, RT)); c.userData.telhado = 1; add(c); }
   for (let i = 0; i < 8; i++) { const t = (i + 0.5) / 8 * Math.PI * 2, [ax, az] = [X + Math.cos(t) * 0.32, Z + Math.sin(t) * 0.32]; const pp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.06), cai); pp.position.set(ax, H + ht - 0.12, az); pp.userData.telhado = 1; add(pp); } // pezinhos do lanternim
   const ln = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.42, 8, 1), matTelha()); ln.position.set(X, H + ht + 0.2, Z); ln.rotation.y = Math.PI / 8; ln.castShadow = true; ln.userData.telhado = 1; add(ln);
   const bc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 8), cai); bc.position.set(X, H + ht - 0.01, Z); bc.rotation.y = Math.PI / 8; bc.userData.telhado = 1; add(bc);
-  const mesa = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 24), cai); mesa.position.set(X, 0.9, Z); mesa.castShadow = true; add(mesa);
-  const pe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.74, 10), cai); pe.position.set(X, 0.53, Z); add(pe); obst(q.cx - 0.62, q.cy - 0.62, q.cx + 0.62, q.cy + 0.62, 'pilar', 0.95);
-  for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + Math.PI / 4, [BX, BZ] = P(q.cx + 1.05 * Math.cos(t), q.cy + 1.05 * Math.sin(t)); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 16), cai); b.position.set(BX, 0.39, BZ); add(b); }
+  // 24/12/2026 (Eng. Willian: "é para ser maior... bem grande... pra galera entrar aí dentro"): quiosque grande ganha mais mesas em volta da do meio
+  const mesaEm = (mx, my) => { const [MX, MZ] = P(mx, my), mesa = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 24), cai); mesa.position.set(MX, 0.9, MZ); mesa.castShadow = true; add(mesa);
+    const pe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.74, 10), cai); pe.position.set(MX, 0.53, MZ); add(pe); obst(mx - 0.62, my - 0.62, mx + 0.62, my + 0.62, 'pilar', 0.95);
+    for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + Math.PI / 4, [BX, BZ] = P(mx + 1.05 * Math.cos(t), my + 1.05 * Math.sin(t)); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 16), cai); b.position.set(BX, 0.39, BZ); add(b); } };
+  mesaEm(q.cx, q.cy); if (R >= 3.6) for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2, rr = Math.min(2.9, R - 1.8); mesaEm(q.cx + rr * Math.cos(t), q.cy + rr * Math.sin(t)); }
 }
 // 23/12/2026 (Eng. Willian: "isso é em fazenda, esse muro em volta é cerca viva"): cerca viva de 1,80 m no lugar do muro
 let MATCERCA = null;
