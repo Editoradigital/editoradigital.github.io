@@ -173,6 +173,7 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
   }
   // 23/12/2026 (Eng. Willian): projetos prontos com o passeio 3D aberto ao público (só ver, sem baixar)
   const LOJA_3D = new Set(['sobrado-12x35', 'casa-15x50', 'casa-12x30', 'casa-10x25']);
+  const tem3d = id => LOJA_3D.has(id) || /^fab-/.test(id); // 24/12/2026: as casas da fábrica já saem com o 3D (modo jogo e vista 360) aberto a qualquer visitante
   const lojaDaTela = () => (location.hash.match(/#\/loja\/([a-z0-9-]{3,40})/) || [])[1];
   rotas.loja = async id => {
     if (!/^[a-z0-9-]{3,40}$/.test(id || '')) { location.hash = '#/'; return null; }
@@ -203,7 +204,7 @@ ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
     if (!pago && it.publicado && !soVer) _pos.push(() => lojaVigiar(id));
     return `<p class="lj-volta"><a href="#/">‹ Todos os projetos</a></p>
 <section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=2" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=2" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
-<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>${LOJA_3D.has(it.id) ? `<p class="lj-3d"><a class="bt bt-p" href="passeio.html?loja=${esc(it.id)}&v=8">Ver a casa em 3D</a> <a class="bt" href="passeio.html?loja=${esc(it.id)}&m=3d&v=8">Vista 360</a></p>` : ''}
+<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>${tem3d(it.id) ? `<p class="lj-3d"><a class="bt bt-p" href="passeio.html?loja=${esc(it.id)}&v=9">Andar pela casa (modo jogo)</a> <a class="bt" href="passeio.html?loja=${esc(it.id)}&m=3d&v=9">Vista 360</a></p>` : ''}
 <div class="lj-ficha">${ficha.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
 <p class="mut peq">As imagens são prévias com marca d'água. Toque para ampliar e conferir cada parte da folha.</p>${compra}</div></section>
 ${it.descricao ? `<section class="cx"><h2>Sobre o projeto</h2><p class="lj-desc">${esc(it.descricao)}</p></section>` : ''}
@@ -240,9 +241,16 @@ ${admBox}`;
     const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Baixando…';
     try {
       const { data: it } = await sb.from('projetos_loja').select('titulo,arq_id').eq('id', id).maybeSingle();
-      const { data: a } = await sb.from('projetos_arq').select('arquivo,chave').eq('id', it?.arq_id || '-').maybeSingle();
-      if (!a?.arquivo) throw new Error('Arquivo ainda não liberado. Se você acabou de pagar, espere um minuto e tente de novo.');
-      const b = await abrirBin(a.arquivo, a.chave);
+      let b;
+      if (!it?.arq_id) { // casa da fábrica: o servidor monta o PDF na hora para quem comprou (sem marca d'água)
+        const { data, error } = await sb.functions.invoke('loja-fabrica', { body: { acao: 'pdf', id } });
+        if (!(data instanceof Blob) || data.type.indexOf('pdf') < 0) { let m = data?.error; try { m = m || (await error?.context?.json())?.error; } catch (_) { } throw new Error(m || 'Arquivo ainda não liberado. Se você acabou de pagar, espere um minuto e tente de novo.'); }
+        b = data;
+      } else {
+        const { data: a } = await sb.from('projetos_arq').select('arquivo,chave').eq('id', it.arq_id).maybeSingle();
+        if (!a?.arquivo) throw new Error('Arquivo ainda não liberado. Se você acabou de pagar, espere um minuto e tente de novo.');
+        b = await abrirBin(a.arquivo, a.chave);
+      }
       const nome = 'PROJETO_' + String(it.titulo || id).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase().replace(/^_|_$/g, '').slice(0, 50) + '.pdf';
       baixar(new Blob([b], { type: 'application/pdf' }), nome);
     } catch (x) { aviso(x.message || 'Não consegui baixar.'); }
