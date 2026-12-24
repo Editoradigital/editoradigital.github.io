@@ -1584,7 +1584,8 @@ function paisagem(fr, prof, calc, add, obst) {
   { const yA = L.cy0 - 0.4; for (let y = 1.0; y < yA; y += 2.2) { for (const x of [L.cx0 - 0.75, L.cx0 + L.W + 0.75]) if (x > 0.3 && x < fr - 0.3 && !naPassa(x, y, 0.3)) { const [X, Z] = P(x, y); baliza(add, X, Z); obst(x - 0.08, y - 0.08, x + 0.08, y + 0.08, 'arv', 0.6); } } }
   for (let y = 2; y < prof - 1; y += 3.5) { const [Xa, Za] = P(0.06, y); arandela(add, Xa, 1.65, Za, Math.PI / 2); const [Xb, Zb] = P(fr - 0.06, y); arandela(add, Xb, 1.65, Zb, -Math.PI / 2); }
   for (const x of [0.9, fr - 0.9]) { const y = 1.1; if (!naCasaOuPiso(x, y) && !naPassa(x, y, 0.5) && !(temFachada(L.cy0, fr) && vaoPortao(x, 0.6)) && Math.abs(x - (L.cx0 - 0.75)) > 0.5 && Math.abs(x - (L.cx0 + L.W + 0.75)) > 0.5) { const [X, Z] = P(x, y); palmeira(add, X, Z, 0.9 + rnd() * 0.25); obst(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 'arv', 5); } }
-  if (L.muro && L.muro.estilo === 'cerca_viva') cercaFrente(add, obst, fr); else if (temFachada(L.cy0, fr)) fachadaMuro(add, obst);
+  { const addM = (m, a) => { m.userData.muroFrente = 1; return add(m, a); }; // 24/12/2026: o muro da frente sai da foto da fachada (ele tampava a casa)
+    if (L.muro && L.muro.estilo === 'cerca_viva') cercaFrente(addM, obst, fr); else if (temFachada(L.cy0, fr)) fachadaMuro(addM, obst); }
   (L.arvores || []).forEach(t => mangueira3d(add, obst, t.x, t.y));
   // cerrado e morros ao fundo
   for (let i = 0; i < (LOW ? 30 : 70); i++) { const a = rnd() * Math.PI * 2, r = 80 + rnd() * 60; const [cx, cz] = P(fr / 2, prof / 2); arvore(add, cx + Math.cos(a) * r, cz + Math.sin(a) * r, 1.4 + rnd() * 1.4, rnd() < 0.15 ? '#c9a227' : '#55783a'); }
@@ -3062,7 +3063,7 @@ window.__prancha = prancha;
 async function fotos3d(opc = {}) {
   const L = lotInfo; if (!L) return [];
   await aoPreparar();
-  const W0 = opc.w || 1600, H0 = Math.round(W0 * 0.62), out = [], pr0 = renderer.getPixelRatio(), esc = [heroi, heliG].filter(Boolean).map(o => [o, o.visible]); esc.forEach(([o]) => o.visible = false);
+  const W0 = opc.w || 1600, H0 = Math.round(W0 * 0.62), out = [], pr0 = renderer.getPixelRatio(), esc = [heroi, heliG, MOTO.g].filter(Boolean).map(o => [o, o.visible]); esc.forEach(([o]) => o.visible = false); // 24/12/2026: a moto parada na rua tampava a fachada
   const ms0 = sun.shadow.mapSize.x; sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   try { aplicaLuz('dia'); } catch (e) { }
   const cx = L.cx0 + L.W / 2, zf = -L.cy0, zb = -(L.cy0 + L.C), zc = (zf + zb) / 2, R = Math.max(L.W, L.C), Hc = 4.2, alto = !!(window.CASAS && window.CASAS[0] && window.CASAS[0].g && window.CASAS[0].g.sup);
@@ -3076,7 +3077,9 @@ async function fotos3d(opc = {}) {
     ['Vista aérea', pc(45, [cx + R * 0.55, R * 1.05 + 5, zf + R * 0.75 + Math.min(L.cy0, 12) * 0.5], [cx, 0, zc + Math.min(L.cy0, 12) * 0.4]), new THREE.Vector3(cx, 0, zc)],
     ['Perspectiva do fundo', pc(44, [cx - L.W * 0.6 - 2, 5.8, zb - Math.max(7, L.W * 0.8 + 4)], [cx, 1.6, zb + Math.min(L.C * 0.35, 6)]), new THREE.Vector3(cx, 1.4, zb)],
   ];
-  for (const [tit, cam, alvo] of vistas) { out.push({ titulo: tit, url: foto(cam, alvo) }); await new Promise(r => setTimeout(r, 0)); }
+  const muroF = []; if (world) world.traverse(o => { if (o.userData && o.userData.muroFrente && o.visible) muroF.push(o); });
+  for (const [tit, cam, alvo] of vistas) { if (opc.so && !opc.so.includes(tit)) continue; const semMuro = tit === 'Fachada'; if (semMuro) muroF.forEach(o => o.visible = false);
+    try { out.push({ titulo: tit, url: foto(cam, alvo) }); } finally { if (semMuro) muroF.forEach(o => o.visible = true); } await new Promise(r => setTimeout(r, 0)); }
   // 22/12/2026 (Eng. Willian: "só essa imagem que ficou feia pode remover"): a foto "Planta humanizada em 3D" (de cima) saiu; ficam as vistas acima
   esc.forEach(([o, v]) => o.visible = v); sun.shadow.mapSize.set(ms0, ms0); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.setPixelRatio(pr0); resize();
   return out;
@@ -3112,11 +3115,13 @@ async function iniciar() {
   if (window.PASSEIO_SITE) { prog(10, 'Buscando a sua casa…'); try { inicio = await doSite(); } catch (x) { const b = document.createElement('div'); b.className = 'erro'; b.textContent = x.message || String(x); const a = document.createElement('a'); a.href = $('bVolta').href; a.textContent = 'Voltar ao pedido'; b.appendChild(document.createElement('br')); b.appendChild(a); $('lmsg').textContent = ''; $('load').appendChild(b); $('lbar').parentNode.remove(); return; } }
   prog(20, 'Fazendo as texturas…'); await new Promise(r => setTimeout(r, 30));
   texturas(); materiais(); prog(55, 'Levantando as paredes…'); await new Promise(r => setTimeout(r, 30));
-  { const v = boneco(); heroi = new THREE.Group(); heroi.add(v); heroi.userData = { ...v.userData, velho: v }; } heroi.scale.setScalar(0.8); scene.add(heroi); vesteHeroi(); paraG = fazParaquedas(); heroi.add(paraG);
+  const FOTOS0 = new URLSearchParams(location.search).get('fotos') === '1' && window.parent !== window; if (FOTOS0) aoPreparar(); // 24/12/2026: as fotos não esperam baixar o boneco nem os efeitos
+  { const v = boneco(); heroi = new THREE.Group(); heroi.add(v); heroi.userData = { ...v.userData, velho: v }; } heroi.scale.setScalar(0.8); scene.add(heroi); if (!FOTOS0) vesteHeroi(); paraG = fazParaquedas(); heroi.add(paraG);
   window.CASAS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.nome; b.onclick = () => carregar(i); casasBox.appendChild(b); });
   const FOTOS = new URLSearchParams(location.search).get('fotos') === '1' && window.parent !== window;
   carregar(0); heliG = fazHeli(); scene.add(heliG); if (inicio === 'orb' || FOTOS) { modo = 'orb'; atualizaModo(); } else { helicoptero(); H.chegando = true; }
-  if (FOTOS) setTimeout(async () => { try { const f = await fotos3d({ w: LOW ? 1100 : 1600 }); window.parent.postMessage({ tipo: 'fotos3d', fotos: f }, location.origin); } catch (e) { window.parent.postMessage({ tipo: 'fotos3d', erro: String(e && e.message || e) }, location.origin); } }, 1800); prog(90, 'Plantando os ipês…');
+  if (FOTOS) setTimeout(async () => { try { const w = LOW ? 1100 : 1600, f1 = await fotos3d({ w, so: ['Fachada', 'Perspectiva da frente'] }); window.parent.postMessage({ tipo: 'fotos3d', parcial: true, fotos: f1 }, location.origin);
+    const f2 = await fotos3d({ w, so: ['Vista aérea', 'Perspectiva do fundo'] }); window.parent.postMessage({ tipo: 'fotos3d', fotos: f1.concat(f2) }, location.origin); } catch (e) { window.parent.postMessage({ tipo: 'fotos3d', erro: String(e && e.message || e) }, location.origin); } }, 600); prog(90, 'Plantando os ipês…');
   resize(); requestAnimationFrame(t => { tAnt = t; frame(t); }); prog(100); if (AO.quer && !FOTOS) aoPreparar().then(ok => { AO.on = ok && AO.quer; });
   setTimeout(() => $('load').remove(), 250);
   window.__passeio = { autop: () => AUTOP.map(p => ({ x: p.x, y: p.y, s: p.s, k: p.g1.position.length() })), poe: (x, y) => { pl.x = x; pl.y = y; }, aguaPeito: () => { const q = lotInfo && lotInfo.piscina; if (!q) return null; const x = (q.x0 + q.x1) / 2, y = (q.y0 + q.y1) / 2; return { agua: AGUA, fundo: alturaPiso(x, y), peito: peito(), dentro: naPiscina(x, y) }; }, porta0: () => porta0, cao: () => CAO, caoPasso: dt => caoPasso(dt), telhas: () => TELHAS, telhaEm: (x, y) => telhaEm(x, y), heliBate: (x, y, z, d) => heliBate(x, y, z, d), get CR() { return CR; }, CAR, MOTO, som: () => SOM, colide: (x, y, r, z) => colide(x, y, r, z), dirigir: R => dirigir(R), sairCarro: () => sairCarro(), pl, colis, NADO, get nado() { return nado; }, peito, keys, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, set dist(v) { dist = v; }, set modo(v) { modo = v; atualizaModo(); }, carregar, roomsAbs: () => roomsAbs, acesso: () => acessoOk(true), paraquedas, fimPara, pular: () => { pularPedido = true; }, agachar, get anim() { return !!anim; }, heroi: () => heroi, vestir, luz: m => aplicaLuz(m), set voltaCam(v) { voltaCam = v; }, H, sair: () => sairHeli(), heli: (j) => helicoptero(j), cam: () => camera, mkRay: (o, d, f) => { const r = new THREE.Raycaster(o, d, 0, f); return r; }, alvos: () => rayAlvos, lajes: () => lajes, grade: () => gradeAcesso, lot: () => lotInfo, dirigir, portoes: () => PORTOES, assentos: () => ASSENTOS, sentar, SENTA };
