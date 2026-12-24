@@ -980,6 +980,7 @@ function montar(G) {
     if (!fr0 && !fr1 && vL === null) return;
     const mid = (e.a + e.b) / 2, px = e.o === 'h' ? mid : Math.min(Math.max(e.at, 0.01), W - 0.01), py = e.o === 'h' ? Math.min(Math.max(e.at, 0.01), C - 0.01) : mid, al = dentroAlto(px, py);
     if (TB.length && baixoEm(px, py) !== null) return; // telhado baixo à vista: sem platibanda ali
+    { const qa = roomEm(px, py); if (qa && qa.cob === 'sanduiche') return; } // 24/12/2026 (Eng. Willian, fazenda): área em metalon e telha sanduíche fica com a borda fina, sem platibanda
     const z0 = PISO + (al ? PDs : PD) + 0.12, z1 = al ? G.Hs : G.Hp; if (z1 - z0 < 0.05) return;
     const v0 = vL !== null ? vL : fr0 ? 0 : (e.o === 'h' ? C : W) - EP, v1 = v0 + EP; // dentro da linha da casa, como as paredes de fora
     const x0 = e.o === 'h' ? e.a : v0, x1 = e.o === 'h' ? e.b : v1, y0 = e.o === 'h' ? v0 : e.a, y1 = e.o === 'h' ? v1 : e.b;
