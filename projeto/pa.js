@@ -945,9 +945,6 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     const extra = img(fotos.F, caixaFolha(svg, '#fefefc')) + img(fotos.P, caixaFolha(svg, '#fefefd'));
     return extra ? svg.replace(/<\/svg>\s*$/, extra + '</svg>') : svg;
   }
-  // chave das fotos: a folha sem os textos (data, nomes); muda quando a casa muda, e aí as fotos são tiradas de novo
-  async function chaveFotos(g) { try { const svg = (g.folhas || []).map(f => f.svg || '').find(temCaixas); if (!svg) return ''; const t = new TextEncoder().encode('fotos-v2|' + svg.replace(/<text[\s\S]*?<\/text>/g, '')); // v2: fachada sem o muro da frente
-    return [...new Uint8Array(await crypto.subtle.digest('SHA-1', t))].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return ''; } }
   // marca d'água das fotos antes do pagamento (a mesma da galeria)
   async function marcarFoto(u) { try { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
     x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-0.42); x.font = `700 ${Math.round(c.width / 22)}px Inter, Arial, sans-serif`; x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,0.32)'; x.strokeStyle = 'rgba(31,42,55,0.18)'; x.lineWidth = 2;
@@ -955,8 +952,9 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // fotos já guardadas no servidor para esta casa (mesma chave): entram na folha na hora, sem abrir o 3D
   async function fotosSalvas(id, g) {
     try { if (!(g.folhas || []).some(f => temCaixas(f.svg))) return null;
-      const [ch, r] = await Promise.all([chaveFotos(g), sb.from('projetos_fotos3d').select('fachada,perspectiva,chave').eq('pedido_id', id).maybeSingle()]);
-      const d = r.data; if (!d || (!d.fachada && !d.perspectiva) || !ch || d.chave !== ch) return null;
+      // o servidor só devolve as fotos se forem da casa atual (chave = desenho do rascunho conferido) e se o pedido for de quem pede
+      const r = await sb.rpc('projetos_fotos3d_dono', { p: id }); const d = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (!d || (!d.fachada && !d.perspectiva)) return null;
       const marca = !!$('#pagar'); return { F: d.fachada && (marca ? await marcarFoto(d.fachada) : d.fachada), P: d.perspectiva && (marca ? await marcarFoto(d.perspectiva) : d.perspectiva) };
     } catch { return null; }
   }
@@ -980,7 +978,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
         const W = Math.min(1800, Math.round(w)), c = document.createElement('canvas'); c.width = W; c.height = Math.round(W / r); c.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.84); };
       const fachada = await corta(ft('Fachada'), prop('#fefefc')), perspectiva = await corta(ft('Perspectiva da frente') || ft('Vista aérea'), prop('#fefefd'));
       if (!fachada && !perspectiva) return;
-      const chave = await chaveFotos(g); const { error } = await sb.from('projetos_fotos3d').upsert({ pedido_id: id, fachada, perspectiva, chave }, { onConflict: 'pedido_id' }); if (error) console.warn('fotos do 3D', error.message);
+      const { error } = await sb.from('projetos_fotos3d').upsert({ pedido_id: id, fachada, perspectiva }, { onConflict: 'pedido_id' }); // a chave o banco grava sozinho if (error) console.warn('fotos do 3D', error.message);
     } catch (e) { console.warn('fotos do 3D', e); }
   }
   function fotos3dIni(id, box, g, folhaPronta) {
