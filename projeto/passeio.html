@@ -376,6 +376,13 @@ function extrasSobrado(G, k) {
     if (pc.painel) { const q = pc.painel, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
       B(x0, q.y0, x1, q.y1, f0, zt - 0.03, M.mad, true); B(x1, q.y0 + 0.12, x1 + 0.05, q.y1 - 0.12, f0 + 1.25, f0 + 1.95, M.preto); B(x1 + 0.05, q.y0 + 0.16, x1 + 0.052, q.y1 - 0.16, f0 + 1.29, f0 + 1.91, M.vid);
       B(x1, q.y0 + 0.2, x1 + 0.4, q.y1 - 0.2, f0, f0 + 0.55, M.preto, true); }
+    // 24/12/2026 (Eng. Willian: "do lado da churrasqueira planejada seria a cozinha"): cozinha na parede do fundo, com pia, cooktop, armário de madeira com LED e geladeira inox
+    if (pc.cozinha) { const q = pc.cozinha, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1, xg = x1 - 0.75, xc = x0 + (xg - x0) * 0.3, xk = x0 + (xg - x0) * 0.62;
+      B(x0, q.y0, xg - 0.02, q.y1, f0, f0 + 0.86, M.preto, true); B(x0, q.y0 - 0.03, xg - 0.02, q.y1, f0 + 0.86, f0 + 0.9, M.gran);
+      B(xc - 0.3, q.y0 + 0.1, xc + 0.3, q.y1 - 0.12, f0 + 0.88, f0 + 0.905, M.inox); B(xc - 0.015, q.y1 - 0.1, xc + 0.015, q.y1 - 0.07, f0 + 0.9, f0 + 1.25, M.ferro); B(xc - 0.015, q.y1 - 0.3, xc + 0.015, q.y1 - 0.07, f0 + 1.22, f0 + 1.25, M.ferro);
+      B(xk - 0.3, q.y0 + 0.08, xk + 0.3, q.y1 - 0.1, f0 + 0.9, f0 + 0.908, M.vid);
+      B(x0, q.y1 - 0.35, xg - 0.02, q.y1, f0 + 1.55, f0 + 2.25, M.mad); B(x0, q.y1 - 0.35, xg - 0.02, q.y1 - 0.33, f0 + 1.53, f0 + 1.55, M.led);
+      B(xg, q.y0 - 0.05, x1, q.y1, f0, f0 + 1.85, M.inox, true); B(xg + 0.36, q.y0 - 0.075, xg + 0.38, q.y0 - 0.05, f0 + 0.9, f0 + 1.6, M.ferro); }
     // ilha de granito preto com cooktop e banquetas de madeira e ferro ao longo dela
     if (pc.ilha) { const q = pc.ilha, [b0, b1] = U(q), x0 = X0 + b0, x1 = X0 + b1;
       B(x0 + 0.05, q.y0, x1 - 0.05, q.y1, f0, f0 + 0.95, M.gran, true); B(x0, q.y0 - 0.03, x1 + 0.25, q.y1 + 0.03, f0 + 0.95, f0 + 1.0, M.gran); B(x0 + 0.15, q.y0 + 0.5, x0 + 0.65, q.y0 + 1.1, f0 + 1.0, f0 + 1.008, M.vid);
@@ -398,7 +405,7 @@ function extrasSobrado(G, k) {
       { const xc = (x0 + x1) / 2; for (const y of [q.y0 + 0.6, q.y1 - 0.6]) { B(xc - 0.004, y - 0.004, xc + 0.004, y + 0.004, f0 + 1.7, zt - 0.03, M.ferro); B(xc - 0.09, y - 0.09, xc + 0.09, y + 0.09, f0 + 1.55, f0 + 1.7, M.ferro); B(xc - 0.05, y - 0.05, xc + 0.05, y + 0.05, f0 + 1.5, f0 + 1.56, M.bulbo); } }
       pl((x0 + x1) / 2, (q.y0 + q.y1) / 2, 0.2, f0 + 0.82); B((x0 + x1) / 2 - 0.15, (q.y0 + q.y1) / 2 - 0.15, (x0 + x1) / 2 + 0.15, (q.y0 + q.y1) / 2 + 0.15, f0 + 0.76, f0 + 0.84, M.vasoC); }
     // vasos grandes com plantas nos cantos livres da área gourmet
-    for (const [x, y] of [[X0 + 0.45, a.y0 + 0.5], [X0 + 3.4, a.y0 + 0.5], [X0 + 0.45, a.y1 - 0.6]]) { B(x - 0.22, y - 0.22, x + 0.22, y + 0.22, f0, f0 + 0.5, M.vasoC, true); pl(x, y, 1.0); }
+    for (const [x, y] of [[X0 + 0.45, a.y0 + 0.5], [X0 + 3.4, a.y0 + 0.5], ...(pc.painel || pc.cozinha ? [] : [[X0 + 0.45, a.y1 - 0.6]])]) { B(x - 0.22, y - 0.22, x + 0.22, y + 0.22, f0, f0 + 0.5, M.vasoC, true); pl(x, y, 1.0); }
     // forro de réguas de madeira com fitas de LED e vigas de madeira aparente (na área toda)
     if (a.cob !== 'sanduiche') { const m = bx(a.x0, a.y0, a.x1, a.y1, zt - 0.03, zt - 0.004, M.forro); if (m) { m.castShadow = false; tetos.push(m); } }
     if (a.cob !== 'sanduiche') for (let y = a.y0 + 1.6; y < a.y1 - 0.5; y += 2.4) { const m = bx(a.x0 + 0.5, y, a.x1 - 0.5, y + 0.04, zt - 0.045, zt - 0.03, M.led); if (m) { m.castShadow = false; tetos.push(m); } }
