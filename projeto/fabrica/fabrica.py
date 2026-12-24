@@ -173,7 +173,7 @@ def fazer(c, pw, porta, ordem):
     resumo, desc = texto(c, area)
     P = 'projeto/loja/' + id_
     ims = [{'t': t, 'p': f'{P}-{n}.jpg', 'g': f'{P}-{n}.jpg'} for t, n in nomes.items() if t in urls]
-    ims += [{'t': f'Folha A1 {i} de {len(o["folhas"])} · {f["titulo"]}', 'p': f'{P}-folha{i}.jpg', 'g': f'{P}-folha{i}-g.jpg'} for i, f in enumerate(o['folhas'], 1)]
+    ims += [{'t': f['titulo'].split(' · ')[0], 'p': f'{P}-folha{i}.jpg', 'g': f'{P}-folha{i}-g.jpg'} for i, f in enumerate(o['folhas'], 1)]
     item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'],
             'lote': f'{br(c["fr"])} x {br(c["pr"])} m', 'quartos': c['q'], 'suites': c['s'], 'banheiros': c['s'] + 1,
             'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Casa térrea', 'preco_cents': PRECO, 'capa': f'{P}-capa.jpg', 'imagens': ims,
