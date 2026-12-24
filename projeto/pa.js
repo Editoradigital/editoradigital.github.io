@@ -203,7 +203,7 @@ ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
     if (!pago && it.publicado && !soVer) _pos.push(() => lojaVigiar(id));
     return `<p class="lj-volta"><a href="#/">‹ Todos os projetos</a></p>
 <section class="lj-pdp"><div class="lj-gal">${ims.map((m, i) => `<a class="lj-f${i ? '' : ' um'}" href="${esc(lojaImg(m.g || m.p))}?v=2" data-zoom="folha" aria-label="Ampliar: ${esc(m.t)}"><img src="${esc(lojaImg(m.p))}?v=2" alt="${esc(m.t)}" draggable="false"${i ? ' loading="lazy"' : ''}><span>${esc(m.t)}</span></a>`).join('')}</div>
-<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>${LOJA_3D.has(it.id) ? `<p class="lj-3d"><a class="bt bt-p" href="passeio.html?loja=${esc(it.id)}&v=7">Ver a casa em 3D</a> <a class="bt" href="passeio.html?loja=${esc(it.id)}&m=3d&v=7">Vista 360</a></p>` : ''}
+<div class="lj-info">${it.publicado ? '' : '<span class="selo av">Rascunho · só você vê</span>'}<h1>${esc(it.titulo)}</h1><p class="mut">${esc(it.resumo || '')}</p>${LOJA_3D.has(it.id) ? `<p class="lj-3d"><a class="bt bt-p" href="passeio.html?loja=${esc(it.id)}&v=8">Ver a casa em 3D</a> <a class="bt" href="passeio.html?loja=${esc(it.id)}&m=3d&v=8">Vista 360</a></p>` : ''}
 <div class="lj-ficha">${ficha.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
 <p class="mut peq">As imagens são prévias com marca d'água. Toque para ampliar e conferir cada parte da folha.</p>${compra}</div></section>
 ${it.descricao ? `<section class="cx"><h2>Sobre o projeto</h2><p class="lj-desc">${esc(it.descricao)}</p></section>` : ''}
@@ -925,7 +925,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     fotos3dIni(id, box, g);
     // Passeio 3D (pedido do Eng. Willian em 18/12/2026): a casa do pedido em 3D, com o bonequinho para andar por dentro e por fora.
     // A página passeio.html pede só a geometria à função passeio-3d (sem nome, CPF ou endereço).
-    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=47&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=47&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
+    $('.p3d')?.remove(); /* 21/12/2026 (Eng. Willian): em conferência o dono ainda vê o 3D; o cliente só depois de liberado */ if (!g.revisao || !COMOCLI) box.insertAdjacentHTML('afterend', `<div class="p3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">${g.revisao ? 'Ver em 3D (só você vê enquanto o projeto está em conferência).' : 'Sua casa está pronta! Ande por dentro e por fora dela em 3D.'}</p><div class="bts2 b3dv"><a class="bt" href="passeio.html?v=48&p=${encodeURIComponent(id)}&m=jogo">Visualizar casa 3D</a><a class="bt" href="passeio.html?v=48&p=${encodeURIComponent(id)}&m=3d">Ver a casa em 360°</a></div></div>`);
     r3dIni(id);
   }
   // 22/12/2026 (Eng. Willian: "na planta humanizada, por que você já não bota a imagem que a gente fez no modo jogo? Ela tá tão bonita"):
@@ -970,8 +970,8 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
       // recebe, sozinha, as fotos do próprio 3D da casa no lugar do desenho simplificado (em todo projeto, toda vez que a página abre)
       try { await folhaComFotos(box, g, its); } catch (e) { console.error('folha com fotos', e); }
     };
-    const ch = 'f3d:' + id + ':48'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
-    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=48'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    const ch = 'f3d:' + id + ':49'; try { const c = sessionStorage.getItem(ch); if (c) return mostra(JSON.parse(c)); } catch (e) { }
+    const fr = document.createElement('iframe'); fr.src = 'passeio.html?p=' + encodeURIComponent(id) + '&fotos=1&v=49'; fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
     // na tela (quase invisível): fora da tela o celular para de desenhar o 3D
     fr.style.cssText = 'position:fixed;left:0;top:0;width:800px;height:500px;border:0;opacity:0.01;pointer-events:none;z-index:-1'; document.body.appendChild(fr);
     const fim = () => { window.removeEventListener('message', ouve); fr.remove(); clearTimeout(to); };
