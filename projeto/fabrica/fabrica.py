@@ -145,8 +145,11 @@ def fazer(c, pw, porta, ordem):
         pg.on('pageerror', lambda e: erros.append(str(e)))
         pg.goto(f'http://127.0.0.1:{porta}/projeto/passeio.html?loja={id_}&m=3d&v={int(time.time())}', wait_until='load', timeout=120000)
         pg.wait_for_function('() => typeof window.__fotos3d === "function"', timeout=120000)
-        pg.wait_for_timeout(2500)
-        fotos = pg.evaluate('async () => await window.__fotos3d({ w: 1600 })')
+        fotos = []
+        for _ in range(30):  # a casa pode levar alguns segundos para montar (fotos3d devolve [] até ficar pronta)
+            pg.wait_for_timeout(2500)
+            fotos = pg.evaluate('async () => await window.__fotos3d({ w: 1600 })')
+            if len(fotos) >= 2: break
         if len(fotos) < 2: raise RuntimeError('3D sem fotos ' + '; '.join(erros[:3]))
     finally:
         b.close()
