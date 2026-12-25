@@ -12,7 +12,7 @@
   const URL_SB = 'https://srupdryynsnkqfgzcnqm.supabase.co';
   const KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
   const ARQ = 'https://editoradigital.github.io/'; // onde ficam as prévias e os arquivos cifrados (.bin)
-  const VALOR = 30000; // 17/12/2026 (Eng. Willian): R$ 300, só o projeto, sem ART
+  const VALOR = 130000; // 25/12/2026 (Eng. Willian): R$ 1.300 o projeto gerado pelo rascunho, só o projeto, sem ART (antes R$ 300)
   const sb = window.supabase.createClient(URL_SB, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
@@ -1076,7 +1076,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     } catch (x) { if (o) o.insertAdjacentHTML('beforeend', `<div class="alerta" style="margin-top:10px">${esc(x?.message || 'Não consegui agora.')}</div>`); t.disabled = false; t.textContent = 'Tentar de novo'; }
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
-  // 17/12/2026: R$ 300 é só o projeto; com ART o cliente conversa com o engenheiro (WhatsApp já com o número do pedido)
+  // 17/12/2026: o preço (R$ 1.300 desde 25/12) é só o projeto; com ART o cliente conversa com o engenheiro (WhatsApp já com o número do pedido)
   const artTxt = p => `Olá, Eng. Willian! Pedido ${numPed(p.id)}${p.dados?.area_casa ? ', casa de ' + br(+p.dados.area_casa) + ' m²' : ''}. Quero falar sobre a ART ou tirar uma dúvida.`;
   // 25/12/2026 (Eng. Willian: aviso embaixo do Pix "com a corzinha melhor", curto e direto): a compra é só o projeto, sem ART;
   // engenheiro da região faz a ART; em Goiás pode ser ele; dúvidas no WhatsApp. Mesmo aviso nos pedidos e na loja.
