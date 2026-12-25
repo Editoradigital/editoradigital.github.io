@@ -415,3 +415,11 @@ details.sanfona{background:var(--sf);border:1px solid var(--line);border-radius:
 /* 22/12/2026 (Eng. Willian: "um verde fluorescente ficaria legal, verde claro"): os dois botões do 3D juntos, em verde claro, diferentes do resto */
 .b3dv .bt{background:linear-gradient(135deg,#e8202a,#b5121b);border-color:#a10f17;color:#fff;font-weight:800;box-shadow:0 6px 18px -6px rgba(200,20,30,.6)}
 .b3dv .bt:hover{background:linear-gradient(135deg,#d21a23,#9c0f17);color:#fff}
+/* 25/12/2026: aviso da ART embaixo do Pix, em destaque (claro e escuro) */
+.art-av{margin:14px 0 8px;padding:14px 14px 12px;border-radius:14px;background:var(--avs);border:1.5px solid var(--av);border-left-width:6px;color:var(--ink)}
+.art-av .art-t{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-weight:800;font-size:1rem;color:var(--av)}
+.art-av .art-t .ic{width:20px;height:20px;flex:none}
+.art-av ul{margin:0 0 12px;padding:0;list-style:none}
+.art-av li{position:relative;padding-left:18px;margin:0 0 6px;font-size:.93rem;line-height:1.4}
+.art-av li::before{content:"";position:absolute;left:3px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--av)}
+.art-av .bt{width:100%;justify-content:center}
