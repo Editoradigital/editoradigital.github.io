@@ -45,7 +45,7 @@ def catalogo():
         for q, s, g, esc, amp in VARIANTES_AP:
             poe(fr, pr, q, s, g, esc, amp, True)
     for fr, pr, W, C in GALPOES:
-        for comp in (False, True) if W >= 15 and W * C <= 320 else (False,):
+        for comp in (False,):  # 25/12/2026 (Eng. Willian): galpão é só galpão, escritório e banheiro (sem a versão com copa)
             m = montar_galpao(fr, pr, W, C, comp)
             if m:
                 out.append({'id': f'fab-gal-{W}x{C}-lote-{fr}x{pr}' + ('-c' if comp else ''), 'fr': fr, 'pr': pr, 'q': 0, 's': 0, 'g': False, 'gal': True, 'comp': comp, 'W': W, 'C': C, 'leitura': m[0], 'info': m[1]})
@@ -106,7 +106,7 @@ def dados_de(c):
 
 def titulo(c):
     if c.get('gal'):
-        return f"Galpão {c['W']} x {c['C']} m" + (' com recepção, escritório e copa' if c['comp'] else ' com recepção e escritório') + f" · lote {c['fr']}x{c['pr']}"
+        return f"Galpão comercial {c['W']} x {c['C']} m com escritório e banheiro · lote {c['fr']}x{c['pr']}"
     q, s = (c['q'], c['s'])
     t = f'Casa térrea {q} quarto' + ('s' if q > 1 else '') + (f" ({s} suíte{('s' if s > 1 else '')})" if s else '')
     if c['g']:
@@ -122,7 +122,7 @@ def titulo(c):
 def texto(c, area):
     if c.get('gal'):
         resumo = f"Galpão de {br(area, 0)} m², lote {c['fr']} x {c['pr']} m"
-        desc = f"Galpão comercial de estrutura metálica com {br(area, 2)} m² de área construída ({c['W']} x {c['C']} m) para lote de {c['fr']} x {c['pr']} m, no padrão da Prefeitura de Rio Verde: " + ('recepção, escritório, copa, ' if c['comp'] else 'recepção, escritório, ') + 'banheiro e banheiro acessível (PNE) na frente e o vão livre do galpão atrás, com telha de fibrocimento. ' + f"{c['leitura']['garagem']['vagas']} vagas na frente, calçada com rampa, lixeira e caixa de recarga (exigida em galpão em Rio Verde)." + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
+        desc = f"Galpão comercial com {br(area, 2)} m² de área construída ({c['W']} x {c['C']} m) para lote de {c['fr']} x {c['pr']} m: só o galpão, com pé-direito livre de 6,00 m e porta de enrolar de aço na frente, o escritório com fachada de vidro e o banheiro acessível. Sem casa junto e sem muro na frente: a fachada é a entrada, com {c['leitura']['garagem']['vagas']} vagas de estacionamento no recuo, calçada com rampa, lixeira e caixa de recarga." + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
         return (resumo, desc)
     q, s, g, le = (c['q'], c['s'], c['g'], c['leitura'])
     nomes = {x['nome']: x for x in le['comodos']}
