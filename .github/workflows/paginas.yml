@@ -1,5 +1,4 @@
 name: Atualizar paginas dos livros
-# Roda sozinho a cada 6h e quando o gerador ou os artigos mudam. Gera de novo as paginas de cada livro, o catalogo e o sitemap a partir dos livros publicados no Supabase.
 on:
   schedule:
     - cron: "17 */6 * * *"

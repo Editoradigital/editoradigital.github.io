@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Grava as imagens novas no site. Se outra atualizacao entrou no meio, junta e tenta de novo; so termina bem se o envio deu certo.
 set -u
 git config user.name "Fabrica WF"; git config user.email "noreply@anthropic.com"
 git add projeto/loja

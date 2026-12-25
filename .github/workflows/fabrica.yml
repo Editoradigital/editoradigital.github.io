@@ -1,10 +1,7 @@
 name: Fabrica de projetos prontos
-# Todo dia cria casas novas para a loja de projetos (sem usar o Claude): desenha no servidor com o gerador da WF Engenharia,
-# confere (casa com erro nao sai), tira as fotos do 3D, publica por R$ 697 e grava as imagens no site.
-# Quantas por dia: mude QUANTAS abaixo. Para rodar agora: aba Actions > Fabrica de projetos prontos > Run workflow.
 on:
   schedule:
-    - cron: "41 9 * * *"   # 06:41 em Brasilia
+    - cron: "41 9 * * *"
   workflow_dispatch:
     inputs:
       quantas:
@@ -15,7 +12,7 @@ on:
         default: "todos"
 permissions:
   contents: write
-  id-token: write   # o servidor confere que e este robo pelo token do proprio GitHub (sem senha guardada)
+  id-token: write
 concurrency: fabrica
 jobs:
   fabricar:
@@ -40,14 +37,13 @@ jobs:
               n=$(( falta < 10 ? falta : 10 ))
               echo 0 > /tmp/fabrica_ok
               python projeto/fabrica/fabrica.py --n "$n" --tipo "$tipo" || true
-              bash projeto/fabrica/enviar.sh "Fabrica: projetos novos na loja ($tipo)"   # se nao enviar, para aqui com erro e nada vai para a loja
+              bash projeto/fabrica/enviar.sh "Fabrica: projetos novos na loja ($tipo)"
               python projeto/fabrica/fabrica.py --publicar
               falta=$(( falta - $(cat /tmp/fabrica_ok) ))
               if [ -f /tmp/fabrica_acabou ]; then echo "catalogo $tipo acabou"; break; fi
             done
           done
 
-  # Refaz as fotos dos projetos que estao na loja sem imagem no site (Run workflow com tipo = refazer)
   refazer:
     if: ${{ github.event.inputs.tipo == 'refazer' }}
     runs-on: ubuntu-latest
