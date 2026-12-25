@@ -220,11 +220,12 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const compra = soVer ? `<section class="cx lj-buy"><h2>Projeto para ver</h2><p class="mut">Veja a planta, as folhas e a casa em 3D. Este projeto é só para ver e não fica para baixar.</p>
 <p>Quer um projeto parecido, do seu jeito? Desenhe no papel, tire uma foto e mande.</p><div class="down"><a class="bt bt-p" href="#/novo">Começar meu projeto</a>${zapic}</div></section>` : pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
-${avisoArt('PDF com a folha da prefeitura, fachada e 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
-      : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">PDF da folha A1 completa, sem marca d'água.</span></div>
+${!it.arq_id ? `<button class="bt bt-w" data-ljdxf="${esc(it.id)}">${IBX}Arquivo do AutoCAD (DXF)</button>` : ''}
+${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
+      : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">${it.arq_id ? "PDF da folha A1 completa, sem marca d'água." : "PDF da folha A1 completa e arquivo do AutoCAD, sem marca d'água."}</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 ${it.publicado ? `<div class="bts2"><button class="bt bt-p" data-ljpagar="pix">Pagar com Pix</button><button class="bt" data-ljpagar="cartao">Pagar com cartão</button></div>` : '<p class="alerta">Rascunho: ainda não está à venda. Publique no quadro do dono, logo abaixo.</p>'}
-<div id="pix"></div>${avisoArt('PDF com a folha da prefeitura, fachada e 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
+<div id="pix"></div>${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
     const admBox = adm ? `<section class="cx lj-admbox"><h2>Só você vê · dono</h2><form id="ljform" novalidate>
 ${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)}
 ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
@@ -265,6 +266,16 @@ ${admBox}`;
       lojaVigiar(id);
     } catch (x) { aviso(x.message); }
     finally { btn.disabled = false; btn.textContent = txt; }
+  }
+  // 25/12/2026 (Eng. Willian: arquivo do AutoCAD na hora para o engenheiro editar): o servidor (loja-dxf) gera o DXF da casa da fábrica para quem pagou
+  async function lojaDxf(id, btn) {
+    const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando…';
+    try {
+      const { data, error } = await sb.functions.invoke('loja-dxf', { body: { id } });
+      if (error || !(data instanceof Blob) || !data.size) { let m = data?.error; try { m = m || (await error?.context?.json())?.error; } catch (_) { } throw new Error(m || 'Não consegui gerar agora. Tente de novo.'); }
+      baixar(new Blob([data], { type: 'application/zip' }), 'PROJETO_' + id.toUpperCase().replace(/[^A-Z0-9]+/g, '_') + '_AUTOCAD.zip');
+    } catch (x) { aviso(x.message || 'Não consegui baixar.'); }
+    finally { btn.disabled = false; btn.innerHTML = txt; }
   }
   async function lojaBaixar(id, btn) {
     const txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Baixando…';
@@ -1126,12 +1137,12 @@ ${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)
     if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD', true)}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', true)}</section>`;
     return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar')}</section>`;
   }
   async function admFinal() {
     try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el && !COMOCLI) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
@@ -1257,12 +1268,12 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       const pagar = p.pago_em ? `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos. Eles ficam guardados aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-baixa="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <div class="bts2"><button class="bt" data-baixa="dwg">${IBX}DWG (AutoCAD)</button><button class="bt" data-baixa="dxf">${IBX}DXF</button></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do AutoCAD', true)}</section>`
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para o seu engenheiro editar', true)}</section>`
         : `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura e DWG do AutoCAD.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do AutoCAD')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para o seu engenheiro editar')}</section>`;
       corpo = notas + prev + pagar;
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
@@ -1323,7 +1334,7 @@ ${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do
   document.addEventListener('click', async ev => {
     const fz = ev.target.closest && ev.target.closest('#preproj figure[data-svg]');
     if (fz) { const z = document.createElement('div'); z.className = 'zoom zsvg'; z.innerHTML = fz.querySelector('svg').outerHTML; const sv = z.querySelector('svg'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.style.cssText = 'width:min(2200px,240vw);height:auto;background:#fff;border-radius:10px;flex:none'; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
-    const t = ev.target.closest && ev.target.closest('[data-excluir],[data-r3d],[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
+    const t = ev.target.closest && ev.target.closest('[data-excluir],[data-r3d],[data-vcli],[data-rasc],[data-liberar],[data-lote],[data-vpdf],[data-ir],[data-ok],[data-ljpagar],[data-ljbaixa],[data-ljdxf],[data-lei],[data-cad],[data-tira],[data-zoom],[data-nav],[data-pagar],[data-baixa],[data-final],[data-copia],[data-sair],[data-esqueci],#tema');
     if (!t) return;
     if (t.id === 'tema') {
       const escuro = getComputedStyle(document.documentElement).colorScheme.includes('dark');
@@ -1337,6 +1348,7 @@ ${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do
     if (t.dataset.r3d) { ev.preventDefault(); return r3dGerar(t.dataset.r3d, t); }
     if (t.dataset.ljpagar) { ev.preventDefault(); return lojaPagar(t.dataset.ljpagar, t); }
     if (t.dataset.ljbaixa) { ev.preventDefault(); return lojaBaixar(t.dataset.ljbaixa, t); }
+    if (t.dataset.ljdxf) { ev.preventDefault(); return lojaDxf(t.dataset.ljdxf, t); }
     if (t.dataset.rasc) { ev.preventDefault(); return verRascunho(t.dataset.rasc, t); }
     if (t.dataset.lote && t.dataset.ped) { ev.preventDefault(); t.disabled = true; t.textContent = 'Salvando…'; try { const { data } = await sb.functions.invoke('ler-rascunho', { body: { pedido: t.dataset.ped, acao: 'lote', escolha: t.dataset.lote } }); if (!data?.ok) throw 0; aviso('Medida do lote salva. Desenhando o projeto.'); await render(); } catch { aviso('Não consegui salvar agora. Tente de novo.'); t.disabled = false; t.textContent = 'Tentar de novo'; } return; }
     if (t.dataset.excluir) { ev.preventDefault(); const id = t.dataset.excluir, ped = numPed(id);
