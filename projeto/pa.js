@@ -212,7 +212,7 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const ims = [{ t: 'Vista do projeto', p: it.capa, g: it.capa }, ...(Array.isArray(it.imagens) ? it.imagens : [])];
     const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Lote', loteMed(it)], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
     const msg = `Olá! Tenho uma dúvida sobre o projeto pronto "${it.titulo}".`;
-    const msgArt = `Olá, vi o projeto "${it.titulo}" e quero um orçamento de ART.`;
+    const msgArt = `Olá, vi o projeto "${it.titulo}" e quero um orçamento de responsabilidade técnica.`;
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     // 23/12/2026 (Eng. Willian: "conseguiria ver a planta baixa ... mas não conseguiria fazer o download, mas sim visualizar"): sem preço, o projeto
     // fica só na vitrine para ver (folhas com marca d'água e passeio 3D), sem pagamento e sem download
@@ -221,11 +221,11 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
 <p>Quer um projeto parecido, do seu jeito? Desenhe no papel, tire uma foto e mande.</p><div class="down"><a class="bt bt-p" href="#/novo">Começar meu projeto</a>${zapic}</div></section>` : pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 ${!it.arq_id ? `<button class="bt bt-w" data-ljdxf="${esc(it.id)}">${IBX}Arquivo do AutoCAD (DXF)</button>` : ''}
-${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
+${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD (DXF) para editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
       : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">${it.arq_id ? "PDF da folha A1 completa, sem marca d'água." : "PDF da folha A1 completa e arquivo do AutoCAD, sem marca d'água."}</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 ${it.publicado ? `<div class="bts2"><button class="bt bt-p" data-ljpagar="pix">Pagar com Pix</button><button class="bt" data-ljpagar="cartao">Pagar com cartão</button></div>` : '<p class="alerta">Rascunho: ainda não está à venda. Publique no quadro do dono, logo abaixo.</p>'}
-<div id="pix"></div>${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
+<div id="pix"></div>${avisoArt(it.arq_id ? 'PDF com a folha da prefeitura, fachada e 3D' : 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD (DXF) para editar', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
     const admBox = adm ? `<section class="cx lj-admbox"><h2>Só você vê · dono</h2><form id="ljform" novalidate>
 ${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)}
 ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
@@ -1121,28 +1121,29 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
   // 17/12/2026: o preço (R$ 1.300 desde 25/12) é só o projeto; com ART o cliente conversa com o engenheiro (WhatsApp já com o número do pedido)
-  const artTxt = p => `Olá, vi o projeto do pedido ${numPed(p.id)}${p.dados?.area_casa ? ' (casa de ' + br(+p.dados.area_casa) + ' m²)' : ''} e quero um orçamento de ART.`;
+  const artTxt = p => `Olá, vi o projeto do pedido ${numPed(p.id)}${p.dados?.area_casa ? ' (casa de ' + br(+p.dados.area_casa) + ' m²)' : ''} e quero um orçamento de responsabilidade técnica.`;
   // 25/12/2026 (Eng. Willian: aviso embaixo do Pix "com a corzinha melhor", curto e direto): a compra é só o projeto, sem ART;
   // 25/12/2026 (Eng. Willian: sem "É de Goiás", "Precisa de RT? Consulte o engenheiro Will", mais resumido): ART por orçamento.
   // Mesmo aviso nos pedidos e na loja.
-  const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'Você comprou só o projeto.' : 'Você está comprando só o projeto.'}</p><ul>
-<li>${pago ? 'Você recebeu' : 'Recebe na hora, depois do pagamento'}: ${arqs}.</li>
-<li>Vai aprovar na prefeitura? Um engenheiro ou arquiteto da sua região confere o projeto no seu lote e assume a obra com a ART.</li>
-<li>Quer que seja o Eng. Willian? Peça um orçamento: ele analisa o seu lote e a sua cidade.</li></ul>
-<p class="art-n">A ART não é vendida separada: ela vem com a análise e a responsabilidade técnica do profissional.</p>
-${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Pedir orçamento ao Eng. Willian</a>` : ''}</div>`;
+  // 25/12/2026 (Eng. Willian aprovou: "responsabilidade técnica da obra, cobrada à parte", sem nota de ART vendida).
+  const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'O valor pago é só do projeto arquitetônico.' : 'O valor acima é só do projeto arquitetônico.'}</p><ul>
+<li>${pago ? 'Você recebeu' : 'Você recebe na hora'}: ${arqs}.</li>
+<li>Não inclui ART nem acompanhamento de obra.</li>
+<li>Para aprovar e construir, um engenheiro ou arquiteto analisa o projeto. Se ele assumir a obra, a responsabilidade técnica é contratada e cobrada à parte.</li>
+<li>Quer contratar o Eng. Willian para isso? Peça um orçamento.</li></ul>
+${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Pedir orçamento de responsabilidade técnica</a>` : ''}</div>`;
   const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago);
   function compraHtml(p, c, msg, valor) {
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar', true)}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD (DXF) para editar', true)}</section>`;
     return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD para o seu engenheiro editar')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD (DXF) para editar')}</section>`;
   }
   async function admFinal() {
     try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el && !COMOCLI) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
@@ -1268,12 +1269,12 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       const pagar = p.pago_em ? `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos. Eles ficam guardados aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-baixa="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <div class="bts2"><button class="bt" data-baixa="dwg">${IBX}DWG (AutoCAD)</button><button class="bt" data-baixa="dxf">${IBX}DXF</button></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para o seu engenheiro editar', true)}</section>`
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para editar', true)}</section>`
         : `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura e DWG do AutoCAD.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div>
-${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para o seu engenheiro editar')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG para editar')}</section>`;
       corpo = notas + prev + pagar;
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
