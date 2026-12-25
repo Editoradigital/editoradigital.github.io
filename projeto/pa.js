@@ -193,11 +193,11 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const compra = soVer ? `<section class="cx lj-buy"><h2>Projeto para ver</h2><p class="mut">Veja a planta, as folhas e a casa em 3D. Este projeto é só para ver e não fica para baixar.</p>
 <p>Quer um projeto parecido, do seu jeito? Desenhe no papel, tire uma foto e mande.</p><div class="down"><a class="bt bt-p" href="#/novo">Começar meu projeto</a>${zapic}</div></section>` : pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
-${avisoArt('o projeto arquitetônico em PDF', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
+${avisoArt('o projeto arquitetônico em PDF, com a folha da prefeitura, a fachada e o 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
       : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">PDF da folha A1 completa, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 ${it.publicado ? `<div class="bts2"><button class="bt bt-p" data-ljpagar="pix">Pagar com Pix</button><button class="bt" data-ljpagar="cartao">Pagar com cartão</button></div>` : '<p class="alerta">Rascunho: ainda não está à venda. Publique no quadro do dono, logo abaixo.</p>'}
-<div id="pix"></div>${avisoArt('o projeto arquitetônico em PDF', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
+<div id="pix"></div>${avisoArt('o projeto arquitetônico em PDF, com a folha da prefeitura, a fachada e o 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
     const admBox = adm ? `<section class="cx lj-admbox"><h2>Só você vê · dono</h2><form id="ljform" novalidate>
 ${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)}
 ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
