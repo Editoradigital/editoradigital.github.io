@@ -895,6 +895,34 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
 <button class="bt bt-p bt-w" data-vpdf style="margin-top:12px">${IPDF}Ver o projeto em PDF${adm ? ' (com marca)' : " (com marca d'água)"}</button>
 <div style="margin-top:12px">${c?.whatsapp ? `<a class="bt bt-z" target="_blank" rel="noopener" href="${esc(zapUrl(c.whatsapp, msg.replace('Tenho uma dúvida:', 'Quero pedir um ajuste no projeto:')))}">${IZ}Pedir ajuste ao engenheiro</a>` : ''}</div></section>`;
   }
+  // 25/12/2026 (Eng. Willian: "ninguém conseguir baixar o negócio sem pagar"): o cliente não recebe mais o desenho (SVG) da folha,
+  // só a imagem (PNG) com a marca d'água já dentro, feita no servidor (função projeto-folha); aqui as fotos do 3D entram por cima.
+  const pngs = new Map();
+  function pngFolha(f) {
+    if (!pngs.has(f.key)) pngs.set(f.key, (async () => {
+      for (let k = 0; k < 2; k++) { try { const r = await sb.functions.invoke('projeto-folha', { body: { pedido: f.pedido, key: f.key } }); if (r.data instanceof Blob && r.data.size > 1000) return r.data; } catch (x) { console.error(x); } }
+      pngs.delete(f.key); throw new Error('folha');
+    })());
+    return pngs.get(f.key);
+  }
+  const caixaF = (f, cor) => f.svg ? caixaFolha(f.svg, cor) : (f.caixas || {})[cor === '#fefefc' ? 'F' : 'P'] || null;
+  async function folhaSrc(f, fotos) {
+    if (f.svg) return marcaDagua(svgFotos(f.svg, fotos));
+    const url = URL.createObjectURL(await pngFolha(f));
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const W = 3600, H = Math.round(W * 594 / 841), k = W / 841, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H);
+      const caixa = async (u, b) => { if (!b) return; const [bx, by, bw, bh] = b.map(v => v * k);
+        if (fotos === 'carregando') { x.fillStyle = '#eef2f6'; x.fillRect(bx, by, bw, bh); x.fillStyle = '#64748b'; x.font = `${Math.round(Math.max(3, Math.min(b[2], b[3]) * 0.06) * k)}px Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Gerando a foto do 3D…', bx + bw / 2, by + bh / 2); }
+        else if (u) { const ft = new Image(); ft.src = u; await ft.decode(); const s = Math.max(bw / ft.width, bh / ft.height), sw = bw / s, sh = bh / s; x.fillStyle = '#ffffff'; x.fillRect(bx, by, bw, bh); x.drawImage(ft, (ft.width - sw) / 2, (ft.height - sh) / 2, sw, sh, bx, by, bw, bh); }
+        else return;
+        x.strokeStyle = '#1f2a37'; x.lineWidth = 0.4 * k; x.strokeRect(bx, by, bw, bh); };
+      if (fotos && temCaixas(f)) { await caixa(fotos === 'carregando' ? 1 : fotos.F, caixaF(f, '#fefefc')); await caixa(fotos === 'carregando' ? 1 : fotos.P, caixaF(f, '#fefefd')); }
+      const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.86)); if (!b) throw 0;
+      return URL.createObjectURL(b);
+    } finally { URL.revokeObjectURL(url); }
+  }
   async function marcaDagua(svg) { // a marca d'água já vem dentro do SVG (servidor); aqui só vira imagem
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
@@ -954,10 +982,11 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     // 24/12/2026 (Eng. Willian: "aparece um desenho, depois demora e o desenho melhora; tem que ser rápido"): as fotos do 3D já tiradas
     // ficam guardadas no servidor e entram na folha na hora; se ainda não existem, a caixa mostra "gerando a foto" no lugar do desenho simples
     const salvas = (!g.revisao || !COMOCLI) ? await fotosSalvas(id, g) : null;
+    g.folhas.forEach(f => { f.pedido = id; });
     await Promise.all(g.folhas.map(async (f, i) => {
       let fig = box.querySelector(`[data-f="${i}"]`);
       if (!fig) { box.insertAdjacentHTML('beforeend', `<figure data-f="${i}"><p class="peq">Desenhando…</p><figcaption>${esc(f.titulo || 'Folha ' + (i + 1))}</figcaption></figure>`); fig = box.querySelector(`[data-f="${i}"]`); }
-      try { const src = await marcaDagua(svgFotos(f.svg, salvas || (temCaixas(f.svg) && (!g.revisao || !COMOCLI) ? 'carregando' : null))); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
+      try { const src = await folhaSrc(f, salvas || (temCaixas(f) && (!g.revisao || !COMOCLI) ? 'carregando' : null)); fig.insertAdjacentHTML('afterbegin', `<a data-zoom href="${src}"><img alt="${esc(f.titulo)}" src="${src}" draggable="false"></a>`); fig.querySelector('.peq')?.remove(); }
       catch (x) { console.error(x); const q = fig.querySelector('.peq'); if (q) q.textContent = 'Não consegui mostrar esta folha. Atualize a página.'; }
     }));
     fotos3dIni(id, box, g, !!salvas);
@@ -969,7 +998,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // 22/12/2026 (Eng. Willian: "na planta humanizada, por que você já não bota a imagem que a gente fez no modo jogo? Ela tá tão bonita"):
   // fotos tiradas do próprio 3D da casa (fachada, perspectivas, aérea e planta humanizada em 3D), no lugar do 3D humanizado desenhado.
   // O 3D abre escondido (passeio.html?fotos=1), tira as fotos e manda para esta página; antes do pagamento levam a marca d'água.
-  const temCaixas = svg => !!svg && /fill="#fefef[cd]"/.test(svg);
+  const temCaixas = x => !!x && (typeof x === 'string' ? /fill="#fefef[cd]"/.test(x) : x.svg ? temCaixas(x.svg) : !!(x.caixas && (x.caixas.F || x.caixas.P)));
   function caixaFolha(svg, cor) { const m = svg.match(new RegExp('<polygon points="([^"]+)" fill="' + cor + '"')); if (!m) return null; const p = m[1].trim().split(/\s+/).map(q => q.split(',').map(Number)); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; }
   // fotos: { F: fachada, P: perspectiva } (data URL) ou 'carregando' (caixa clara com aviso) ou null (folha como veio do servidor)
   function svgFotos(svg, fotos) {
@@ -986,7 +1015,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     for (let k = -2; k <= 2; k++) { x.fillText('PRÉVIA · WF ENGENHARIA', 0, k * c.height / 3.2); x.strokeText('PRÉVIA · WF ENGENHARIA', 0, k * c.height / 3.2); } x.restore(); return c.toDataURL('image/jpeg', 0.86); } catch (e) { return u; } }
   // fotos já guardadas no servidor para esta casa (mesma chave): entram na folha na hora, sem abrir o 3D
   async function fotosSalvas(id, g) {
-    try { if (!(g.folhas || []).some(f => temCaixas(f.svg))) return null;
+    try { if (!(g.folhas || []).some(f => temCaixas(f))) return null;
       // o servidor só devolve as fotos se forem da casa atual (chave = desenho do rascunho conferido) e se o pedido for de quem pede
       const r = await sb.rpc('projetos_fotos3d_dono', { p: id }); const d = Array.isArray(r.data) ? r.data[0] : r.data;
       if (!d || (!d.fachada && !d.perspectiva)) return null;
@@ -997,8 +1026,8 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
     const ft = t => (its.find(i => i.t === t) || {}).u, fotos = its === 'volta' ? null : { F: ft('Fachada'), P: ft('Perspectiva da frente') || ft('Vista aérea') };
     if (fotos && !fotos.F && !fotos.P) return;
     for (const [i, f] of (g.folhas || []).entries()) {
-      if (!temCaixas(f.svg)) continue;
-      const src = await marcaDagua(svgFotos(f.svg, fotos)), fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
+      if (!temCaixas(f)) continue;
+      const src = await folhaSrc(f, fotos), fig = box.querySelector(`[data-f="${i}"]`); if (!fig) continue;
       const a = fig.querySelector('a[data-zoom]'), im = fig.querySelector('img'), velho = im?.src; if (a) a.href = src; if (im) im.src = src; if (velho && velho.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(velho), 4000);
     }
   }
@@ -1006,8 +1035,8 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // tamanho das caixas da folha, para o PDF final pago sair com elas. Só o dono do pedido ou o admin conseguem gravar.
   async function guardaFotos(id, g, fotos) {
     try {
-      const svg = (g.folhas || []).map(f => f.svg || '').find(v => /fill="#fefef[cd]"/.test(v)); if (!svg) return;
-      const prop = cor => { const m = svg.match(new RegExp('<polygon points="([^"]+)" fill="' + cor + '"')); if (!m) return 0; const p = m[1].trim().split(/\s+/).map(q => q.split(',').map(Number)); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return (Math.max(...xs) - Math.min(...xs)) / ((Math.max(...ys) - Math.min(...ys)) || 1); };
+      const fl = (g.folhas || []).find(f => temCaixas(f)); if (!fl) return;
+      const prop = cor => { const b = caixaF(fl, cor); return b ? b[2] / (b[3] || 1) : 0; };
       const ft = t => (fotos.find(f => f.titulo === t) || {}).url;
       const corta = async (u, r) => { if (!u || !(r > 0)) return null; const im = new Image(); im.src = u; await im.decode(); let w = im.width, h = w / r; if (h > im.height) { h = im.height; w = h * r; }
         const W = Math.min(1800, Math.round(w)), c = document.createElement('canvas'); c.width = W; c.height = Math.round(W / r); c.getContext('2d').drawImage(im, (im.width - w) / 2, (im.height - h) / 2, w, h, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.84); };
@@ -1019,7 +1048,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   function fotos3dIni(id, box, g, folhaPronta) {
     if ((g.revisao && COMOCLI) || $('#f3d')) return;
     box.insertAdjacentHTML('afterend', `<div id="f3d" style="margin-top:14px"><p style="margin:0 0 8px;font-weight:600">Fotos do 3D da sua casa</p><div class="prev livre pre"><figure><p class="peq">Tirando as fotos do 3D…</p><figcaption>Fotos do 3D</figcaption></figure></div></div>`);
-    const sec = $('#f3d'), marca = !!$('#pagar'), temFolha = (g.folhas || []).some(f => temCaixas(f.svg));
+    const sec = $('#f3d'), marca = !!$('#pagar'), temFolha = (g.folhas || []).some(f => temCaixas(f));
     let folhaOk = folhaPronta;
     const marcar = fotos => Promise.all(fotos.map(async f => ({ t: f.titulo, u: marca ? await marcarFoto(f.url) : f.url })));
     const naFolha = async its => { if (folhaOk || !temFolha) return; folhaOk = true; try { await folhaComFotos(box, g, its); } catch (e) { console.error('folha com fotos', e); } };
