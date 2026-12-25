@@ -2777,13 +2777,13 @@ async function gravarVideo() {
   if (GRAV.on || GRAV.prep) return;
   const mime = gravMime(); if (mime === null || !canvas.captureStream) { alert('Este navegador não grava vídeo. No iPhone, atualize o iOS; no computador, use o Chrome, o Edge ou o Safari.'); return; }
   document.body.classList.remove('menu'); $('bMenu').textContent = '☰'; $('gravFim').hidden = true; $('grav').hidden = false; $('gravT').textContent = 'Preparando a gravação…'; $('gravPara').hidden = true;
-  GRAV.prep = true; GRAV.pr0 = renderer.getPixelRatio(); const longo = Math.max(VW, VH), alvos = TOUCH ? [1920, 1280] : [3840, 2560, 1920, 1280]; // 3 min no celular: Full HD no máximo, para o vídeo caber na memória do iPhone
+  GRAV.prep = true; GRAV.pr0 = renderer.getPixelRatio(); const longo = Math.max(VW, VH), alvos = TOUCH ? [2560, 1920, 1280] : [3840, 2560, 1920, 1280]; // 25/12/2026 (Eng. Willian: "a qualidade fica ruim se eu gravar pelo celular"): grava a imagem do 3D, não a tela, em 2K se o aparelho roda liso
   let esc = alvos[alvos.length - 1];
   for (const L of alvos) { renderer.setPixelRatio(Math.min(4, L / longo)); resize(); await medeFps(300); const f = await medeFps(1100); if (f >= 27) { esc = L; break; } }
   renderer.setPixelRatio(Math.min(4, esc / longo)); resize(); GRAV.prep = false;
   const W = canvas.width, Hh = canvas.height, nome = esc >= 3840 ? '4K' : esc >= 2560 ? '2K' : esc >= 1920 ? 'Full HD' : 'HD';
   let st = canvas.captureStream(0), tv = st.getVideoTracks()[0]; if (tv && typeof tv.requestFrame === 'function') { GRAV.track = tv; GRAV.ult = 0; } else { st.getTracks().forEach(t => t.stop()); st = canvas.captureStream(30); GRAV.track = null; } // quadro pedido logo depois de desenhar: nunca sai preto try { if (SOM.dest) SOM.dest.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) {}
-  const br = esc >= 3840 ? 24e6 : esc >= 2560 ? 14e6 : esc >= 1920 ? (TOUCH ? 8e6 : 10e6) : 5e6; let rec;
+  const br = esc >= 3840 ? 24e6 : esc >= 2560 ? (TOUCH ? 12e6 : 16e6) : esc >= 1920 ? 10e6 : 6e6; // 3 min em 2K no iPhone: ~270 MB, cabe na memória let rec;
   try { rec = new MediaRecorder(st, Object.assign({ videoBitsPerSecond: br, audioBitsPerSecond: 160000 }, mime ? { mimeType: mime } : {})); } catch (e) { try { rec = new MediaRecorder(st); } catch (e2) { $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); alert('Não consegui começar a gravação neste aparelho.'); return; } }
   const partes = []; rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
   rec.onstop = () => { clearInterval(GRAV.tm); GRAV.on = false; $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); st.getVideoTracks().forEach(t => t.stop());
