@@ -212,7 +212,7 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const ims = [{ t: 'Vista do projeto', p: it.capa, g: it.capa }, ...(Array.isArray(it.imagens) ? it.imagens : [])];
     const ficha = [['Área construída', it.area ? br(+it.area) + ' m²' : ''], ['Lote', loteMed(it)], ['Quartos', it.quartos ? String(it.quartos) : ''], ['Suítes', it.suites ? String(it.suites) : ''], ['Banheiros', it.banheiros ? String(it.banheiros) : ''], ['Vagas', it.vagas ? String(it.vagas) : '']].filter(x => x[1]);
     const msg = `Olá! Tenho uma dúvida sobre o projeto pronto "${it.titulo}".`;
-    const msgArt = `Olá, Eng. Willian! Sobre o projeto pronto "${it.titulo}": quero falar sobre a ART ou tirar uma dúvida.`;
+    const msgArt = `Olá, vi o projeto "${it.titulo}" e quero um orçamento de ART.`;
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     // 23/12/2026 (Eng. Willian: "conseguiria ver a planta baixa ... mas não conseguiria fazer o download, mas sim visualizar"): sem preço, o projeto
     // fica só na vitrine para ver (folhas com marca d'água e passeio 3D), sem pagamento e sem download
@@ -220,11 +220,11 @@ ${adm ? '<p class="lj-adm"><a class="bt bt-sm" href="#/admin">Painel do dono</a>
     const compra = soVer ? `<section class="cx lj-buy"><h2>Projeto para ver</h2><p class="mut">Veja a planta, as folhas e a casa em 3D. Este projeto é só para ver e não fica para baixar.</p>
 <p>Quer um projeto parecido, do seu jeito? Desenhe no papel, tire uma foto e mande.</p><div class="down"><a class="bt bt-p" href="#/novo">Começar meu projeto</a>${zapic}</div></section>` : pago ? `<section class="cx lj-buy"><h2>Projeto liberado</h2><p class="mut peq" style="margin:0">Você comprou este projeto. O arquivo fica guardado aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-ljbaixa="${esc(it.id)}">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
-${avisoArt('o projeto arquitetônico em PDF, com a folha da prefeitura, a fachada e o 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
+${avisoArt('PDF com a folha da prefeitura, fachada e 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '', true)}</section>`
       : `<section class="cx lj-buy" id="pagar"><div class="preco"><b>${it.preco_cents ? brl(it.preco_cents) : 'Sem preço'}</b><span class="mut">PDF da folha A1 completa, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 ${it.publicado ? `<div class="bts2"><button class="bt bt-p" data-ljpagar="pix">Pagar com Pix</button><button class="bt" data-ljpagar="cartao">Pagar com cartão</button></div>` : '<p class="alerta">Rascunho: ainda não está à venda. Publique no quadro do dono, logo abaixo.</p>'}
-<div id="pix"></div>${avisoArt('o projeto arquitetônico em PDF, com a folha da prefeitura, a fachada e o 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
+<div id="pix"></div>${avisoArt('PDF com a folha da prefeitura, fachada e 3D', c?.whatsapp ? zapUrl(c.whatsapp, msgArt) : '')}</section>`;
     const admBox = adm ? `<section class="cx lj-admbox"><h2>Só você vê · dono</h2><form id="ljform" novalidate>
 ${campo('Nome do projeto', 'titulo', `maxlength="80" value="${esc(it.titulo)}"`)}
 ${campo('Resumo', 'resumo', `maxlength="160" value="${esc(it.resumo || '')}"`)}
@@ -1110,26 +1110,27 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   }
   // ---------- parte 4: compra do projeto automático; o PDF e o DXF sem marca saem do servidor (projeto-final) só com pagamento confirmado ----------
   // 17/12/2026: o preço (R$ 1.300 desde 25/12) é só o projeto; com ART o cliente conversa com o engenheiro (WhatsApp já com o número do pedido)
-  const artTxt = p => `Olá, Eng. Willian! Pedido ${numPed(p.id)}${p.dados?.area_casa ? ', casa de ' + br(+p.dados.area_casa) + ' m²' : ''}. Quero falar sobre a ART ou tirar uma dúvida.`;
+  const artTxt = p => `Olá, vi o projeto do pedido ${numPed(p.id)}${p.dados?.area_casa ? ' (casa de ' + br(+p.dados.area_casa) + ' m²)' : ''} e quero um orçamento de ART.`;
   // 25/12/2026 (Eng. Willian: aviso embaixo do Pix "com a corzinha melhor", curto e direto): a compra é só o projeto, sem ART;
-  // engenheiro da região faz a ART; em Goiás pode ser ele; dúvidas no WhatsApp. Mesmo aviso nos pedidos e na loja.
-  const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}Só o projeto. A ART não vem junto.</p><ul>
-<li>${pago ? 'Você recebeu' : 'Você recebe na hora, depois do pagamento'}: ${arqs}.</li>
-<li>Para aprovar na prefeitura, contrate um engenheiro da sua região para fazer a ART.</li>
-<li>É de Goiás? A ART pode ser feita comigo, Eng. Willian.</li></ul>
-${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Dúvidas? Fale comigo no WhatsApp</a>` : ''}</div>`;
+  // 25/12/2026 (Eng. Willian: sem "É de Goiás", "Precisa de RT? Consulte o engenheiro Will", mais resumido): ART por orçamento.
+  // Mesmo aviso nos pedidos e na loja.
+  const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'Você comprou só o projeto.' : 'Você está comprando só o projeto.'}</p><ul>
+<li>${pago ? 'Você recebeu' : 'Recebe na hora, depois do pagamento'}: ${arqs}.</li>
+<li>A ART não está inclusa. Para aprovar na prefeitura, contrate um engenheiro ou arquiteto da sua cidade.</li>
+<li>Precisa de ART? Consulte o Eng. Willian.</li></ul>
+${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Consultar o Eng. Willian no WhatsApp</a>` : ''}</div>`;
   const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago);
   function compraHtml(p, c, msg, valor) {
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-final="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <button class="bt bt-w" data-final="dxf">${IBX}Arquivos do AutoCAD (DXF)</button>
-${artHtml(p, c, 'o projeto arquitetônico em PDF, o arquivo do AutoCAD e o 3D', true)}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD', true)}</section>`;
     return `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura (folha única A1), fachada e 3D humanizados, planta humanizada com as opções de leiaute e arquivo do AutoCAD, sem marca d'água.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div><div id="admfinal"></div>
-${artHtml(p, c, 'o projeto arquitetônico em PDF, o arquivo do AutoCAD e o 3D')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo do AutoCAD')}</section>`;
   }
   async function admFinal() {
     try { const { data } = await sb.rpc('is_admin'); const el = $('#admfinal'); if (data === true && el && !COMOCLI) el.innerHTML = `<p class="mut peq" style="margin:12px 0 6px">Você é o engenheiro: pode baixar sem pagar para conferir.</p><div class="bts2"><button class="bt" data-final="pdf">${IBX}PDF sem marca</button><button class="bt" data-final="dxf">${IBX}DXF</button></div>`; } catch { }
@@ -1255,12 +1256,12 @@ ${p.pago_em ? '' : '<p class="mut peq">Prévia com marca d\'água e em tamanho m
       const pagar = p.pago_em ? `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos. Eles ficam guardados aqui na sua conta.</p>
 <div class="down"><button class="bt bt-p" data-baixa="pdf">${IBX}Baixar projeto (PDF)</button>${zapic}</div>
 <div class="bts2"><button class="bt" data-baixa="dwg">${IBX}DWG (AutoCAD)</button><button class="bt" data-baixa="dxf">${IBX}DXF</button></div>
-${artHtml(p, c, 'o projeto arquitetônico em PDF, o arquivo DWG do AutoCAD e o 3D', true)}</section>`
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do AutoCAD', true)}</section>`
         : `<section class="cx" id="pagar"><h2>Gostou? Baixe o seu projeto</h2><div class="preco"><b>${brl(valor)}</b><span class="mut">Só o projeto, sem ART: PDF padrão prefeitura e DWG do AutoCAD.</span></div>
 <div class="down"><button class="bt bt-lock" disabled>${ICAD}Download libera após o pagamento</button>${zapic}</div>
 <div class="bts2"><button class="bt bt-p" data-pagar="pix">Pagar com Pix</button><button class="bt" data-pagar="cartao">Pagar com cartão</button></div>
 <div id="pix"></div>
-${artHtml(p, c, 'o projeto arquitetônico em PDF, o arquivo DWG do AutoCAD e o 3D')}</section>`;
+${artHtml(p, c, 'PDF com a folha da prefeitura, fachada e 3D, e o arquivo DWG do AutoCAD')}</section>`;
       corpo = notas + prev + pagar;
       _pos.push(() => mostrarPrevia(p));
       if (!p.pago_em) _pos.push(() => vigiar(p.id));
