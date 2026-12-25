@@ -1131,7 +1131,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
 <li>Não inclui ART nem acompanhamento de obra.</li>
 <li>Para aprovar e construir, um engenheiro ou arquiteto analisa o projeto. Se ele assumir a obra, a responsabilidade técnica é contratada e cobrada à parte.</li>
 <li>${outra ? 'Feito a partir do seu rascunho. Precisa seguir o código de obras do seu município? A gente adapta o projeto. Fale com o Eng. Willian.' : 'Feito no padrão da Prefeitura de Rio Verde (GO). Sua cidade é outra? A gente adapta o projeto ao código de obras do seu município. Fale com o Eng. Willian.'}</li>
-<li>Quer contratar o Eng. Willian para isso? Peça um orçamento.</li></ul>
+<li>Quer contratar o Eng. Willian para assumir a obra? Peça um orçamento.</li></ul>
 ${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Pedir orçamento de responsabilidade técnica</a>` : ''}</div>`;
   const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago, !!p.dados?.cidade && !/rio\s*verde/i.test(String(p.dados.cidade)));
   function compraHtml(p, c, msg, valor) {
