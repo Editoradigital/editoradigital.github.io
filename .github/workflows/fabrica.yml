@@ -61,7 +61,7 @@ jobs:
       - run: python -u projeto/fabrica/fabrica.py --refazer --parte ${{ matrix.parte }}/8
       - name: Separar so os arquivos novos
         if: always()
-        run: mkdir -p /tmp/novas && git ls-files -o projeto/loja | xargs -r cp -t /tmp/novas
+        run: mkdir -p /tmp/novas && { git ls-files -o projeto/loja; git ls-files -m projeto/loja; } | sort -u | xargs -r cp -t /tmp/novas
       - uses: actions/upload-artifact@v4
         if: always()
         with:
