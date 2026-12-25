@@ -953,7 +953,7 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   async function completoIni(id, d) {
     const box = $('#projcf'); if (!box) return;
     let g = null, pl = null;
-    try { const r = await sb.functions.invoke('projeto-gera', { body: { pedido: id } }); pl = r.data?.pergunta_lote || null; g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
+    try { const r = await sb.functions.invoke('projeto-gera', { body: COMOCLI ? { pedido: id, raster: true } : { pedido: id } }); pl = r.data?.pergunta_lote || null; g = r.data?.folhas ? r.data : null; } catch (x) { console.error(x); }
     // o lote desenhado no rascunho é diferente do que foi digitado: o cliente escolhe antes de desenhar (nunca escolhemos sozinhos)
     if (pl) {
       const m = v => `${br(v.frente)} x ${br(v.fundo)} m`;
