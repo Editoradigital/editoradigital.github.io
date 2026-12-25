@@ -3,7 +3,7 @@
 #   1. escolhe no catálogo as casas que ainda não estão na loja (lotes mais pedidos do Brasil, padrão médio, cômodos com medida boa)
 #   2. o servidor (função loja-fabrica, com o gerador cifrado) desenha e confere: casa com erro não sai
 #   3. aqui tira as fotos do 3D (passeio.html, o mesmo do modo jogo) e transforma as folhas em imagem
-#   4. publica na loja por R$ 697 (o workflow grava as imagens no site)
+#   4. o workflow grava as imagens no site e só então publica na loja (--publicar)
 # Uso: python3 projeto/fabrica/fabrica.py --n 3            (quantas casas novas)
 # Acesso ao servidor: token OIDC do GitHub (no robô) ou FABRICA_TOKEN_FILE (teste do engenheiro).
 import argparse, base64, json, os, re, socket, subprocess, sys, threading, time, urllib.request
@@ -176,7 +176,28 @@ def com_fotos(svg, F, P):
     return svg[:i] + ex + svg[i:] if i > 0 else svg.replace('</svg>', ex + '</svg>')
 
 
-def fazer(c, pw, porta, ordem):
+# 25/12/2026: o projeto só entra na loja DEPOIS que as fotos estão no ar (antes entrava na hora e, se o envio das fotos falhasse, a loja abria sem imagem)
+ESPERA = '/tmp/fabrica_publicar'
+
+
+def publicar_prontos():
+    arqs = sorted(os.path.join(ESPERA, f) for f in os.listdir(ESPERA)) if os.path.isdir(ESPERA) else []
+    ruim = 0
+    for a in arqs:
+        corpo = json.load(open(a)); capa = corpo['item']['capa']; no_ar = False
+        for _ in range(60):  # o GitHub Pages leva alguns minutos para pôr no ar
+            try:
+                urllib.request.urlopen(urllib.request.Request(f'https://editoradigital.github.io/{capa}?t={int(time.time())}', method='HEAD'), timeout=20); no_ar = True; break
+            except Exception: time.sleep(15)
+        if not no_ar: print('  foto não entrou no ar, fica para depois:', capa); ruim += 1; continue
+        try: ok = chamar({'acao': 'publicar', **corpo}).get('ok')
+        except Exception: ok = False
+        if ok: os.remove(a); print('  na loja:', corpo['item']['id'])
+        else: ruim += 1; print('  não publiquei:', corpo['item']['id'])
+    return ruim
+
+
+def fazer(c, pw, porta, ordem, so_fotos=False):
     id_ = c['id']; print(f'== {id_}: {titulo(c)}')
     d = dados_de(c)
     o = chamar({'acao': 'testar', 'dados': d, 'leitura': c['leitura'], 'folhas': True, 'geo': True})
@@ -226,6 +247,7 @@ def fazer(c, pw, porta, ordem):
             salvar_jpg(png, os.path.join(LOJA, f'{id_}-folha{i}.jpg'), 1200, 80)
     finally:
         b.close()
+    if so_fotos: print('  fotos refeitas'); return True
     resumo, desc = texto(c, area)
     P = 'projeto/loja/' + id_
     ims = [{'t': t, 'p': f'{P}-{n}.jpg', 'g': f'{P}-{n}.jpg'} for t, n in nomes.items() if t in urls]
@@ -235,17 +257,39 @@ def fazer(c, pw, porta, ordem):
             'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims,
             'conteudo': 'Folha A1 da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.',
             'publicado': True, 'ordem': ordem}
-    r = chamar({'acao': 'publicar', 'item': item, 'dados': d, 'leitura': c['leitura']})
-    if not r.get('ok'): raise RuntimeError('não publiquei: ' + str(r))
-    print(f'  publicado: {br(area)} m², {len(ims)} imagens')
+    os.makedirs(ESPERA, exist_ok=True)
+    json.dump({'item': item, 'dados': d, 'leitura': c['leitura']}, open(os.path.join(ESPERA, id_ + '.json'), 'w'), ensure_ascii=False)
+    print(f'  pronto: {br(area)} m², {len(ims)} imagens')
     return True
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--n', type=int, default=3); ap.add_argument('--so', default=''); ap.add_argument('--tipo', default='todos', choices=['todos', 'medio', 'alto', 'galpao'])
+    ap.add_argument('--publicar', action='store_true', help='põe na loja o que já está com as fotos no ar')
+    ap.add_argument('--refazer', action='store_true', help='refaz as fotos dos projetos que estão na loja sem imagem no site')
+    ap.add_argument('--parte', default='0/1', help='divide o refazer entre máquinas: 0/8, 1/8...')
     a = ap.parse_args()
+    if a.publicar: sys.exit(1 if publicar_prontos() else 0)
     cat = catalogo()
     feitos = set(chamar({'acao': 'lista'}).get('ids', []))
+    if a.refazer:
+        i, n = map(int, a.parte.split('/'))
+        fila = [c for c in cat if c['id'] in feitos and not os.path.exists(os.path.join(LOJA, c['id'] + '-folha1.jpg'))][i::n]
+        print(f'sem foto nesta parte: {len(fila)}'); ruins = []
+        if not fila: return
+        from playwright.sync_api import sync_playwright
+        srv, porta = servidor()
+        with sync_playwright() as pw:
+            for c in fila:
+                r = False
+                for _ in range(2):
+                    try: r = bool(fazer(c, pw, porta, 0, True))
+                    except Exception as e: print('  falhou:', str(e)[:300])
+                    if r: break
+                if not r: ruins.append(c['id'])
+                sys.stdout.flush()
+        srv.shutdown(); print('sem sucesso:', ruins or 'nenhum'); return
+    if os.path.isdir(ESPERA): feitos |= {f[:-5] for f in os.listdir(ESPERA)}
     PUL = '/tmp/fabrica_pulados'  # o que falhou nesta rodada do robô não é tentado de novo nos próximos lotes de 10
     pulados = set(open(PUL).read().split()) if os.path.exists(PUL) else set()
     feitos |= pulados
@@ -265,7 +309,7 @@ def main():
                 if not r: open(PUL, 'a').write(c['id'] + '\n')
     finally:
         srv.shutdown()
-    print(f'pronto: {ok} de {len(fila)} publicados')
+    print(f'pronto: {ok} de {len(fila)}')
     open('/tmp/fabrica_ok', 'w').write(str(ok))
     if ok < len(fila) and ok == 0: sys.exit(1)
 

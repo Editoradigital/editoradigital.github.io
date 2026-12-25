@@ -11,7 +11,7 @@ on:
         description: "Quantos projetos novos"
         default: "3"
       tipo:
-        description: "todos, medio, alto, galpao ou um plano (ex.: medio:100,alto:50,galpao:20, quantas e ignorado)"
+        description: "todos, medio, alto, galpao ou um plano (ex.: medio:100,alto:50,galpao:20, quantas e ignorado); refazer = refaz as fotos que faltam no site"
         default: "todos"
 permissions:
   contents: write
@@ -19,6 +19,7 @@ permissions:
 concurrency: fabrica
 jobs:
   fabricar:
+    if: ${{ github.event.inputs.tipo != 'refazer' }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
@@ -30,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install playwright==1.49.1 pillow && python -m playwright install --with-deps chromium
-      - name: Criar, publicar e gravar as imagens no site (de 10 em 10)
+      - name: Criar, gravar as imagens no site e so entao publicar (de 10 em 10)
         run: |
           plano="$TIPO"; case "$plano" in *:*) ;; *) plano="$TIPO:$QUANTAS";; esac
           for parte in $(echo "$plano" | tr ',' ' '); do
@@ -39,12 +40,50 @@ jobs:
               n=$(( falta < 10 ? falta : 10 ))
               echo 0 > /tmp/fabrica_ok
               python projeto/fabrica/fabrica.py --n "$n" --tipo "$tipo" || true
-              git add projeto/loja
-              if ! git diff --cached --quiet; then
-                git -c user.name="Fabrica WF" -c user.email="noreply@anthropic.com" commit -q -m "Fabrica: projetos novos na loja ($tipo)"
-                git pull --rebase -q origin main && git push -q
-              fi
+              bash projeto/fabrica/enviar.sh "Fabrica: projetos novos na loja ($tipo)"   # se nao enviar, para aqui com erro e nada vai para a loja
+              python projeto/fabrica/fabrica.py --publicar
               falta=$(( falta - $(cat /tmp/fabrica_ok) ))
               if [ -f /tmp/fabrica_acabou ]; then echo "catalogo $tipo acabou"; break; fi
             done
           done
+
+  # Refaz as fotos dos projetos que estao na loja sem imagem no site (Run workflow com tipo = refazer)
+  refazer:
+    if: ${{ github.event.inputs.tipo == 'refazer' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.49.1 pillow && python -m playwright install --with-deps chromium
+      - run: python -u projeto/fabrica/fabrica.py --refazer --parte ${{ matrix.parte }}/8
+      - name: Separar so os arquivos novos
+        if: always()
+        run: mkdir -p /tmp/novas && git ls-files -o projeto/loja | xargs -r cp -t /tmp/novas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-${{ matrix.parte }}
+          path: /tmp/novas
+          retention-days: 3
+  gravar:
+    needs: refazer
+    if: ${{ always() && github.event.inputs.tipo == 'refazer' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fotos-*
+          merge-multiple: true
+          path: projeto/loja
+      - name: Enviar tudo de uma vez
+        run: |
+          bash projeto/fabrica/enviar.sh "Fabrica: fotos que faltavam na loja"
