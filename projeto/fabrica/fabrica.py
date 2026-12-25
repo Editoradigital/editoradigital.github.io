@@ -14,7 +14,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..'))
 LOJA = os.path.join(RAIZ, 'projeto', 'loja')
 sys.path.insert(0, AQUI)
-from planta import montar
+from planta import montar, montar_galpao
 
 URL = 'https://srupdryynsnkqfgzcnqm.supabase.co/functions/v1/loja-fabrica'
 PRECO = 69700
@@ -26,15 +26,55 @@ VARIANTES = [(2, 0, False), (3, 0, False), (2, 1, False), (3, 1, False), (2, 1, 
 def br(v, c=2): return f'{v:.{c}f}'.replace('.', ',')
 
 
+# 2ª leva (24/12/2026, Eng. Willian: "criar mais 100"): mais lotes, 4 quartos, escritório e versões mais folgadas (+0,40 m)
+# 24/12/2026 (Eng. Willian): lotes estreitos, muito comuns (6, 7 e 8 m de frente). Vêm antes da 2ª leva.
+LOTES0 = [(6, 25), (6, 30), (7, 25), (7, 30), (8, 25), (8, 30), (6, 35), (7, 35), (8, 35), (8, 20), (7, 20), (6, 20)]
+VARIANTES0 = [(1, 0, False, False, 0), (2, 0, False, False, 0), (2, 1, False, False, 0), (3, 0, False, False, 0), (2, 0, True, False, 0), (1, 0, False, False, 0.4), (2, 0, False, False, 0.4), (3, 1, False, False, 0), (2, 0, False, True, 0), (1, 0, True, False, 0)]
+LOTES2 = [(10, 35), (11, 30), (12, 40), (13, 30), (14, 30), (15, 35), (16, 30), (9, 30), (10, 40), (12, 20), (15, 40), (18, 30), (13, 25), (14, 35)]
+VARIANTES2 = [(2, 0, False, True, 0), (3, 0, False, True, 0), (2, 1, True, True, 0), (3, 1, False, False, 0.4), (3, 1, True, True, 0), (4, 1, True, False, 0), (4, 2, True, False, 0), (3, 2, False, False, 0), (2, 2, True, False, 0), (2, 0, False, False, 0.4), (3, 0, False, False, 0.4), (2, 1, False, False, 0.4),
+              (4, 0, False, False, 0), (4, 1, False, False, 0), (3, 1, True, False, 0.4), (2, 1, True, False, 0.4), (3, 2, True, False, 0.4), (4, 1, True, True, 0), (3, 0, True, False, 0), (2, 0, True, False, 0)]
+
+
+# alto padrão (24/12/2026, Eng. Willian: "50 projetos de alto padrão ... acima de 1.500, de 2.000, de 3.000")
+LOTES_AP = [(15, 30), (15, 35), (15, 40), (16, 35), (18, 35), (18, 40), (20, 30), (20, 35), (20, 40), (22, 40), (25, 40), (25, 50), (30, 50), (17, 40), (20, 50)]
+VARIANTES_AP = [(3, 2, True, True, 0.6), (3, 3, True, True, 0.6), (4, 3, True, True, 0.4), (4, 4, True, True, 0.4), (3, 3, True, False, 1.0), (4, 2, True, True, 0.8), (3, 2, True, False, 1.0), (4, 3, True, False, 1.0), (5, 3, True, True, 0.4), (3, 1, True, True, 1.0)]
+
+
+# galpões (24/12/2026, Eng. Willian: "uns 20 galpões, os mais utilizados"): (lote frente, fundo, largura e comprimento do galpão)
+GALPOES = [(15, 30, 12, 20), (15, 35, 12, 24), (15, 40, 12, 28), (15, 25, 12, 15), (15, 30, 12, 18), (16, 30, 13, 20), (16, 35, 13, 24), (17, 35, 14, 24), (18, 30, 14, 20), (14, 30, 12, 16), (18, 35, 15, 24), (18, 40, 15, 30), (20, 30, 15, 20), (20, 40, 15, 28), (20, 40, 16, 30), (22, 40, 18, 28), (25, 40, 20, 25), (20, 35, 15, 24), (16, 25, 13, 16), (18, 25, 15, 16)]
+
+
 def catalogo():
-    out = []
+    out, vistos = [], set()
+    def poe(fr, pr, q, s, g, esc=False, amp=0.0, ap=False):
+        m = montar(fr, pr, q, s, gourmet=g, escritorio=esc, amplo=amp, alto=ap)
+        if not m: return
+        id_ = ('fab-ap-' if ap else 'fab-') + f'{fr}x{pr}-{q}q' + (f'-{s}s' if s else '') + ('-g' if g else '') + ('-e' if esc else '') + ('-a' if amp else '')
+        chave = json.dumps(m[0]['comodos'], sort_keys=True) + str(fr)  # a mesma casa no mesmo lote não entra duas vezes
+        if id_ in vistos or chave in vistos: return
+        vistos.update([id_, chave])
+        out.append({'id': id_, 'fr': fr, 'pr': pr, 'q': q, 's': s, 'g': g, 'e': esc, 'a': amp, 'ap': ap, 'leitura': m[0], 'info': m[1]})
     for fr, pr in LOTES:
-        for q, s, g in VARIANTES:
-            m = montar(fr, pr, q, s, gourmet=g)
-            if not m: continue
-            id_ = f'fab-{fr}x{pr}-{q}q' + (f'-{s}s' if s else '') + ('-g' if g else '')
-            out.append({'id': id_, 'fr': fr, 'pr': pr, 'q': q, 's': s, 'g': g, 'leitura': m[0], 'info': m[1]})
+        for q, s, g in VARIANTES: poe(fr, pr, q, s, g)
+    for fr, pr in LOTES0:
+        for q, s, g, esc, amp in VARIANTES0: poe(fr, pr, q, s, g, esc, amp)
+    for fr, pr in LOTES2 + LOTES:
+        for q, s, g, esc, amp in VARIANTES2: poe(fr, pr, q, s, g, esc, amp)
+    for fr, pr in LOTES_AP:
+        for q, s, g, esc, amp in VARIANTES_AP: poe(fr, pr, q, s, g, esc, amp, True)
+    for fr, pr, W, C in GALPOES:
+        for comp in ((False, True) if W >= 15 and W * C <= 320 else (False,)):  # o servidor tem limite de processamento: completo só nos menores
+            m = montar_galpao(fr, pr, W, C, comp)
+            if m: out.append({'id': f'fab-gal-{W}x{C}-lote-{fr}x{pr}' + ('-c' if comp else ''), 'fr': fr, 'pr': pr, 'q': 0, 's': 0, 'g': False, 'gal': True, 'comp': comp, 'W': W, 'C': C, 'leitura': m[0], 'info': m[1]})
     return out
+
+
+def preco(id_, area):  # perto de R$ 697, conforme o tamanho da casa, terminando em 7 (alto padrão: R$ 1.597 a R$ 2.997)
+    import hashlib
+    j = (int(hashlib.md5(id_.encode()).hexdigest()[:4], 16) % 5 - 2) * 10
+    if id_.startswith('fab-gal-'): return int(min(2997, max(997, round((997 + area * 1.5 + j * 5) / 50) * 50 - 3)) * 100)
+    if id_.startswith('fab-ap-'): return int(min(2997, max(1597, round((1600 + (area - 280) * 7 + j * 5) / 50) * 50 - 3)) * 100)
+    return int((round((450 + area * 1.9 + j) / 10) * 10 - 3) * 100)
 
 
 def acesso():
@@ -59,27 +99,40 @@ def chamar(corpo, tent=4):
 def dados_de(c):
     le = c['leitura']
     return {'testada': c['fr'], 'fundo': c['fr'], 'lado_esq': c['pr'], 'lado_dir': c['pr'], 'area_lote': c['fr'] * c['pr'],
-            'quartos': c['q'], 'suites': c['s'], 'vagas': le['garagem']['vagas'], 'garagem': 'descoberta', 'titulo': titulo(c)}
+            'quartos': c['q'], 'suites': c['s'], 'vagas': le['garagem']['vagas'], 'garagem': 'descoberta', 'titulo': titulo(c),
+            **({'tipo': 'galpao', 'obra': 'GALPÃO COMERCIAL'} if c.get('gal') else {})}
 
 
 def titulo(c):
+    if c.get('gal'): return f'Galpão {c["W"]} x {c["C"]} m' + (' com recepção, escritório e copa' if c['comp'] else ' com recepção e escritório') + f' · lote {c["fr"]}x{c["pr"]}'
     q, s = c['q'], c['s']
-    t = f'Casa térrea {q} quartos' + (f' ({s} suíte{"s" if s > 1 else ""})' if s else '')
+    t = f'Casa térrea {q} quarto' + ('s' if q > 1 else '') + (f' ({s} suíte{"s" if s > 1 else ""})' if s else '')
     if c['g']: t += ' com varanda gourmet'
+    if c.get('e'): t += (' e escritório' if c['g'] else ' com escritório')
+    if c.get('ap'): t = t.replace('Casa térrea', 'Casa térrea alto padrão')
+    elif c.get('a'): t = t.replace('Casa térrea', 'Casa térrea ampla')
     return t + f' · lote {c["fr"]}x{c["pr"]}'
 
 
 def texto(c, area):
+    if c.get('gal'):
+        resumo = f'Galpão de {br(area, 0)} m², lote {c["fr"]} x {c["pr"]} m'
+        desc = (f'Galpão comercial de estrutura metálica com {br(area, 2)} m² de área construída ({c["W"]} x {c["C"]} m) para lote de {c["fr"]} x {c["pr"]} m, no padrão da Prefeitura de Rio Verde: '
+                + ('recepção, escritório, copa, ' if c['comp'] else 'recepção, escritório, ') + 'banheiro e banheiro acessível (PNE) na frente e o vão livre do galpão atrás, com telha de fibrocimento. '
+                + f'{c["leitura"]["garagem"]["vagas"]} vagas na frente, calçada com rampa, lixeira e caixa de recarga (exigida em galpão em Rio Verde). Projeto desenhado e conferido pelo gerador da WF Engenharia; '
+                + 'para aprovar na prefeitura, o engenheiro confere com os dados do seu lote.')
+        return resumo, desc
     q, s, g, le = c['q'], c['s'], c['g'], c['leitura']
     nomes = {x['nome']: x for x in le['comodos']}
     def med(n): x = nomes.get(n); return f'{br(x["largura"])} x {br(x["comprimento"])} m' if x else ''
     vag = le['garagem']['vagas']
-    partes = ['sala de estar e jantar', 'cozinha', f'{q} quartos' + (f' ({s} suíte{"s" if s > 1 else ""})' if s else ''),
+    partes = ['sala de estar e jantar', 'cozinha', f'{q} quarto' + ('s' if q > 1 else '') + (f' ({s} suíte{"s" if s > 1 else ""})' if s else ''),
               f'{s + 1} banheiro{"s" if s else ""}', 'lavanderia' if 'Lavanderia' in nomes else 'área de serviço',
-              'varanda gourmet' if g else 'varanda no fundo', 'varanda de entrada', f'{vag} vaga{"s" if vag > 1 else ""} na frente']
+              'varanda gourmet' if g else ('' if c['fr'] < 8.7 else 'varanda no fundo'), 'varanda de entrada', f'{vag} vaga{"s" if vag > 1 else ""} na frente']
     if 'Escritório' in nomes: partes.insert(3, 'escritório')
-    resumo = f'{q} quartos' + (f', {s} suíte{"s" if s > 1 else ""}' if s else '') + f', {br(area, 0)} m², lote {c["fr"]} x {c["pr"]} m'
-    desc = (f'Casa térrea padrão médio de {br(area, 2)} m² para lote de {c["fr"]} x {c["pr"]} m, no padrão da Prefeitura de Rio Verde: '
+    partes = [x for x in partes if x]
+    resumo = f'{q} quarto' + ('s' if q > 1 else '') + (f', {s} suíte{"s" if s > 1 else ""}' if s else '') + f', {br(area, 0)} m², lote {c["fr"]} x {c["pr"]} m'
+    desc = (f'Casa térrea {"alto padrão" if c.get("ap") else "padrão médio"} de {br(area, 2)} m² para lote de {c["fr"]} x {c["pr"]} m, no padrão da Prefeitura de Rio Verde: '
             + ', '.join(partes) + '. Cômodos com medida boa e acessível: corredor de 1,20 m, banheiro social de '
             + (med('Banheiro') or 'tamanho bom') + ', sala de ' + med('Sala de estar e jantar') + ' e cozinha de ' + med('Cozinha') + '. '
             + 'Muro com portão, calçada com rampa, lixeira e caixa de recarga. Projeto desenhado e conferido pelo gerador da WF Engenharia; '
@@ -179,7 +232,7 @@ def fazer(c, pw, porta, ordem):
     ims += [{'t': f['titulo'].split(' · ')[0], 'p': f'{P}-folha{i}.jpg', 'g': f'{P}-folha{i}-g.jpg'} for i, f in enumerate(o['folhas'], 1)]
     item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'],
             'lote': f'{br(c["fr"])} x {br(c["pr"])} m', 'quartos': c['q'], 'suites': c['s'], 'banheiros': c['s'] + 1,
-            'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Casa térrea', 'preco_cents': PRECO, 'capa': f'{P}-capa.jpg', 'imagens': ims,
+            'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims,
             'conteudo': 'Folha A1 da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.',
             'publicado': True, 'ordem': ordem}
     r = chamar({'acao': 'publicar', 'item': item, 'dados': d, 'leitura': c['leitura']})
@@ -189,23 +242,31 @@ def fazer(c, pw, porta, ordem):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--n', type=int, default=3); ap.add_argument('--so', default='')
+    ap = argparse.ArgumentParser(); ap.add_argument('--n', type=int, default=3); ap.add_argument('--so', default=''); ap.add_argument('--tipo', default='todos', choices=['todos', 'medio', 'alto', 'galpao'])
     a = ap.parse_args()
     cat = catalogo()
     feitos = set(chamar({'acao': 'lista'}).get('ids', []))
-    fila = [c for c in cat if c['id'] not in feitos and (not a.so or c['id'] in a.so.split(','))][:a.n]
+    PUL = '/tmp/fabrica_pulados'  # o que falhou nesta rodada do robô não é tentado de novo nos próximos lotes de 10
+    pulados = set(open(PUL).read().split()) if os.path.exists(PUL) else set()
+    feitos |= pulados
+    fila = [c for c in cat if c['id'] not in feitos and (not a.so or c['id'] in a.so.split(',')) and (a.tipo == 'todos' or (a.tipo == 'galpao' and c.get('gal')) or (a.tipo == 'alto' and c.get('ap')) or (a.tipo == 'medio' and not c.get('ap') and not c.get('gal')))][:a.n]
     print(f'catálogo {len(cat)} · já na loja {len(feitos)} · agora {len(fila)}')
-    if not fila: return
+    if not fila:
+        open('/tmp/fabrica_acabou', 'w').close(); return
     from playwright.sync_api import sync_playwright
     srv, porta = servidor(); ok = 0
     try:
         with sync_playwright() as pw:
             for c in fila:
-                try: ok += bool(fazer(c, pw, porta, 200 + cat.index(c)))
+                r = False
+                try: r = bool(fazer(c, pw, porta, 200 + cat.index(c)))
                 except Exception as e: print('  falhou:', str(e)[:300])
+                ok += r
+                if not r: open(PUL, 'a').write(c['id'] + '\n')
     finally:
         srv.shutdown()
     print(f'pronto: {ok} de {len(fila)} publicados')
+    open('/tmp/fabrica_ok', 'w').write(str(ok))
     if ok < len(fila) and ok == 0: sys.exit(1)
 
 
