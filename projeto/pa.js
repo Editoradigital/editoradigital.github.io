@@ -1126,13 +1126,14 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // 25/12/2026 (Eng. Willian: sem "É de Goiás", "Precisa de RT? Consulte o engenheiro Will", mais resumido): ART por orçamento.
   // Mesmo aviso nos pedidos e na loja.
   // 25/12/2026 (Eng. Willian aprovou: "responsabilidade técnica da obra, cobrada à parte", sem nota de ART vendida).
-  const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'O valor pago é só do projeto arquitetônico.' : 'O valor acima é só do projeto arquitetônico.'}</p><ul>
+  const avisoArt = (arqs, zap, pago, outra) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'O valor pago é só do projeto arquitetônico.' : 'O valor acima é só do projeto arquitetônico.'}</p><ul>
 <li>${pago ? 'Você recebeu' : 'Você recebe na hora'}: ${arqs}.</li>
 <li>Não inclui ART nem acompanhamento de obra.</li>
 <li>Para aprovar e construir, um engenheiro ou arquiteto analisa o projeto. Se ele assumir a obra, a responsabilidade técnica é contratada e cobrada à parte.</li>
+<li>${outra ? 'Feito a partir do seu rascunho. Cada cidade tem suas regras: o profissional ajusta ao plano diretor e ao código de obras do seu município.' : 'Feito no padrão da Prefeitura de Rio Verde (GO). Cada cidade tem suas regras: em outro município, o profissional ajusta ao plano diretor e ao código de obras local.'}</li>
 <li>Quer contratar o Eng. Willian para isso? Peça um orçamento.</li></ul>
 ${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Pedir orçamento de responsabilidade técnica</a>` : ''}</div>`;
-  const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago);
+  const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago, !!p.dados?.cidade && !/rio\s*verde/i.test(String(p.dados.cidade)));
   function compraHtml(p, c, msg, valor) {
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
     if (p.pago_em) return `<section class="cx"><h2>Pagamento confirmado</h2><p class="mut peq" style="margin:0">Baixe os arquivos sem marca d'água. Eles ficam aqui na sua conta.</p>
