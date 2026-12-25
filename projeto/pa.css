@@ -427,8 +427,8 @@ details.sanfona{background:var(--sf);border:1px solid var(--line);border-radius:
 .lj-c[hidden]{display:none!important}
 .lj-busca{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
 .lj-busca label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:700;color:var(--mut,#64748b)}
-.lj-b1{flex:1 1 200px}.lj-b2{flex:0 0 110px}
-.lj-busca input,.lj-busca select{font:inherit;font-size:1rem;padding:12px 14px;border-radius:12px;border:1.5px solid var(--bd,#cbd5e1);background:var(--card,#fff);color:inherit;min-height:48px}
+.lj-b1{flex:1 1 100%}.lj-b2{flex:0 0 110px}
+.lj-busca input,.lj-busca select{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--fieldink);min-height:48px;width:100%;-webkit-appearance:none;appearance:none}.lj-busca input::-webkit-search-decoration{-webkit-appearance:none}
 .lj-busca input:focus,.lj-busca select:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
 .lj-mais{text-align:center;margin:16px 0 0}.lj-nada{margin:6px 0 0}
 .lj-so{margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);font-size:.92rem;line-height:1.45}

@@ -152,20 +152,24 @@
 <span class="lj-tx"><b>${esc(it.titulo)}</b><small>${esc(fichaTxt(it))}</small><span class="lj-pr">${it.preco_cents ? brl(it.preco_cents) : 'Ver planta e 3D'}</span></span></a>`; };
   // 24/12/2026 (Eng. Willian): busca pela medida do lote. Mostra as casas que cabem no lote (frente e fundo até a medida digitada), da mais parecida para a menos.
   const loteNums = it => { const m = String(it.lote || '').replace(/,/g, '.').match(/([\d.]+)\s*x\s*([\d.]+)/i); return m ? [+m[1], +m[2]] : [0, 0]; };
+  // 25/12/2026 (Eng. Willian): só a caixa da medida do lote, sem filtros de quartos/tipo/botões. Aceita 12x25, 12 x 25, 12X25, 12*25, 12 25, 12,25, 12 por 25 e 12,5x25.
+  const lerLote = v => {
+    let t = String(v || '').toLowerCase().replace(/[×*]/g, 'x').replace(/\bpor\b/g, 'x').replace(/\s+/g, ' ').trim();
+    if (!/x/.test(t)) { if (/\d\s+\d/.test(t)) t = t.replace(/(\d)\s+(?=\d)/, '$1x'); else { const vs = (t.match(/,/g) || []).length; if (vs) t = t.replace(/,(?=[^,]*$)/, 'x'); } }
+    const n = t.replace(/,/g, '.').match(/(\d+(?:\.\d+)?)\s*(?:x\s*(\d+(?:\.\d+)?))?/);
+    return n ? [+n[1], n[2] ? +n[2] : 0] : [0, 0];
+  };
   function lojaBusca() {
     const g = $('#ljgrade'); if (!g) return; const cs = [...g.children], PAG = 24; let lim = PAG;
-    const ch = $('#ljchips'), meds = [...new Set(cs.filter(c => +c.dataset.fr).map(c => c.dataset.fr + 'x' + c.dataset.fu))].sort((a, b) => { const [a1, a2] = a.split('x').map(Number), [b1, b2] = b.split('x').map(Number); return a1 - b1 || a2 - b2; });
-    ch.innerHTML = '<span class="mut peq">Lotes:</span>' + meds.map(l => `<button type="button" class="lj-chip" data-l="${l}" aria-pressed="false">${l.replace('x', ' x ')}</button>`).join('');
-    ch.addEventListener('click', e => { const b = e.target.closest('.lj-chip'); if (!b) return; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); lim = PAG; ap(); });
     const ap = () => {
-      const m = ($('#ljlote').value || '').replace(/,/g, '.').match(/([\d.]+)\s*[x×*por ]+\s*([\d.]+)/i), F = m ? +m[1] : 0, P = m ? +m[2] : 0, q = $('#ljq').value, tp = $('#ljt').value;
-      const marc = [...ch.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.l); // filtro manual: só as medidas marcadas
-      let ok = cs.filter(c => (!marc.length || marc.includes(c.dataset.fr + 'x' + c.dataset.fu)) && (!F || (+c.dataset.fr <= F + 0.01 && +c.dataset.fu <= P + 0.01 && F - +c.dataset.fr <= 4)) && (!q || (q === '4' ? +c.dataset.q >= 4 : +c.dataset.q === +q)) && (!tp || c.dataset.t === tp));
-      if (F) ok.sort((a, b) => (F - a.dataset.fr) - (F - b.dataset.fr) || (P - a.dataset.fu) - (P - b.dataset.fu));
+      const [F, P] = lerLote($('#ljlote').value);
+      let ok = cs.filter(c => !F || (+c.dataset.fr <= F + 0.01 && (!P || +c.dataset.fu <= P + 0.01) && F - +c.dataset.fr <= 4));
+      if (F) ok.sort((a, b) => (F - a.dataset.fr) - (F - b.dataset.fr) || (P ? (P - a.dataset.fu) - (P - b.dataset.fu) : 0));
       cs.forEach(c => { c.hidden = true; }); ok.forEach((c, i) => { g.appendChild(c); c.hidden = i >= lim; });
       $('#ljn').textContent = ok.length + (ok.length === 1 ? ' projeto' : ' projetos'); $('#ljnada').hidden = ok.length > 0; $('#ljmais').hidden = ok.length <= lim;
     };
-    $('#ljlote').addEventListener('input', () => { lim = PAG; ap(); }); $('#ljq').addEventListener('change', () => { lim = PAG; ap(); }); $('#ljt').addEventListener('change', () => { lim = PAG; ap(); });
+    $('#ljlote').addEventListener('input', () => { lim = PAG; ap(); });
+    $('#ljbusca').addEventListener('submit', e => { e.preventDefault(); $('#ljlote').blur(); });
     $('#ljmais').addEventListener('click', () => { lim += PAG; ap(); }); ap();
   }
   rotas[''] = async () => {
@@ -179,10 +183,7 @@
 <div class="hero-bp"><div class="hero-bp-in"><div class="lj-hero"><div class="bp-cab"><h1>Crie seu rascunho e receba seu projeto</h1><p>Desenhe a casa no papel, tire uma foto e receba o projeto no padrão da prefeitura da sua cidade, em PDF e DWG, em menos de 24 horas.</p><span class="bp-tags" aria-label="Arquivos: PDF, DWG, AutoCAD"><i>PDF</i><i>DWG</i><i class="bp-cad">AutoCAD</i></span><p class="bp-sing">Bem-vindos à singularidade</p><p class="bp-ia">Projetos feitos com inteligência artificial e revisados por engenheiro civil.</p><p class="bp-ia bp-autor">Desenvolvido pelo <b>Eng. Willian Felipe de Oliveira</b></p></div><a class="bt bt-p bt-ver bp-bt" href="#/novo">Começar meu projeto<svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
 <div class="car" id="car" aria-roledescription="carrossel"><div class="car-t">${sl.join('')}</div><div class="car-d">${sl.map((_, k) => `<button type="button" data-car="${k}" aria-label="Imagem ${k + 1}"${k ? '' : ' class="on"'}></button>`).join('')}</div></div></div></div>
 ${vis.length ? `<div class="lj-top" id="loja"><h2>Projetos prontos</h2><span class="mut peq" id="ljn">${vis.length} ${vis.length === 1 ? 'projeto' : 'projetos'}</span></div>
-<form class="lj-busca" id="ljbusca" role="search" onsubmit="return false"><label class="lj-b1"><span>Medida do lote</span><input id="ljlote" inputmode="decimal" autocomplete="off" placeholder="Ex.: 10x25" aria-label="Medida do lote, frente x fundo"></label>
-<label class="lj-b2"><span>Quartos</span><select id="ljq" aria-label="Quartos"><option value="">Todos</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4+</option></select></label>
-<label class="lj-b3"><span>Tipo</span><select id="ljt" aria-label="Tipo de projeto"><option value="">Todos</option><option value="m">Casa padrão médio</option><option value="a">Casa alto padrão</option><option value="g">Galpão</option></select></label>
-<div class="lj-chips" id="ljchips" role="group" aria-label="Filtrar pela medida do lote"></div></form>
+<form class="lj-busca" id="ljbusca" role="search" action="#"><label class="lj-b1"><span>Medida do lote</span><input id="ljlote" type="search" inputmode="text" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Ex.: 10x25" aria-label="Medida do lote, frente x fundo"></label></form>
 <div class="lj-grade" id="ljgrade">${vis.map(cartaoLoja).join('')}</div><p class="mut lj-nada" id="ljnada" hidden>Ainda não temos casa pronta para esse lote. <a href="#/novo">Faça o seu projeto sob medida</a>.</p><p class="lj-mais"><button type="button" class="bt" id="ljmais" hidden>Ver mais projetos</button></p>` : ''}
 <div class="lj-sob" id="sobmedida"><div class="lj-sob-tx"><span class="tag">Sob medida</span><h2>Quer um projeto do seu jeito?</h2><p>Desenhe a casa no papel, tire uma foto e mande. O projeto sai no padrão da prefeitura da sua cidade, já conferido pela lei. Você vê tudo antes de pagar.</p>
 <p class="sob-mods"><b>Modelos de rascunho:</b> faça o seu parecido. Com medidas ou simples, os dois servem.</p></div>
