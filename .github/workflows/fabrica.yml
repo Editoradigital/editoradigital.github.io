@@ -11,7 +11,7 @@ on:
         description: "Quantos projetos novos"
         default: "3"
       tipo:
-        description: "todos, medio, alto ou galpao"
+        description: "todos, medio, alto, galpao ou um plano (ex.: medio:100,alto:50,galpao:20, quantas e ignorado)"
         default: "todos"
 permissions:
   contents: write
@@ -32,16 +32,19 @@ jobs:
       - run: pip install playwright==1.49.1 pillow && python -m playwright install --with-deps chromium
       - name: Criar, publicar e gravar as imagens no site (de 10 em 10)
         run: |
-          falta=$QUANTAS
-          while [ "$falta" -gt 0 ]; do
-            n=$(( falta < 10 ? falta : 10 ))
-            echo 0 > /tmp/fabrica_ok
-            python projeto/fabrica/fabrica.py --n "$n" --tipo "$TIPO" || true
-            git add projeto/loja
-            if ! git diff --cached --quiet; then
-              git -c user.name="Fabrica WF" -c user.email="noreply@anthropic.com" commit -q -m "Fabrica: projetos novos na loja ($TIPO)"
-              git pull --rebase -q origin main && git push -q
-            fi
-            falta=$(( falta - $(cat /tmp/fabrica_ok) ))
-            if [ -f /tmp/fabrica_acabou ]; then echo "catalogo acabou"; break; fi
+          plano="$TIPO"; case "$plano" in *:*) ;; *) plano="$TIPO:$QUANTAS";; esac
+          for parte in $(echo "$plano" | tr ',' ' '); do
+            tipo=${parte%%:*}; falta=${parte##*:}; rm -f /tmp/fabrica_acabou /tmp/fabrica_pulados
+            while [ "$falta" -gt 0 ]; do
+              n=$(( falta < 10 ? falta : 10 ))
+              echo 0 > /tmp/fabrica_ok
+              python projeto/fabrica/fabrica.py --n "$n" --tipo "$tipo" || true
+              git add projeto/loja
+              if ! git diff --cached --quiet; then
+                git -c user.name="Fabrica WF" -c user.email="noreply@anthropic.com" commit -q -m "Fabrica: projetos novos na loja ($tipo)"
+                git pull --rebase -q origin main && git push -q
+              fi
+              falta=$(( falta - $(cat /tmp/fabrica_ok) ))
+              if [ -f /tmp/fabrica_acabou ]; then echo "catalogo $tipo acabou"; break; fi
+            done
           done
