@@ -24,6 +24,10 @@ canvas#c,#joy,#jump,#agacha,#bar,#map{touch-action:none;-webkit-touch-callout:no
 #info{left:10px;top:54px;max-width:calc(100% - 150px)}
 #room{display:inline-block;background:var(--panel);padding:3px 9px;border-radius:8px;font-weight:800;font-size:13px;backdrop-filter:blur(4px)}
 #room small{display:none}
+/* 25/12/2026 (Eng. Willian: "podia destacar ele de vermelho" e "adicionar o botão de voltar" embaixo): o cômodo onde você está fica em vermelho e logo abaixo dele tem o botão Voltar */
+#room{background:#d32f2f;color:#fff;border:1px solid #ff8a80;box-shadow:0 2px 8px #0006}
+#bVolta2{display:inline-flex;align-items:center;margin-top:5px;pointer-events:auto;font:800 13px Overpass,sans-serif;color:#fff;background:var(--panel);border:1px solid #ffffff55;border-radius:9px;height:30px;padding:0 12px;cursor:pointer;backdrop-filter:blur(4px)}
+#bVolta2:active{transform:scale(.96)}
 #check{margin-top:5px;font-size:11px;background:var(--panel);padding:3px 8px;border-radius:8px;display:none}
 body.orb #check{display:inline-block}
 /* 22/12/2026 (Eng. Willian: "esses ícones eu queria lá em cima"): Dia, Tarde, Noite, Chuva, 360° e De cima ficam na barra do topo, na mesma linha do título, menores, sem tampar a cena (deitado e em pé) */
@@ -108,7 +112,7 @@ body #bar #bOrb{display:none}
   <button id="bSom" type="button" aria-label="Som">🔊</button>
   <button id="bMenu" type="button" aria-expanded="false" aria-label="Mais opções">☰</button>
 </div>
-<div class="hud" id="info"><div id="room">Na rua<small>Ande até a porta da frente</small></div><br><div id="check"></div></div>
+<div class="hud" id="info"><div id="room">Na rua<small>Ande até a porta da frente</small></div><br><button id="bVolta2" type="button" aria-label="Voltar">‹ Voltar</button><br><div id="check"></div></div>
 <canvas class="hud" id="map" width="320" height="320"></canvas>
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
@@ -2839,6 +2843,7 @@ function chaoEm(x, y, z) { let h = alturaPiso(x, y); for (const s of lajes) if (
 function tetoEm(x, y, z) { let t = 99; for (const s of lajes) if (x > s.x0 && x < s.x1 && y > s.y0 && y < s.y1 && s.bot >= z + 0.5 && s.bot < t) t = s.bot; return t; }
 function alturaPiso(x, y) { const L = lotInfo; if (L.rampa && x > L.rampa.x0 && x < L.rampa.x1 && y > L.rampa.ya && y < L.rampa.yb) { const r = L.rampa; return r.h0 + (r.h1 - r.h0) * (y - r.ya) / (r.yb - r.ya); } if ((x < L.xO && x > L.xO - 9) || (x > L.xL && x < L.xL + 9) || (y > L.yFd && y < L.yFd + 9) || (y < L.yFr && y > L.yFr - 9)) return 0.02; if (x < L.xO || x > L.xL) return 0; if (y < 0 && y > -L.calc) return 0.15; if (y <= -L.calc && y > -L.calc - 9) return 0.02; if (y <= -L.calc - 9) return y > -L.calc - 9 - L.calc ? 0.15 : 0; if (x < 0 || x > L.fr) return 0; if (naPiscina(x, y)) return AGUA - peito(); if (x > L.cx0 && x < L.cx0 + L.W && y > L.cy0 && y < L.cy0 + L.C) { const q = roomsAbs.find(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); if (q || !L.desenho) return q && q.tipo === 'garagem' ? 0.06 : 0.15; } /* 23/12/2026 (Eng. Willian: "toda piscina a água tem que entrar até o peito"): piscina dentro do contorno da casa em L contava como piso */ { const q = L.piscina; if (q && (q.forma === 'redonda' || q.forma === 'oval') && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return Math.max(AGUA, 0.05) + (naPiscina(x, y, -0.3) ? 0.06 : 0); } return 0.04; } // 22/12/2026 (Eng. Willian: "quando entra na piscina parece que tá entrando na calçada"): canto e borda da piscina curva são deck
 let comodoAtual = '';
+document.getElementById('bVolta2')?.addEventListener('click', () => { const v = document.getElementById('bVolta'); if (v && !v.hidden && v.getAttribute('href') && v.getAttribute('href') !== './') location.href = v.href; else if (history.length > 1) history.back(); else location.href = './'; });
 function rotulo() {
   const q = roomsAbs.find(q => pl.x > q.x0 && pl.x < q.x1 && pl.y > q.y0 && pl.y < q.y1), L = lotInfo;
   let nome, sub;
