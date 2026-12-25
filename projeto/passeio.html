@@ -116,6 +116,7 @@ body #bar #bOrb{display:none}
 <canvas class="hud" id="map" width="320" height="320"></canvas>
 <div class="hud" id="casas"></div>
 <div class="hud" id="btns">
+  <button id="bGrava" type="button">● Gravar vídeo (até 3 min)</button>
   <button id="bMov" type="button" class="on">Móveis</button>
   <button id="bLuz" type="button">Luz: fim de tarde</button>
   <button id="bCarro" type="button">Carro: branco com faixas</button>
@@ -125,7 +126,6 @@ body #bar #bOrb{display:none}
   <button id="bTop" type="button">Vista de cima</button>
   <button id="bPara" type="button">Helicóptero</button>
   <button id="bHome" type="button">Voltar à rua</button>
-  <button id="bGrava" type="button">● Gravar vídeo (1 min)</button>
 </div>
 <div id="somDica">🔊 Toque na tela para ligar o som</div>
 <div id="grav" hidden><span id="gravT">Preparando a gravação…</span><button id="gravPara" type="button">Parar</button></div>
@@ -2769,7 +2769,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) somPa
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (a && a.href) somParar(true); }, true);
 $('bSom').textContent = SOM.mudo ? '🔇' : '🔊';
 $('bSom').onclick = () => { SOM.mudo = !SOM.mudo; try { localStorage.setItem('passeioMudo', SOM.mudo ? '1' : '0'); } catch (e) {} $('bSom').textContent = SOM.mudo ? '🔇' : '🔊'; somIniciar(); if (SOM.master) SOM.master.gain.setTargetAtTime(SOM.mudo ? 0 : 0.9, SOM.ctx.currentTime, 0.05); };
-// ---------- gravar vídeo do passeio (1 minuto), na maior resolução que o aparelho roda liso; botões e contador ficam fora do vídeo
+// ---------- gravar vídeo do passeio (até 3 minutos; 25/12/2026, Eng. Willian: "pelo menos 3 minutos"), na maior resolução que o aparelho roda liso; botões e contador ficam fora do vídeo
 var GRAV = { on: false, prep: false };
 function gravMime() { if (!window.MediaRecorder) return null; for (const t of ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} } return ''; }
 function medeFps(ms) { return new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(n * 1000 / (performance.now() - t0)); }; requestAnimationFrame(f); }); }
@@ -2777,13 +2777,13 @@ async function gravarVideo() {
   if (GRAV.on || GRAV.prep) return;
   const mime = gravMime(); if (mime === null || !canvas.captureStream) { alert('Este navegador não grava vídeo. No iPhone, atualize o iOS; no computador, use o Chrome, o Edge ou o Safari.'); return; }
   document.body.classList.remove('menu'); $('bMenu').textContent = '☰'; $('gravFim').hidden = true; $('grav').hidden = false; $('gravT').textContent = 'Preparando a gravação…'; $('gravPara').hidden = true;
-  GRAV.prep = true; GRAV.pr0 = renderer.getPixelRatio(); const longo = Math.max(VW, VH), alvos = TOUCH ? [2560, 1920, 1280] : [3840, 2560, 1920, 1280];
+  GRAV.prep = true; GRAV.pr0 = renderer.getPixelRatio(); const longo = Math.max(VW, VH), alvos = TOUCH ? [1920, 1280] : [3840, 2560, 1920, 1280]; // 3 min no celular: Full HD no máximo, para o vídeo caber na memória do iPhone
   let esc = alvos[alvos.length - 1];
   for (const L of alvos) { renderer.setPixelRatio(Math.min(4, L / longo)); resize(); await medeFps(300); const f = await medeFps(1100); if (f >= 27) { esc = L; break; } }
   renderer.setPixelRatio(Math.min(4, esc / longo)); resize(); GRAV.prep = false;
   const W = canvas.width, Hh = canvas.height, nome = esc >= 3840 ? '4K' : esc >= 2560 ? '2K' : esc >= 1920 ? 'Full HD' : 'HD';
   let st = canvas.captureStream(0), tv = st.getVideoTracks()[0]; if (tv && typeof tv.requestFrame === 'function') { GRAV.track = tv; GRAV.ult = 0; } else { st.getTracks().forEach(t => t.stop()); st = canvas.captureStream(30); GRAV.track = null; } // quadro pedido logo depois de desenhar: nunca sai preto try { if (SOM.dest) SOM.dest.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) {}
-  const br = esc >= 3840 ? 45e6 : esc >= 2560 ? 24e6 : esc >= 1920 ? 14e6 : 8e6; let rec;
+  const br = esc >= 3840 ? 24e6 : esc >= 2560 ? 14e6 : esc >= 1920 ? (TOUCH ? 8e6 : 10e6) : 5e6; let rec;
   try { rec = new MediaRecorder(st, Object.assign({ videoBitsPerSecond: br, audioBitsPerSecond: 160000 }, mime ? { mimeType: mime } : {})); } catch (e) { try { rec = new MediaRecorder(st); } catch (e2) { $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); alert('Não consegui começar a gravação neste aparelho.'); return; } }
   const partes = []; rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
   rec.onstop = () => { clearInterval(GRAV.tm); GRAV.on = false; $('grav').hidden = true; renderer.setPixelRatio(GRAV.pr0); resize(); st.getVideoTracks().forEach(t => t.stop());
@@ -2793,7 +2793,7 @@ async function gravarVideo() {
     $('gravInfo').textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')} · ${W} × ${Hh} (${nome}) · ${(blob.size / 1048576).toFixed(0)} MB`;
     $('gravSalva').hidden = !(navigator.canShare && navigator.canShare({ files: [GRAV.arq] })); $('gravFim').hidden = false; };
   GRAV.rec = rec; GRAV.on = true; GRAV.t0 = performance.now(); rec.start(1000); $('gravPara').hidden = false;
-  const tique = () => { const s = Math.floor((performance.now() - GRAV.t0) / 1000); $('gravT').textContent = `Gravando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:00 · ${nome}`; if (s >= 60 && rec.state === 'recording') rec.stop(); };
+  const tique = () => { const s = Math.floor((performance.now() - GRAV.t0) / 1000); $('gravT').textContent = `Gravando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 3:00 · ${nome}`; if (s >= 180 && rec.state === 'recording') rec.stop(); };
   tique(); GRAV.tm = setInterval(tique, 250);
 }
 $('bGrava').onclick = () => gravarVideo();
@@ -3096,7 +3096,7 @@ async function doSite() { // página do site: busca só a geometria do pedido (s
   // projeto pronto da vitrine, aberto para qualquer visitante. Só a geometria (sem nome, CPF, endereço ou foto do cliente) e sem a prancha para baixar.
   const lj = q.get('loja') || '';
   if (/^[a-z0-9-]{3,40}$/.test(lj)) {
-    const vl = $('bVolta'); vl.href = './#/loja/' + lj; vl.hidden = false; vl.textContent = '‹ Projeto'; vl.setAttribute('aria-label', 'Voltar ao projeto'); $('bPrancha')?.remove(); document.head.insertAdjacentHTML('beforeend', '<style>#bGrava,#gravFim{display:none!important}</style>');
+    const vl = $('bVolta'); vl.href = './#/loja/' + lj; vl.hidden = false; vl.textContent = '‹ Projeto'; vl.setAttribute('aria-label', 'Voltar ao projeto'); $('bPrancha')?.remove(); /* 25/12/2026 (Eng. Willian: "tem que ter a opção de gravar a tela lá... pelo menos 3 minutos"): o botão de gravar vídeo volta também nos projetos prontos */
     const r = await fetch('./loja/' + lj + '-3d.json?v=' + encodeURIComponent(q.get('v') || '1')); if (!r.ok) throw new Error('Não consegui abrir a casa agora. Tente de novo.');
     window.CASAS = [{ nome: 'Projeto', g: await r.json() }]; $('casas').style.display = 'none'; $('bar').querySelector('h1').textContent = 'Projeto em 3D';
     return q.get('m') === '3d' ? 'orb' : 'jogo';
