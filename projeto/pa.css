@@ -439,3 +439,7 @@ details.sanfona{background:var(--sf);border:1px solid var(--line);border-radius:
 .lj-chip[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
 @media(max-width:560px){.lj-b1{flex:1 1 100%}.lj-b2,.lj-b3{flex:1 1 40%}}
 .art-av .art-n{margin:0 0 12px;font-size:.8rem;line-height:1.35;color:var(--mut)}
+/* 25/12/2026: entrar e criar conta mais claros */
+.aut-esq{margin:-4px 0 12px;text-align:right}.aut-esq a{font-weight:700}
+.aut-novo{margin:14px 0 0;text-align:center}
+.aut-erro{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);font-size:.92rem;line-height:1.45}

@@ -119,8 +119,10 @@ def texto(c, area):
         resumo = f'Galpão de {br(area, 0)} m², lote {c["fr"]} x {c["pr"]} m'
         desc = (f'Galpão comercial de estrutura metálica com {br(area, 2)} m² de área construída ({c["W"]} x {c["C"]} m) para lote de {c["fr"]} x {c["pr"]} m, no padrão da Prefeitura de Rio Verde: '
                 + ('recepção, escritório, copa, ' if c['comp'] else 'recepção, escritório, ') + 'banheiro e banheiro acessível (PNE) na frente e o vão livre do galpão atrás, com telha de fibrocimento. '
-                + f'{c["leitura"]["garagem"]["vagas"]} vagas na frente, calçada com rampa, lixeira e caixa de recarga (exigida em galpão em Rio Verde). Projeto desenhado e conferido pelo gerador da WF Engenharia; '
-                + 'para aprovar na prefeitura, o engenheiro confere com os dados do seu lote.')
+                + f'{c["leitura"]["garagem"]["vagas"]} vagas na frente, calçada com rampa, lixeira e caixa de recarga (exigida em galpão em Rio Verde).'
+                + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. '
+                + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. '
+                + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).')
         return resumo, desc
     q, s, g, le = c['q'], c['s'], c['g'], c['leitura']
     nomes = {x['nome']: x for x in le['comodos']}
@@ -133,10 +135,12 @@ def texto(c, area):
     partes = [x for x in partes if x]
     resumo = f'{q} quarto' + ('s' if q > 1 else '') + (f', {s} suíte{"s" if s > 1 else ""}' if s else '') + f', {br(area, 0)} m², lote {c["fr"]} x {c["pr"]} m'
     desc = (f'Casa térrea {"alto padrão" if c.get("ap") else "padrão médio"} de {br(area, 2)} m² para lote de {c["fr"]} x {c["pr"]} m, no padrão da Prefeitura de Rio Verde: '
-            + ', '.join(partes) + '. Cômodos com medida boa e acessível: corredor de 1,20 m, banheiro social de '
+            + ', '.join(partes) + '. Cômodos com medidas confortáveis: corredor de 1,20 m, banheiro social de '
             + (med('Banheiro') or 'tamanho bom') + ', sala de ' + med('Sala de estar e jantar') + ' e cozinha de ' + med('Cozinha') + '. '
-            + 'Muro com portão, calçada com rampa, lixeira e caixa de recarga. Projeto desenhado e conferido pelo gerador da WF Engenharia; '
-            + 'para aprovar na prefeitura, o engenheiro confere com os dados do seu lote.')
+            + 'Muro com portão, calçada com rampa, lixeira e caixa de recarga.'
+            + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. '
+                + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. '
+                + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).')
     return resumo, desc
 
 
@@ -255,7 +259,7 @@ def fazer(c, pw, porta, ordem, so_fotos=False):
     item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'],
             'lote': f'{br(c["fr"])} x {br(c["pr"])} m', 'quartos': c['q'], 'suites': c['s'], 'banheiros': c['s'] + 1,
             'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims,
-            'conteudo': 'Folha A1 da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.',
+            'conteudo': 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.',
             'publicado': True, 'ordem': ordem}
     os.makedirs(ESPERA, exist_ok=True)
     json.dump({'item': item, 'dados': d, 'leitura': c['leitura']}, open(os.path.join(ESPERA, id_ + '.json'), 'w'), ensure_ascii=False)
