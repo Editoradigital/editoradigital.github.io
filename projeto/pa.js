@@ -1116,9 +1116,10 @@ ${baixa}<button class="bt bt-w" data-vcli="1">Ver como o cliente vê</button></s
   // Mesmo aviso nos pedidos e na loja.
   const avisoArt = (arqs, zap, pago) => `<div class="art-av" role="note"><p class="art-t">${IAV}${pago ? 'Você comprou só o projeto.' : 'Você está comprando só o projeto.'}</p><ul>
 <li>${pago ? 'Você recebeu' : 'Recebe na hora, depois do pagamento'}: ${arqs}.</li>
-<li>A ART não está inclusa. Para aprovar na prefeitura, contrate um engenheiro ou arquiteto da sua cidade.</li>
-<li>Precisa de ART? Consulte o Eng. Willian.</li></ul>
-${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Consultar o Eng. Willian no WhatsApp</a>` : ''}</div>`;
+<li>Vai aprovar na prefeitura? Um engenheiro ou arquiteto da sua região confere o projeto no seu lote e assume a obra com a ART.</li>
+<li>Quer que seja o Eng. Willian? Peça um orçamento: ele analisa o seu lote e a sua cidade.</li></ul>
+<p class="art-n">A ART não é vendida separada: ela vem com a análise e a responsabilidade técnica do profissional.</p>
+${zap ? `<a class="bt bt-z bt-w" target="_blank" rel="noopener" href="${esc(zap)}">${IZ}Pedir orçamento ao Eng. Willian</a>` : ''}</div>`;
   const artHtml = (p, c, arqs, pago) => avisoArt(arqs, c?.whatsapp ? zapUrl(c.whatsapp, artTxt(p)) : '', pago);
   function compraHtml(p, c, msg, valor) {
     const zapic = c?.whatsapp ? `<a class="bt bt-z zapic" target="_blank" rel="noopener" aria-label="WhatsApp do engenheiro" href="${esc(zapUrl(c.whatsapp, msg))}">${IZ}</a>` : '<span></span>';
