@@ -6,6 +6,7 @@ RAIZ = os.path.abspath(os.path.join(AQUI, '..', '..'))
 LOJA = os.path.join(RAIZ, 'projeto', 'loja')
 URL = 'https://srupdryynsnkqfgzcnqm.supabase.co/functions/v1/loja-fabrica'
 PRECO = 69700
+CONT_GAL = 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação com o estacionamento, cortes com pé-direito de 6,00 m, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada do galpão. PDF para baixar logo após o pagamento.'
 LOTES = [(10, 25), (12, 30), (10, 30), (12, 25), (10, 20), (15, 30), (12, 35), (11, 25), (9, 25), (15, 25), (20, 30), (8, 25)]
 VARIANTES = [(2, 0, False), (3, 0, False), (2, 1, False), (3, 1, False), (2, 1, True), (3, 1, True), (3, 2, True)]
 
@@ -276,7 +277,7 @@ def fazer(c, pw, porta, ordem, so_fotos=False):
     P = 'projeto/loja/' + id_
     ims = [{'t': t, 'p': f'{P}-{n}.jpg', 'g': f'{P}-{n}.jpg'} for t, n in nomes.items() if t in urls]
     ims += [{'t': f['titulo'].split(' · ')[0], 'p': f'{P}-folha{i}.jpg', 'g': f'{P}-folha{i}-g.jpg'} for i, f in enumerate(o['folhas'], 1)]
-    item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'], 'lote': f"{br(c['fr'])} x {br(c['pr'])} m", 'quartos': c['q'], 'suites': c['s'], 'banheiros': c['s'] + 1, 'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims, 'conteudo': 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.', 'publicado': True, 'ordem': ordem}
+    item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'], 'lote': f"{br(c['fr'])} x {br(c['pr'])} m", 'quartos': c['q'], 'suites': c['s'], 'banheiros': 1 if c.get('gal') else c['s'] + 1, 'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims, 'conteudo': CONT_GAL if c.get('gal') else 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.', 'publicado': True, 'ordem': ordem}
     os.makedirs(ESPERA, exist_ok=True)
     json.dump({'item': item, 'dados': d, 'leitura': c['leitura']}, open(os.path.join(ESPERA, id_ + '.json'), 'w'), ensure_ascii=False)
     print(f'  pronto: {br(area)} m², {len(ims)} imagens')
