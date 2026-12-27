@@ -215,8 +215,8 @@ def publicar_prontos():
 
 def fazer(c, pw, porta, ordem, so_fotos=False):
     id_ = c['id']
-    print(f'== {id_}: {titulo(c)}')
-    d = dados_de(c)
+    print(f"== {id_}: {(c.get('dados') or {}).get('titulo') or titulo(c)}")
+    d = c.get('dados') or dados_de(c)
     o = chamar({'acao': 'testar', 'dados': d, 'leitura': c['leitura'], 'folhas': True, 'geo': True})
     if o.get('error') or o.get('erros'):
         print('  pulei (gerador achou problema):', o.get('error') or o.get('erros'))
@@ -299,7 +299,15 @@ def main():
     feitos = set(chamar({'acao': 'lista'}).get('ids', []))
     if a.refazer:
         i, n = map(int, a.parte.split('/'))
-        fila = [c for c in cat if c['id'] in feitos and (not os.path.exists(os.path.join(LOJA, c['id'] + '-folha1.jpg')))][i::n]
+        ids_cat = {c['id'] for c in cat}
+        # 27/12/2026: casas que estão na loja mas saíram do catálogo (lotes antigos) são refeitas com os dados guardados no servidor
+        fora = sorted(x for x in feitos if x not in ids_cat and not x.endswith('-c') and os.path.exists(os.path.join(LOJA, x + '-3d.json')) and not os.path.exists(os.path.join(LOJA, x + '-folha1.jpg')))
+        extra = []
+        for x in fora[i::n]:
+            r = chamar({'acao': 'ler', 'id': x})
+            if r.get('leitura') and r.get('dados'):
+                extra.append({'id': x, 'leitura': r['leitura'], 'dados': {k: v for k, v in r['dados'].items() if not k.endswith('_antes_galpao')}, 'info': {'area': 0}})
+        fila = [c for c in cat if c['id'] in feitos and (not os.path.exists(os.path.join(LOJA, c['id'] + '-folha1.jpg')))][i::n] + extra
         print(f'sem foto nesta parte: {len(fila)}')
         ruins = []
         if not fila:
