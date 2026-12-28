@@ -471,7 +471,7 @@ function mostra(idx, ets) {
   // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte)
   const dentro = ['piso', 'esquadrias', 'eletrica', 'agua', 'acab'].includes(id);
   if (dentro) { grupos.cobertura.visible = false; grupos.laje.visible = false; }
-  { const tm = grupos._terra.material, vaza = ate <= ORDEM.indexOf('estrutura'); tm.opacity = ate <= ORDEM.indexOf('fundacao') ? 0.4 : 0.55; tm.transparent = vaza; tm.depthWrite = !vaza; tm.needsUpdate = true; } // estacas à mostra até pilares e vigas; da laje em diante a terra fecha e a casa assenta no chão
+  grupos._terra.material.opacity = ate <= ORDEM.indexOf('fundacao') ? 0.4 : 0.55; // 28/12 (Eng. Willian): terra meio transparente em todas as etapas, para ver a fundação
   if (id === 'fundacao') grupos.gabarito.visible = true;
   for (const me2 of grupos._plat || []) me2.material = ate >= ORDEM.indexOf('pintura') ? me2.userData.pint : me2.userData.reb;
   // pilares e vigas: concreto até o reboco, depois rebocados e pintados junto com a parede
