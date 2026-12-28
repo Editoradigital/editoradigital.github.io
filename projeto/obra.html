@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orçamento da obra · Projeto Arquitetônico</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f172a">
+<style>
+:root{--bg:#0b1220;--card:#111a2e;--bd:#24314d;--tx:#e5edf8;--mut:#94a3b8;--az:#3b82f6;--am:#f59e0b;--vd:#22c55e}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:#93c5fd}
+.top{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0f172a;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+.top a.bt{color:var(--tx);text-decoration:none;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-weight:700;font-size:.92rem}
+.top h1{font-size:1.05rem;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cena{position:relative;height:46vh;min-height:280px;background:linear-gradient(#bcd7ef,#e8f1f8)}
+#cena canvas{display:block;width:100%;height:100%;touch-action:none}
+#rot{position:absolute;left:10px;top:10px;background:rgba(15,23,42,.82);color:#fff;border-radius:10px;padding:6px 10px;font-weight:800;font-size:.9rem}
+#carr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#0f172a;font-weight:700}
+.etapas{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0f172a;border-bottom:1px solid var(--bd);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.etapas button{flex:0 0 auto;font:inherit;font-size:.88rem;font-weight:700;color:var(--tx);background:var(--card);border:1.5px solid var(--bd);border-radius:999px;padding:9px 13px;min-height:42px;cursor:pointer;white-space:nowrap}
+.etapas button.feita{border-color:#1e3a8a;color:#bfdbfe}
+.etapas button.on{background:var(--az);border-color:var(--az);color:#fff}
+.etapas .n{display:inline-block;min-width:20px;font-variant-numeric:tabular-nums;opacity:.8}
+main{max-width:980px;margin:0 auto;padding:14px 12px 40px}
+.cx{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:0 0 14px}
+.cx h2{margin:0 0 4px;font-size:1.15rem}.mut{color:var(--mut)}.peq{font-size:.86rem}
+.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.res div{background:#0b1426;border:1px solid var(--bd);border-radius:12px;padding:10px}
+.res b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}.res span{font-size:.78rem;color:var(--mut)}
+.equipe{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.equipe span{background:#0b1426;border:1px solid var(--bd);border-radius:999px;padding:5px 10px;font-size:.85rem;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:700;font-size:.78rem;text-transform:uppercase;letter-spacing:.02em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:800;border-bottom:0}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{font:inherit;font-weight:700;font-size:.88rem;padding:8px 12px;border-radius:10px;border:1.5px solid var(--bd);background:#0b1426;color:var(--tx);cursor:pointer}
+.tabs button.on{background:#1d4ed8;border-color:#1d4ed8}
+.wrap{overflow-x:auto}
+.aviso{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.45);border-radius:12px;padding:10px 12px;font-size:.88rem;line-height:1.5}
+.nav{display:flex;gap:8px;margin:12px 0 0}.nav button{flex:1;font:inherit;font-weight:800;padding:12px;border-radius:12px;border:0;background:var(--az);color:#fff;min-height:48px;cursor:pointer}
+.nav button.sec{background:#1e293b;border:1px solid var(--bd)}
+.nav button:disabled{opacity:.4}
+.adm{border-color:#7c3aed}
+.adm input{width:90px;font:inherit;font-size:.85rem;padding:5px 6px;border-radius:8px;border:1px solid var(--bd);background:#0b1426;color:var(--tx);text-align:right}
+.erro{padding:30px 16px;text-align:center}
+.det{margin:10px 0 0;border:1px solid var(--bd);border-radius:12px;padding:0 10px;background:#0b1426}.det summary{cursor:pointer;font-weight:800;padding:11px 0;color:#bfdbfe;list-style-position:inside}.det[open] summary{border-bottom:1px solid var(--bd)}
+
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="top"><a class="bt" id="voltar" href="./">‹ Voltar</a><h1 id="tit">Orçamento da obra</h1></div>
+<div id="cena"><div id="carr">Montando a obra…</div><div id="rot" hidden></div></div>
+<nav class="etapas" id="etapas" aria-label="Etapas da obra"></nav>
+<main id="main"></main>
+<script type="module">
+// Orçamento da obra por etapa (28/12/2026, Eng. Willian): o cliente vê a casa dele sendo construída em 3D, etapa por etapa
+// (fundação, contrapiso, estrutura, laje, alvenaria, chapisco e reboco, cobertura, pintura, porcelanato, esquadrias, elétrica,
+// água fria, acabamentos, caixa de recarga, muro e portão), com material e mão de obra separados, dias e equipe.
+// Quantidades saem da mesma geometria do 3D (paredes, aberturas e cômodos do gerador). Preços: tabela projetos_orc_precos
+// (o dono atualiza; o robô mensal grava SINAPI-GO e GOINFRA do mês). Sem preço no banco, usa a referência inicial abaixo.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const SB = 'https://srupdryynsnkqfgzcnqm.supabase.co', KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
+const q = new URLSearchParams(location.search), PED = q.get('p') || '', LOJA = q.get('loja') || '';
+const $ = s => document.querySelector(s);
+const brl = v => 'R$ ' + (Math.round(v)).toLocaleString('pt-BR');
+const fmt = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let token = ''; try { token = JSON.parse(localStorage.getItem('sb-srupdryynsnkqfgzcnqm-auth-token') || 'null')?.access_token || ''; } catch (_) { }
+if (PED) $('#voltar').href = './#/p/' + encodeURIComponent(PED); else if (LOJA) $('#voltar').href = './#/loja/' + encodeURIComponent(LOJA);
+
+// ---------- preços de referência (material e mão de obra por unidade, sem BDI) ----------
+// Referência inicial calibrada pelo SINAPI-GO e pelo CUB-GO de 2026 (mão de obra ~ metade do custo). Ficam valendo até
+// o robô mensal gravar no banco os preços do mês da tabela SINAPI-GO e GOINFRA; o dono também pode mudar em "Preços".
+const PADRAO = {
+  gabarito: ['Gabarito de madeira (tábua e pontalete)', 'm', 18, 12],
+  escav: ['Escavação manual de vala', 'm³', 0, 75],
+  estaca: ['Estaca escavada (broca) Ø 25 cm, sem concreto e aço', 'm', 6, 38],
+  concreto: ['Concreto fck 25 MPa, lançado e adensado', 'm³', 560, 125],
+  aco: ['Aço CA-50/60 cortado, dobrado e montado', 'kg', 9.5, 4.5],
+  forma: ['Fôrma de madeira (fazer, montar e desformar)', 'm²', 45, 55],
+  contrapiso: ['Contrapiso de concreto 5 cm sobre lastro', 'm²', 32, 22],
+  laje: ['Laje treliçada com EPS e capa de 4 cm', 'm²', 95, 45],
+  alvenaria: ['Alvenaria de tijolo cerâmico 9 cm', 'm²', 45, 40],
+  chapisco: ['Chapisco', 'm²', 3, 5],
+  reboco: ['Reboco (massa única) 2 cm', 'm²', 14, 22],
+  metalon: ['Estrutura de metalon para telhado', 'm²', 75, 35],
+  sanduiche: ['Telha sanduíche (termoacústica)', 'm²', 120, 25],
+  calha: ['Calha de chapa galvanizada', 'm', 60, 25],
+  rufo: ['Rufo de chapa galvanizada', 'm', 35, 15],
+  massa: ['Massa corrida (paredes internas)', 'm²', 6, 10],
+  pintura: ['Pintura acrílica 2 demãos com selador', 'm²', 9, 14],
+  pintext: ['Textura/pintura externa', 'm²', 12, 16],
+  pintteto: ['Pintura do teto (massa e 2 demãos)', 'm²', 14, 22],
+  porcelanato: ['Porcelanato com argamassa e rejunte', 'm²', 85, 45],
+  rodape: ['Rodapé de porcelanato', 'm', 15, 10],
+  porta: ['Porta de madeira completa (folha, batente, fechadura)', 'un', 750, 150],
+  portaext: ['Porta externa de alumínio/vidro', 'm²', 700, 90],
+  janela: ['Janela de alumínio com vidro', 'm²', 650, 80],
+  pontoel: ['Ponto elétrico (eletroduto, caixa e fio)', 'un', 120, 90],
+  quadro: ['Quadro de distribuição com disjuntores', 'un', 650, 300],
+  padrao: ['Padrão de entrada de energia', 'un', 1800, 600],
+  pontoag: ['Ponto de água fria (tubo e conexões)', 'un', 110, 90],
+  pontoesg: ['Ponto de esgoto (tubo e conexões)', 'un', 90, 70],
+  caixaagua: ['Caixa d\u2019água 1.000 L instalada', 'un', 650, 250],
+  tomada: ['Tomada ou interruptor (acabamento)', 'un', 25, 10],
+  luminaria: ['Luminária/plafon instalado', 'un', 60, 20],
+  vaso: ['Vaso sanitário com caixa acoplada', 'un', 650, 120],
+  lavatorio: ['Lavatório/bancada com torneira e sifão', 'un', 450, 100],
+  chuveiro: ['Chuveiro e registro', 'un', 270, 80],
+  pia: ['Pia de cozinha com torneira', 'un', 600, 120],
+  tanque: ['Tanque com torneira', 'un', 400, 100],
+  recarga: ['Caixa de recarga (escavação, brita e tampa)', 'm³', 450, 350],
+  muro: ['Muro de bloco com reboco e pintura (h 2,20 m)', 'm²', 95, 70],
+  portaocarro: ['Portão de garagem de aço', 'm²', 600, 150],
+  portaosocial: ['Portão social de aço', 'un', 1500, 300],
+};
+const DIARIA = { pedreiro: 216, servente: 160, armador: 216, carpinteiro: 216, eletricista: 230, encanador: 230, pintor: 210, serralheiro: 230, azulejista: 230 };
+let PRECOS = {}, REF = 'referência inicial (SINAPI-GO e CUB-GO 2026)';
+async function carregaPrecos() {
+  for (const k in PADRAO) PRECOS[k] = { nome: PADRAO[k][0], un: PADRAO[k][1], mat: PADRAO[k][2], mo: PADRAO[k][3], fonte: '' };
+  try {
+    const r = await fetch(`${SB}/rest/v1/projetos_orc_precos?select=chave,nome,un,mat,mo,fonte,ref`, { headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY) } });
+    if (r.ok) { const d = await r.json(); for (const x of d) { PRECOS[x.chave] = { nome: x.nome || PRECOS[x.chave]?.nome, un: x.un || PRECOS[x.chave]?.un, mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; if (x.ref) REF = x.ref; } }
+  } catch (_) { }
+}
+
+// ---------- geometria ----------
+async function carregaGeo() {
+  if (LOJA) { const r = await fetch(`loja/${encodeURIComponent(LOJA)}-3d.json?v=1`); if (!r.ok) throw new Error('Projeto não encontrado.'); return { geo: await r.json() }; }
+  if (!PED) throw new Error('Abra o orçamento pela página do seu projeto.');
+  if (!token) throw new Error('Entre na sua conta para ver o orçamento do seu projeto.');
+  const r = await fetch(`${SB}/functions/v1/passeio-3d`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ pedido: PED }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok || !d.geo) throw new Error(d.error || 'Não consegui abrir agora.'); return d;
+}
+
+// ---------- quantidades ----------
+function medir(g) {
+  const PD = +g.PD || 2.8, rooms = g.rooms || [], ops = g.ops || [];
+  const area = r => Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0));
+  const coberto = rooms.filter(r => !r.jardim && r.tipo !== 'externo');
+  const fechado = coberto.filter(r => !r.aberto);
+  const Apiso = coberto.reduce((s, r) => s + area(r), 0), Alaje = fechado.reduce((s, r) => s + area(r), 0);
+  // paredes: junta os pedaços da mesma linha (portas viram vão) para achar os pilares
+  const segs = (g.paredes || []).map(p => ({ o: p.o, at: +p.at, a: Math.min(p.a, p.b), b: Math.max(p.a, p.b), fora: !!p.fora }));
+  const Lpar = segs.reduce((s, p) => s + (p.b - p.a), 0);
+  const linhas = [];
+  for (const s of [...segs].sort((x, y) => x.o.localeCompare(y.o) || x.at - y.at || x.a - y.a)) {
+    const l = linhas.find(l => l.o === s.o && Math.abs(l.at - s.at) < 0.05 && s.a <= l.b + 1.3);
+    if (l) { l.b = Math.max(l.b, s.b); l.fora = l.fora || s.fora; } else linhas.push({ ...s });
+  }
+  const Lbase = linhas.reduce((s, l) => s + (l.b - l.a), 0);
+  const pts = [];
+  const poe = (x, y) => { if (!pts.some(p => Math.hypot(p[0] - x, p[1] - y) < 0.6)) pts.push([x, y]); };
+  for (const l of linhas) {
+    const n = Math.max(1, Math.ceil((l.b - l.a) / 4)); // pilar nas pontas e a cada 4 m no máximo
+    for (let i = 0; i <= n; i++) { const t = l.a + (l.b - l.a) * i / n; l.o === 'h' ? poe(t, l.at) : poe(l.at, t); }
+  }
+  for (const a of linhas) for (const b of linhas) if (a.o === 'h' && b.o === 'v' && b.at >= a.a - 0.05 && b.at <= a.b + 0.05 && a.at >= b.a - 0.05 && a.at <= b.b + 0.05) poe(b.at, a.at);
+  const portas = ops.filter(o => o.t === 'P'), janelas = ops.filter(o => o.t !== 'P');
+  const portasInt = portas.filter(o => !o.ent && !o.vidro), portasExt = portas.filter(o => o.ent || o.vidro);
+  const Ajan = janelas.reduce((s, o) => s + o.w * (o.h ? (o.h - (o.pe ?? 1.1)) : 1.0), 0);
+  const Aport = portas.reduce((s, o) => s + o.w * 2.1, 0);
+  const Aalv = Math.max(0, Lpar * PD - Ajan);
+  const Lext = segs.filter(s => s.fora).reduce((s, p) => s + (p.b - p.a), 0), Lint = Lpar - Lext;
+  const Arebint = Math.max(0, (Lint * 2 + Lext) * PD - Ajan - Aport * 1.5), Arebext = Math.max(0, Lext * PD - Ajan * 0.5);
+  const W = +g.W, C = +g.C, perim = 2 * (W + C);
+  const nB = rooms.filter(r => r.tipo === 'banheiro').length, nCoz = rooms.filter(r => r.tipo === 'cozinha' || r.tipo === 'area_gourmet').length;
+  const nLav = rooms.filter(r => r.tipo === 'lavanderia').length;
+  const pontosEl = Math.round(coberto.reduce((s, r) => s + 2 + area(r) / 5, 0)), luzes = coberto.length + Math.round(Apiso / 25);
+  const pontosAg = nB * 3 + nCoz * 1 + nLav * 2 + 1, pontosEsg = nB * 3 + nCoz + nLav;
+  const lote = g.lote || { fr: W + 3, prof: C + 10 };
+  const prof = Apiso > 150 ? 2.0 : 1.5;
+  return { PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
+}
+
+// ---------- orçamento por etapa ----------
+function orcar(m) {
+  const P = PRECOS, E = [];
+  const it = (k, qt, nome) => ({ k, nome: nome || P[k].nome, un: P[k].un, q: qt, mat: qt * P[k].mat, mo: qt * P[k].mo });
+  const nP = m.pts.length, vEst = Math.PI * 0.125 ** 2 * m.prof * nP, vBloco = 0.5 * 0.5 * 0.4 * nP, vBald = 0.15 * 0.3 * m.Lbase;
+  const kgFund = nP * (4 * 0.395 * (m.prof + 0.5) + 3) + m.Lbase * 2.4 + nP * 4 * 0.617 * 1.6;
+  E.push({ id: 'fundacao', nome: 'Fundação', eq: { pedreiro: 1, servente: 2, armador: 1 }, info: `${nP} estacas de ${fmt(m.prof, 1)} m (solo bom), ${nP} blocos, ${fmt(m.Lbase, 1)} m de viga baldrame e ${nP} arranques`, itens: [
+    it('gabarito', 2 * (m.W + 2 + m.C + 2)), it('estaca', nP * m.prof, `Estacas Ø 25 cm × ${fmt(m.prof, 1)} m (${nP} un)`), it('escav', nP * 0.6 * 0.6 * 0.5 + m.Lbase * 0.35 * 0.4, 'Escavação dos blocos e das valas do baldrame'),
+    it('concreto', vEst + vBloco + vBald, 'Concreto das estacas, blocos e baldrame'), it('aco', kgFund, 'Aço das estacas, blocos, baldrame e arranques'), it('forma', 2 * 0.3 * m.Lbase + nP * 4 * 0.5 * 0.4, 'Fôrmas do baldrame e dos blocos')] });
+  E.push({ id: 'contrapiso', nome: 'Contrapiso', eq: { pedreiro: 1, servente: 2 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('contrapiso', m.Apiso)] });
+  const vPil = 0.15 * 0.3 * m.PD * nP, vVig = 0.15 * 0.3 * m.Lbase;
+  E.push({ id: 'estrutura', nome: 'Pilares e vigas', eq: { pedreiro: 1, servente: 1, armador: 1, carpinteiro: 1 }, info: `${nP} pilares de ${fmt(m.PD, 1)} m e ${fmt(m.Lbase, 1)} m de viga`, itens: [
+    it('concreto', vPil + vVig, 'Concreto dos pilares e vigas'), it('aco', (vPil + vVig) * 100, 'Aço dos pilares e vigas'), it('forma', nP * m.PD * 0.9 + m.Lbase * 0.75, 'Fôrmas dos pilares e vigas')] });
+  E.push({ id: 'laje', nome: 'Laje', eq: { pedreiro: 1, servente: 2, armador: 1 }, info: `${fmt(m.Alaje, 1)} m² de laje`, itens: [it('laje', m.Alaje)] });
+  E.push({ id: 'alvenaria', nome: 'Alvenaria', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(m.Aalv, 1)} m² de parede`, itens: [it('alvenaria', m.Aalv)] });
+  const Areb = m.Arebint + m.Arebext;
+  E.push({ id: 'reboco', nome: 'Chapisco e reboco', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(Areb, 1)} m² (dentro e fora)`, itens: [it('chapisco', Areb), it('reboco', Areb)] });
+  const Atel = (m.W + 0.6) * (m.C + 0.6) * 1.05;
+  E.push({ id: 'cobertura', nome: 'Cobertura', eq: { serralheiro: 1, servente: 1 }, info: `${fmt(Atel, 1)} m² de telha sanduíche sobre metalon`, itens: [it('metalon', Atel), it('sanduiche', Atel), it('calha', m.C + 0.6), it('rufo', m.perim)] });
+  E.push({ id: 'pintura', nome: 'Pintura', eq: { pintor: 2, servente: 1 }, info: 'paredes por dentro e por fora e o teto da laje', itens: [it('massa', m.Arebint), it('pintura', m.Arebint), it('pintext', m.Arebext), it('pintteto', m.Alaje)] });
+  E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('porcelanato', m.Apiso * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
+  const Ajan = m.janelas.reduce((s, o) => s + o.w * 1.2, 0), Apext = m.portasExt.reduce((s, o) => s + o.w * 2.1, 0);
+  E.push({ id: 'esquadrias', nome: 'Portas e janelas', eq: { carpinteiro: 1, servente: 1 }, info: `${m.portasInt.length} portas internas, ${m.portasExt.length} externas e ${m.janelas.length} janelas`, itens: [it('porta', m.portasInt.length), it('portaext', Apext), it('janela', Ajan)] });
+  E.push({ id: 'eletrica', nome: 'Elétrica', eq: { eletricista: 1, servente: 1 }, info: `${m.pontosEl} pontos`, itens: [it('padrao', 1), it('quadro', 1), it('pontoel', m.pontosEl)] });
+  E.push({ id: 'agua', nome: 'Água fria e esgoto', eq: { encanador: 1, servente: 1 }, info: `${m.pontosAg} pontos de água e ${m.pontosEsg} de esgoto`, itens: [it('caixaagua', 1), it('pontoag', m.pontosAg), it('pontoesg', m.pontosEsg)] });
+  E.push({ id: 'acab', nome: 'Acabamentos', eq: { eletricista: 1, encanador: 1 }, info: 'tomadas, luminárias, louças, torneiras, registros e chuveiros', itens: [
+    it('tomada', m.pontosEl), it('luminaria', m.luzes), it('vaso', m.nB), it('lavatorio', m.nB), it('chuveiro', m.nB), it('pia', m.nCoz), it('tanque', Math.max(1, m.nLav))] });
+  const vRec = Math.max(1, Math.ceil(m.Apiso / 200));
+  E.push({ id: 'recarga', nome: 'Caixa de recarga', eq: { pedreiro: 1, servente: 1 }, info: `${vRec} m³ (1 m³ a cada 200 m², Rio Verde)`, itens: [it('recarga', vRec)] });
+  const fr = +m.lote.fr, pr = +m.lote.prof, Lmuro = Math.max(0, 2 * pr + fr - 4.0);
+  E.push({ id: 'muro', nome: 'Muro e portão', eq: { pedreiro: 1, servente: 2, serralheiro: 1 }, info: `${fmt(Lmuro, 1)} m de muro com 2,20 m, portão da garagem e portão social`, itens: [it('muro', Lmuro * 2.2), it('portaocarro', 2.6 * 2.2), it('portaosocial', 1)] });
+    for (const e of E) { const r = insumos(e, m); e.ins = r.ins; e.ferr = r.ferr; }
+  for (const e of E) {
+    e.mat = e.itens.reduce((s, i) => s + i.mat, 0); e.mo = e.itens.reduce((s, i) => s + i.mo, 0);
+    const dia = Object.entries(e.eq).reduce((s, [f, n]) => s + n * (DIARIA[f] || 200), 0);
+    e.dias = Math.max(1, Math.ceil(e.mo / dia));
+    e.eqp = e.ferr.reduce((s, f) => s + f.q * (f.dia ? e.dias : 1) * f.p, 0);
+  }
+  return E;
+}
+// quantitativo de materiais (insumos) e ferramentas de cada etapa, pelos consumos usuais de obra
+function insumos(e, m) {
+  const Q = k => e.itens.filter(i => i.k === k).reduce((a, i) => a + i.q, 0), ins = [], ferr = [];
+  const add = (n, q, un) => { if (q > 0.0001) { const x = ins.find(i => i.n === n && i.un === un); x ? (x.q += q) : ins.push({ n, q, un }); } };
+  const F = (n, q, un, p, dia = true) => { if (q > 0) ferr.push({ n, q, un, p, dia }); };
+  const conc = v => { add('Cimento CP-II (saco 50 kg)', v * 7, 'sc'); add('Areia média', v * 0.6, 'm³'); add('Brita 1', v * 0.8, 'm³'); };
+  const arg = (v, cal = true) => { add('Cimento CP-II (saco 50 kg)', v * 4.5, 'sc'); if (cal) add('Cal hidratada (saco 20 kg)', v * 7, 'sc'); add('Areia média', v * 1.15, 'm³'); };
+  const forma = a => { add('Tábua de pinus 1" x 30 cm', a * 1.15, 'm²'); add('Sarrafo 2,5 x 7 cm', a * 2, 'm'); add('Prego 17x27', a * 0.3, 'kg'); add('Desmoldante', a * 0.05, 'L'); };
+  const aco = (kg, bit) => { for (const [b, f] of bit) add(`Aço CA-${b === '5.0' ? 60 : 50} Ø ${b.replace('.', ',')} mm (barra 12 m)`, kg * f, 'kg'); add('Arame recozido nº 18', kg * 0.02, 'kg'); };
+  const id = e.id;
+  if (id === 'fundacao') {
+    const g = Q('gabarito'); add('Tábua de pinus 1" x 20 cm', g, 'm'); add('Pontalete 7,5 x 7,5 cm', g * 0.7, 'm'); add('Prego 18x30', g * 0.06, 'kg'); add('Linha de náilon', g * 3, 'm');
+    conc(Q('concreto')); aco(Q('aco'), [['10.0', 0.3], ['8.0', 0.55], ['5.0', 0.15]]); forma(Q('forma')); add('Lona plástica preta', m.Lbase * 0.5, 'm²');
+    F('Trado manual / cavadeira articulada', 2, 'un', 12); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Nível a laser (aluguel)', 1, 'un', 45); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); F('Serra circular de bancada', 1, 'un', 35);
+  } else if (id === 'contrapiso') { conc(Q('contrapiso') * 0.055); add('Lona plástica preta', Q('contrapiso'), 'm²'); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Régua de alumínio e desempenadeira', 1, 'jogo', 8); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); }
+  else if (id === 'estrutura') { conc(Q('concreto')); aco(Q('aco'), [['10.0', 0.6], ['5.0', 0.4]]); forma(Q('forma')); add('Espaçador plástico', m.pts.length * 12, 'un'); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Serra circular de bancada', 1, 'un', 35); }
+  else if (id === 'laje') { const a = Q('laje'); add('Vigota treliçada', a * 2.4, 'm'); add('EPS para laje (bloco)', a * 2.2, 'un'); conc(a * 0.065); add('Aço CA-60 Ø 5,0 mm (barra 12 m)', a * 1.6, 'kg'); add('Arame recozido nº 18', a * 0.03, 'kg');
+    F('Escora metálica (aluguel)', Math.ceil(a / 1.2), 'un', 0.35); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Guincho de coluna (aluguel)', 1, 'un', 60); }
+  else if (id === 'alvenaria') { const a = Q('alvenaria'); add('Tijolo cerâmico 9 x 19 x 19 cm (8 furos)', a * 25 * 1.05, 'un'); arg(a * 0.012); add('Tela de amarração (ferro-cabelo)', a * 0.4, 'un');
+    F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 2, 'jogo', 15); F('Nível a laser (aluguel)', 1, 'un', 45); }
+  else if (id === 'reboco') { const a = Q('reboco'); add('Cimento CP-II (saco 50 kg)', a * 0.05, 'sc'); add('Areia grossa', a * 0.006, 'm³'); arg(a * 0.022); add('Aditivo plastificante', a * 0.02, 'L');
+    F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Régua de alumínio e desempenadeira', 2, 'jogo', 8); }
+  else if (id === 'cobertura') { const a = Q('sanduiche'); add('Tubo de metalon 50 x 30 mm (chapa 18)', a * 1.6, 'm'); add('Telha sanduíche 30 mm', a, 'm²'); add('Parafuso autobrocante com vedação', a * 4, 'un'); add('Calha galvanizada', Q('calha'), 'm'); add('Rufo galvanizado', Q('rufo'), 'm'); add('Selante PU (tubo)', Math.ceil((Q('calha') + Q('rufo')) / 6), 'un'); add('Eletrodo de solda (kg)', a * 0.05, 'kg'); add('Fundo antiferrugem', a * 0.06, 'L');
+    F('Máquina de solda inversora (aluguel)', 1, 'un', 45); F('Esmerilhadeira e discos', 1, 'jogo', 15); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Furadeira/parafusadeira', 1, 'un', 15); }
+  else if (id === 'pintura') { const ai = Q('pintura'), ae = Q('pintext'), at = Q('pintteto'); add('Massa corrida PVA (lata 25 kg)', (Q('massa') + at) * 0.5 / 25, 'lata'); add('Selador acrílico (lata 18 L)', (ai + ae + at) * 0.1 / 18, 'lata'); add('Tinta acrílica interna (lata 18 L)', (ai + at) * 0.25 / 18, 'lata'); add('Textura/tinta externa (lata 18 L)', ae * 0.3 / 18, 'lata'); add('Lixa 150', (ai + at) * 0.15, 'un'); add('Fita crepe e lona', Math.ceil(m.Apiso / 20), 'kit');
+    F('Rolo, bandeja, pincel e espátula', 2, 'jogo', 10); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Escada de alumínio', 1, 'un', 8); }
+  else if (id === 'piso') { const a = Q('porcelanato'); add('Porcelanato 60 x 60 cm', a, 'm²'); add('Argamassa AC-III (saco 20 kg)', a * 5 / 20, 'sc'); add('Rejunte (kg)', a * 0.3, 'kg'); add('Espaçador/nivelador de piso', a * 10, 'un'); add('Rodapé de porcelanato', Q('rodape'), 'm');
+    F('Cortador de piso e serra mármore', 1, 'jogo', 25); F('Misturador de argamassa', 1, 'un', 20); F('Desempenadeira dentada e martelo de borracha', 1, 'jogo', 8); }
+  else if (id === 'esquadrias') { add('Porta de madeira com batente e fechadura', Q('porta'), 'un'); add('Porta externa de alumínio/vidro', Q('portaext'), 'm²'); add('Janela de alumínio com vidro', Q('janela'), 'm²'); add('Espuma expansiva (tubo)', Math.ceil((m.portasInt.length + m.janelas.length) / 3), 'un'); add('Silicone (tubo)', Math.ceil(m.janelas.length / 2), 'un');
+    F('Furadeira/parafusadeira', 1, 'un', 15); F('Nível e esquadro', 1, 'jogo', 5); }
+  else if (id === 'eletrica') { const n = Q('pontoel'), circ = Math.ceil(n / 8) + 3; add('Eletroduto corrugado 25 mm', n * 4, 'm'); add('Cabo flexível 2,5 mm²', n * 12, 'm'); add('Cabo flexível 4 a 6 mm² (chuveiros)', m.nB * 25, 'm'); add('Caixa 4x2 / 4x4', n, 'un'); add('Disjuntor', circ, 'un'); add('Quadro de distribuição', 1, 'un'); add('Padrão de entrada (poste, caixa, medidor)', 1, 'kit'); add('Haste de aterramento', 1, 'un'); add('Fita isolante', Math.ceil(n / 15), 'rolo');
+    F('Furadeira, serra copo e rasgador', 1, 'jogo', 20); F('Passa-fio e alicates', 1, 'jogo', 5); F('Escada de alumínio', 1, 'un', 8); }
+  else if (id === 'agua') { add('Tubo PVC soldável 25 mm (barra 6 m)', Q('pontoag') * 3.5 / 6, 'barra'); add('Conexões PVC 25 mm (joelho, tê, luva)', Q('pontoag') * 4, 'un'); add('Registro de gaveta', m.nB + 2, 'un'); add('Tubo esgoto 100 mm (barra 6 m)', Q('pontoesg') * 1.5 / 6, 'barra'); add('Tubo esgoto 40 mm (barra 6 m)', Q('pontoesg') * 2 / 6, 'barra'); add('Conexões de esgoto', Q('pontoesg') * 3, 'un'); add('Caixa sifonada e ralo', m.nB + m.nLav, 'un'); add('Caixa d’água 1.000 L', 1, 'un'); add('Adesivo PVC e lixa', Math.ceil(Q('pontoag') / 6), 'kit');
+    F('Serra, lima e chave de cano', 1, 'jogo', 8); F('Furadeira e rasgador de parede', 1, 'jogo', 20); }
+  else if (id === 'acab') { add('Tomada/interruptor com placa', Q('tomada'), 'un'); add('Luminária/plafon LED', Q('luminaria'), 'un'); add('Vaso sanitário com caixa acoplada', Q('vaso'), 'un'); add('Lavatório/bancada com torneira e sifão', Q('lavatorio'), 'un'); add('Chuveiro e acabamento de registro', Q('chuveiro'), 'un'); add('Pia de cozinha com torneira', Q('pia'), 'un'); add('Tanque com torneira', Q('tanque'), 'un'); add('Engate flexível e veda-rosca', Q('vaso') + Q('lavatorio') + Q('pia') + Q('tanque'), 'un');
+    F('Furadeira e jogo de chaves', 1, 'jogo', 10); }
+  else if (id === 'recarga') { const v = Q('recarga'); add('Brita 2', v * 1.1, 'm³'); add('Manta geotêxtil', v * 6, 'm²'); add('Tampa de concreto', 1, 'un');
+    F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); }
+  else if (id === 'muro') { const a = Q('muro'); add('Bloco de concreto 14 x 19 x 39 cm', a * 12.5 * 1.05, 'un'); arg(a * 0.015); add('Aço CA-50 Ø 8,0 mm (barra 12 m)', a * 1.2, 'kg'); conc(a * 0.03); add('Cimento CP-II (saco 50 kg)', a * 0.2, 'sc'); add('Textura/tinta externa (lata 18 L)', a * 2 * 0.3 / 18, 'lata'); add('Portão de garagem de aço', Q('portaocarro'), 'm²'); add('Portão social de aço', Q('portaosocial'), 'un');
+    F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Andaime metálico (aluguel)', 10, 'peça', 1.2); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); }
+  return { ins, ferr };
+}
+
+// ---------- cena 3D ----------
+let ren, cam, cena, ctl, grupos = {}, alvo = 0, animando = [];
+function iniciaCena(g, m) {
+  const box = $('#cena'); ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+  ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(box.clientWidth, box.clientHeight); ren.shadowMap.enabled = true;
+  box.appendChild(ren.domElement); $('#carr').remove();
+  cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaf4, 40, 120);
+  cam = new THREE.PerspectiveCamera(45, box.clientWidth / box.clientHeight, 0.1, 400);
+  const cx = m.W / 2, cz = m.C / 2;
+  cam.position.set(cx + m.W * 1.1 + 6, Math.max(m.W, m.C) * 0.9 + 4, cz + m.C * 0.9 + 6);
+  ctl = new OrbitControls(cam, ren.domElement); ctl.target.set(cx, 0.6, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.49; ctl.update();
+  cena.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.1));
+  const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(cx - 15, 25, cz - 10); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
+  Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); sol.target.position.set(cx, 0, cz); cena.add(sol, sol.target);
+  // terreno (o lote) e o chão em volta
+  const ox = -(+g.casa?.x0 || 0), oz = -(+g.casa?.y0 || 0), fr = +g.lote?.fr || m.W + 3, pr = +g.lote?.prof || m.C + 10;
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: 0x9db382 })); chao.rotation.x = -Math.PI / 2; chao.position.y = -0.02; chao.receiveShadow = true; cena.add(chao);
+  const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0xb58a5e, transparent: true, opacity: 1 }));
+  terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; cena.add(terra); grupos._terra = terra;
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+  const mats = { conc: M(0xb9b9b4), concN: M(0x9c9c97), aco: M(0x4b5563, { metalness: 0.6, roughness: 0.4 }), mad: M(0xc08a4e), tij: M(0xb5562f), cinza: M(0xa8a29e), reb: M(0xd6d3cc), pint: M(0xf3efe6), ext: M(0xece7dc), metal: M(0x6b7280, { metalness: 0.5, roughness: 0.4 }), telha: M(0xe5e7eb, { metalness: 0.2, roughness: 0.5 }), piso: M(0xe7e2d8, { roughness: 0.35 }), vidro: new THREE.MeshPhysicalMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.45, roughness: 0.05 }), esq: M(0x1f2937, { metalness: 0.4 }), porta: M(0x8b5a2b), el: M(0xf97316), ag: M(0x2563eb), esg: M(0x9ca3af), louca: M(0xffffff, { roughness: 0.2 }), muro: M(0xe2ddd2), portao: M(0x111827, { metalness: 0.5 }), brita: M(0x8c8c8c) };
+  const G = id => { const gr = new THREE.Group(); gr.visible = false; gr.userData.id = id; cena.add(gr); grupos[id] = gr; return gr; };
+  const caixa = (gr, mat, x0, y0, z0, x1, y1, z1) => { const me = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.01, x1 - x0), Math.max(0.01, y1 - y0), Math.max(0.01, z1 - z0)), mat); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); me.castShadow = me.receiveShadow = true; gr.add(me); return me; };
+  const barra = (gr, mat, x, z, y0, y1, r = 0.012) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 6), mat); me.position.set(x, (y0 + y1) / 2, z); gr.add(me); return me; };
+  const tubo = (gr, mat, a, b, r = 0.02) => { const v = new THREE.Vector3().subVectors(b, a), me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 6), mat); me.position.copy(a).addScaledVector(v, 0.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); gr.add(me); return me; };
+  const PD = m.PD, t = 0.15;
+  const linhaBox = (gr, mat, l, y0, y1, esp = t) => l.o === 'h' ? caixa(gr, mat, l.a, y0, l.at - esp / 2, l.b, y1, l.at + esp / 2) : caixa(gr, mat, l.at - esp / 2, y0, l.a, l.at + esp / 2, y1, l.b);
+  // gabarito
+  let gr = G('gabarito');
+  const gx0 = -1, gz0 = -1, gx1 = m.W + 1, gz1 = m.C + 1;
+  for (const [a, b] of [[[gx0, gz0], [gx1, gz0]], [[gx1, gz0], [gx1, gz1]], [[gx1, gz1], [gx0, gz1]], [[gx0, gz1], [gx0, gz0]]]) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 1.5);
+    for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; caixa(gr, mats.mad, x - 0.04, 0, z - 0.04, x + 0.04, 0.8, z + 0.04); }
+    a[0] === b[0] ? caixa(gr, mats.mad, a[0] - 0.012, 0.62, Math.min(a[1], b[1]), a[0] + 0.012, 0.77, Math.max(a[1], b[1])) : caixa(gr, mats.mad, Math.min(a[0], b[0]), 0.62, a[1] - 0.012, Math.max(a[0], b[0]), 0.77, a[1] + 0.012);
+  }
+  // fundação: estacas (abaixo do chão), blocos, baldrame e arranques
+  gr = G('fundacao');
+  for (const [x, z] of m.pts) {
+    const e = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, m.prof, 16), mats.concN); e.position.set(x, -0.4 - m.prof / 2, z); e.castShadow = true; gr.add(e);
+    caixa(gr, mats.conc, x - 0.25, -0.4, z - 0.25, x + 0.25, 0, z + 0.25);
+    for (const [dx, dz] of [[-0.05, -0.1], [0.05, -0.1], [-0.05, 0.1], [0.05, 0.1]]) barra(gr, mats.aco, x + dx, z + dz, 0, 1.0, 0.01);
+  }
+  for (const l of m.linhas) linhaBox(gr, mats.conc, l, -0.3, 0.02);
+  // contrapiso (o concreto se espalha)
+  gr = G('contrapiso');
+  for (const r of m.coberto) caixa(gr, mats.cinza, r.x0, 0.02, r.y0, r.x1, 0.07, r.y1);
+  // pilares e vigas
+  gr = G('estrutura');
+  for (const [x, z] of m.pts) caixa(gr, mats.conc, x - 0.09, 0.07, z - 0.09, x + 0.09, PD, z + 0.09);
+  for (const l of m.linhas) linhaBox(gr, mats.conc, l, PD - 0.3, PD);
+  // laje
+  gr = G('laje');
+  for (const r of m.fechado) caixa(gr, mats.concN, r.x0 - 0.05, PD, r.y0 - 0.05, r.x1 + 0.05, PD + 0.12, r.y1 + 0.05);
+  // alvenaria (sobe as paredes; deixa os vãos das janelas com peitoril e verga)
+  const paredes = (mat, id, esp = 0.14) => {
+    const g2 = G(id);
+    for (const s of (g.paredes || [])) {
+      const a = Math.min(s.a, s.b), b = Math.max(s.a, s.b);
+      const vaos = (g.ops || []).filter(o => o.t !== 'P' && o.o === s.o && Math.abs(o.at - s.at) < 0.1 && o.a < b && o.a + o.w > a).map(o => [Math.max(a, o.a), Math.min(b, o.a + o.w), o.pe ?? 1.1, o.h ?? 2.1]).sort((x, y) => x[0] - y[0]);
+      let p = a; const l = { o: s.o, at: s.at };
+      for (const [v0, v1, pe, h] of vaos) { if (v0 > p) linhaBox(g2, mat, { ...l, a: p, b: v0 }, 0.07, PD - 0.3, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, 0.07, pe, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, h, PD - 0.3, esp); p = v1; }
+      if (b > p) linhaBox(g2, mat, { ...l, a: p, b }, 0.07, PD - 0.3, esp);
+    }
+    // portas: verga em cima do vão
+    for (const o of (g.ops || []).filter(o => o.t === 'P')) linhaBox(g2, mat, { o: o.o, at: o.at, a: o.a, b: o.a + o.w }, 2.1, PD - 0.3, esp);
+    return g2;
+  };
+  paredes(mats.tij, 'alvenaria'); paredes(mats.reb, 'reboco', 0.17); paredes(mats.pint, 'pintura', 0.175);
+  // platibanda junto da cobertura
+  gr = G('cobertura');
+  const Hp = Math.max(PD + 0.9, +g.Hp || PD + 1.2);
+  for (const l of m.linhas.filter(l => l.fora)) linhaBox(gr, mats.ext, l, PD + 0.12, Hp, 0.15);
+  const nT = Math.ceil(m.W / 1.0);
+  for (let i = 0; i <= nT; i++) { const x = 0.1 + ((m.W - 0.2) * i) / nT; caixa(gr, mats.metal, x - 0.025, PD + 0.4, 0.1, x + 0.025, PD + 0.5, m.C - 0.1); }
+  caixa(gr, mats.telha, 0.05, PD + 0.5, 0.05, m.W - 0.05, PD + 0.55, m.C - 0.05);
+  caixa(gr, mats.metal, 0, PD + 0.35, m.C - 0.2, m.W, PD + 0.45, m.C - 0.05);
+  // piso
+  gr = G('piso');
+  const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#c9c2b4'; c.lineWidth = 2; c.strokeRect(0, 0, 128, 128); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; })();
+  for (const r of m.coberto) { const tx = tex.clone(); tx.repeat.set((r.x1 - r.x0) / 0.9, (r.y1 - r.y0) / 0.9); tx.needsUpdate = true; caixa(gr, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.3 }), r.x0, 0.07, r.y0, r.x1, 0.09, r.y1); }
+  // esquadrias
+  gr = G('esquadrias');
+  for (const o of (g.ops || [])) {
+    const L = { o: o.o, at: o.at, a: o.a, b: o.a + o.w };
+    if (o.t === 'P') linhaBox(gr, o.vidro ? mats.vidro : mats.porta, L, 0.09, 2.1, 0.05);
+    else { linhaBox(gr, mats.vidro, L, o.pe ?? 1.1, o.h ?? 2.1, 0.03); linhaBox(gr, mats.esq, L, (o.pe ?? 1.1), (o.pe ?? 1.1) + 0.04, 0.06); linhaBox(gr, mats.esq, L, (o.h ?? 2.1) - 0.04, o.h ?? 2.1, 0.06); }
+  }
+  // elétrica e água: tubos saindo do quadro / da caixa d'água para os cômodos
+  gr = G('eletrica'); const q0 = new THREE.Vector3(0.3, 1.5, 0.3);
+  for (const r of m.coberto) { const c = new THREE.Vector3((r.x0 + r.x1) / 2, PD - 0.05, (r.y0 + r.y1) / 2); tubo(gr, mats.el, q0, new THREE.Vector3(q0.x, PD - 0.05, q0.z), 0.015); tubo(gr, mats.el, new THREE.Vector3(q0.x, PD - 0.05, q0.z), c, 0.015); tubo(gr, mats.el, c, new THREE.Vector3(c.x, 0.4, c.z), 0.012); }
+  caixa(gr, mats.esq, 0.15, 1.2, 0.2, 0.3, 1.8, 0.5);
+  gr = G('agua'); const cxa = new THREE.Vector3(m.W * 0.5, PD + 0.6, m.C * 0.5);
+  const cil = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.55, 0.8, 20), mats.ag); cil.position.copy(cxa).add(new THREE.Vector3(0, 0.25, 0)); gr.add(cil);
+  for (const r of m.rooms.filter(r => ['banheiro', 'cozinha', 'lavanderia', 'area_gourmet'].includes(r.tipo))) { const c = new THREE.Vector3((r.x0 + r.x1) / 2, PD - 0.1, (r.y0 + r.y1) / 2); tubo(gr, mats.ag, cxa, c, 0.02); tubo(gr, mats.ag, c, new THREE.Vector3(c.x, 0.6, c.z), 0.02); tubo(gr, mats.esg, new THREE.Vector3(c.x, 0.03, c.z), new THREE.Vector3(c.x, 0.03, m.C + 1.5), 0.04); }
+  // acabamentos: louças e metais
+  gr = G('acab');
+  for (const r of m.rooms) {
+    const cx2 = (r.x0 + r.x1) / 2, cz2 = (r.y0 + r.y1) / 2;
+    if (r.tipo === 'banheiro') { caixa(gr, mats.louca, r.x0 + 0.15, 0.09, cz2 - 0.2, r.x0 + 0.75, 0.5, cz2 + 0.2); caixa(gr, mats.louca, r.x1 - 0.55, 0.8, r.y0 + 0.1, r.x1 - 0.1, 0.9, r.y0 + 0.6); barra(gr, mats.metal, r.x1 - 0.3, r.y1 - 0.3, 0.09, 2.1, 0.015); }
+    if (r.tipo === 'cozinha' || r.tipo === 'area_gourmet') caixa(gr, mats.louca, r.x0 + 0.1, 0.85, cz2 - 0.8, r.x0 + 0.7, 0.92, cz2 + 0.8);
+    if (r.tipo === 'lavanderia') caixa(gr, mats.louca, r.x0 + 0.1, 0.6, r.y0 + 0.1, r.x0 + 0.7, 0.9, r.y0 + 0.7);
+    if (!r.aberto) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16), mats.louca); pl.position.set(cx2, PD - 0.03, cz2); gr.add(pl); }
+  }
+  // caixa de recarga (na frente, dentro do lote)
+  gr = G('recarga'); caixa(gr, mats.brita, m.W * 0.25, -0.6, -2.4, m.W * 0.25 + 1.2, 0.02, -1.4); caixa(gr, mats.conc, m.W * 0.25 - 0.05, 0.02, -2.45, m.W * 0.25 + 1.25, 0.08, -1.35);
+  // muro e portão (divisas do lote)
+  gr = G('muro'); const x0 = ox, z0 = oz, x1 = ox + fr, z1 = oz + pr, H = 2.2;
+  caixa(gr, mats.muro, x0 - 0.15, 0, z0, x0, H, z1); caixa(gr, mats.muro, x1, 0, z0, x1 + 0.15, H, z1); caixa(gr, mats.muro, x0 - 0.15, 0, z1, x1 + 0.15, H, z1 + 0.15);
+  const pts2 = (g.portoes || []).map(p => [ox + p.x0, ox + p.x1]).sort((a, b) => a[0] - b[0]); let px = x0;
+  for (const [a, b] of pts2) { if (a > px) caixa(gr, mats.muro, px, 0, z0 - 0.15, a, H, z0); caixa(gr, mats.portao, a, 0.02, z0 - 0.1, b, H - 0.1, z0 - 0.05); px = b; }
+  if (px < x1) caixa(gr, mats.muro, px, 0, z0 - 0.15, x1, H, z0);
+  addEventListener('resize', () => { ren.setSize(box.clientWidth, box.clientHeight); cam.aspect = box.clientWidth / box.clientHeight; cam.updateProjectionMatrix(); });
+  let tp = performance.now();
+  ren.setAnimationLoop(() => {
+    const now = performance.now(), dt = Math.min(0.05, (now - tp) / 1000); tp = now;
+    animando = animando.filter(a => { a.t = Math.min(1, a.t + dt / a.dur); a.f(a.t < 1 ? 1 - Math.pow(1 - a.t, 3) : 1); return a.t < 1; });
+    ctl.update(); ren.render(cena, cam);
+  });
+}
+const ORDEM = ['gabarito', 'fundacao', 'contrapiso', 'estrutura', 'laje', 'alvenaria', 'reboco', 'cobertura', 'pintura', 'piso', 'esquadrias', 'eletrica', 'agua', 'acab', 'recarga', 'muro'];
+// cada etapa mostra o que foi feito até ela; a etapa nova entra animada (sobe, espalha ou aparece)
+function mostra(idx, ets) {
+  const id = ets[idx].id, ate = ORDEM.indexOf(id);
+  for (const k of ORDEM) {
+    const g2 = grupos[k]; if (!g2) continue; const i = ORDEM.indexOf(k);
+    let vis = i <= ate || (k === 'gabarito' && id === 'fundacao');
+    if (k === 'gabarito' && ate > ORDEM.indexOf('fundacao')) vis = false;
+    if (k === 'alvenaria' && ate >= ORDEM.indexOf('reboco')) vis = false;
+    if (k === 'reboco' && ate >= ORDEM.indexOf('pintura')) vis = false;
+    if ((k === 'eletrica' || k === 'agua') && ate >= ORDEM.indexOf('acab')) vis = false;
+    const novo = vis && !g2.visible; g2.visible = vis;
+    if (novo || (vis && (k === id))) anima(k, g2);
+  }
+  // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte)
+  const dentro = ['piso', 'esquadrias', 'eletrica', 'agua', 'acab'].includes(id);
+  if (dentro) { grupos.cobertura.visible = false; grupos.laje.visible = false; }
+  grupos._terra.material.opacity = id === 'fundacao' || id === 'gabarito' ? 0.35 : 1; grupos._terra.material.transparent = true;
+  if (id === 'fundacao') grupos.gabarito.visible = true;
+  $('#rot').hidden = false; $('#rot').textContent = `${idx + 1}. ${ets[idx].nome}${dentro ? ' · vista sem o telhado' : ''}`;
+}
+function anima(k, g2) {
+  const sobe = ['estrutura', 'alvenaria', 'reboco', 'pintura', 'cobertura', 'muro', 'fundacao', 'gabarito'], espalha = ['contrapiso', 'piso', 'laje'];
+  g2.children.forEach((c, i) => {
+    c.userData.y ??= c.position.y; c.userData.s ??= c.scale.clone();
+    if (sobe.includes(k)) { const d = 0.6 + (i % 7) * 0.05; animando.push({ t: -i * 0.01, dur: d, f: v => { c.scale.set(c.userData.s.x, Math.max(0.001, c.userData.s.y * v), c.userData.s.z); const bb = c.geometry.boundingBox || (c.geometry.computeBoundingBox(), c.geometry.boundingBox); const h = (bb.max.y - bb.min.y) * c.userData.s.y; c.position.y = c.userData.y - h / 2 * (1 - v); } }); }
+    else if (espalha.includes(k)) animando.push({ t: -i * 0.06, dur: 0.9, f: v => c.scale.set(Math.max(0.001, c.userData.s.x * v), c.userData.s.y, Math.max(0.001, c.userData.s.z * v)) });
+    else animando.push({ t: -i * 0.02, dur: 0.5, f: v => c.scale.setScalar(Math.max(0.001, v)) });
+  });
+}
+
+// ---------- tela ----------
+let ETS = [], cur = 0, aba = 'resumo', ehAdm = false;
+function tabela(e) {
+  const linhas = e.itens.filter(i => i.q > 0.0001);
+  const corpo = col => linhas.map(i => `<tr><td>${esc(i.nome)}</td><td class="n">${fmt(i.q, i.un === 'un' ? 0 : 2)} ${esc(i.un)}</td><td class="n">${brl(i[col])}</td></tr>`).join('');
+  return `<div class="tabs" role="tablist"><button data-aba="material" class="${aba !== 'mo' ? 'on' : ''}">Material</button><button data-aba="mo" class="${aba === 'mo' ? 'on' : ''}">Mão de obra</button></div>
+<div class="wrap"><table><thead><tr><th>Serviço</th><th class="n">Quantidade</th><th class="n">${aba === 'mo' ? 'Mão de obra' : 'Material'}</th></tr></thead><tbody>${corpo(aba === 'mo' ? 'mo' : 'mat')}</tbody>
+<tfoot><tr><td colspan="2">Total ${aba === 'mo' ? 'de mão de obra' : 'de material'}</td><td class="n">${brl(aba === 'mo' ? e.mo : e.mat)}</td></tr></tfoot></table></div>`;
+}
+function tela() {
+  const e = ETS[cur], tot = ETS.reduce((s, x) => ({ mat: s.mat + x.mat, mo: s.mo + x.mo, eq: s.eq + x.eqp, d: s.d + x.dias }), { mat: 0, mo: 0, eq: 0, d: 0 });
+  const ate = ETS.slice(0, cur + 1).reduce((s, x) => s + x.mat + x.mo + x.eqp, 0), T = tot.mat + tot.mo + tot.eq;
+  const eq = Object.entries(e.eq).map(([f, n]) => `<span>${n} ${f}${n > 1 ? (f.endsWith('r') ? 'es' : 's') : ''}</span>`).join('');
+  $('#etapas').innerHTML = ETS.map((x, i) => `<button data-i="${i}" class="${i === cur ? 'on' : i < cur ? 'feita' : ''}"><span class="n">${i + 1}.</span> ${esc(x.nome)}</button>`).join('');
+  $('#etapas').children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  $('#main').innerHTML = `<section class="cx"><h2>${cur + 1}. ${esc(e.nome)}</h2><p class="mut peq" style="margin:0">${esc(e.info)}</p>
+<div class="res"><div><b>${brl(e.mat)}</b><span>Material</span></div><div><b>${brl(e.mo)}</b><span>Mão de obra</span></div><div><b>${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}</b><span>Prazo · ferramentas ${brl(e.eqp)}</span></div></div>
+<div class="equipe">${eq}</div>${tabela(e)}
+<details class="det"><summary>Ver quantitativo de materiais (${e.ins.length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${e.ins.map(i => `<tr><td>${esc(i.n)}</td><td class="n">${fmt(i.q < 10 && !['un', 'sc', 'lata', 'barra', 'kit', 'rolo'].includes(i.un) ? i.q : Math.ceil(i.q), i.q < 10 && !['un', 'sc', 'lata', 'barra', 'kit', 'rolo'].includes(i.un) ? 2 : 0)} ${esc(i.un)}</td></tr>`).join('')}</tbody></table></div></details>
+<details class="det"><summary>Ver ferramentas e equipamentos (${brl(e.eqp)})</summary><div class="wrap"><table><thead><tr><th>Ferramenta / equipamento</th><th class="n">Qtd</th><th class="n">Tempo</th><th class="n">Custo</th></tr></thead><tbody>${e.ferr.map(f => `<tr><td>${esc(f.n)}</td><td class="n">${f.q} ${esc(f.un)}</td><td class="n">${f.dia ? e.dias + (e.dias > 1 ? ' dias' : ' dia') : '-'}</td><td class="n">${brl(f.q * (f.dia ? e.dias : 1) * f.p)}</td></tr>`).join('')}</tbody></table></div></details>
+<div class="nav"><button class="sec" data-nav="-1" ${cur === 0 ? 'disabled' : ''}>‹ Etapa anterior</button><button data-nav="1" ${cur === ETS.length - 1 ? 'disabled' : ''}>Próxima etapa ›</button></div></section>
+<section class="cx"><h2>Resumo da obra</h2><p class="mut peq" style="margin:0 0 8px">Só as etapas e o total. Até esta etapa: <b>${brl(ate)}</b> de ${brl(T)}</p>
+<div class="wrap"><table><thead><tr><th>Etapa</th><th class="n">Material</th><th class="n">Mão de obra</th><th class="n">Ferram.</th><th class="n">Dias</th></tr></thead><tbody>
+${ETS.map((x, i) => `<tr data-i2="${i}" style="cursor:pointer${i === cur ? ';background:#13234a' : ''}"><td>${i + 1}. ${esc(x.nome)}</td><td class="n">${brl(x.mat)}</td><td class="n">${brl(x.mo)}</td><td class="n">${brl(x.eqp)}</td><td class="n">${x.dias}</td></tr>`).join('')}</tbody>
+<tfoot><tr><td>Total</td><td class="n">${brl(tot.mat)}</td><td class="n">${brl(tot.mo)}</td><td class="n">${brl(tot.eq)}</td><td class="n">${tot.d}</td></tr><tr><td colspan="5">Obra: <b>${brl(T)}</b> · ${fmt(M_.Apiso, 1)} m² · ${brl(T / Math.max(1, M_.Apiso))} por m²</td></tr></tfoot></table></div></section>
+<p class="aviso"><b>Estimativa.</b> Valores de ${esc(REF)}, sem BDI, sem projetos complementares, ART, taxas e terreno. Fundação calculada para solo bom; o valor final depende da sondagem do solo e do projeto estrutural de um engenheiro. Os dias contam cada etapa feita uma depois da outra.</p>
+${ehAdm ? admPrecos() : ''}`;
+}
+function admPrecos() {
+  return `<section class="cx adm"><h2>Preços (só o dono vê)</h2><p class="mut peq" style="margin:0 0 8px">Mude o material ou a mão de obra por unidade e toque em Salvar. Vale para todos os orçamentos.</p>
+<div class="wrap"><table><thead><tr><th>Serviço</th><th>Un</th><th class="n">Material</th><th class="n">Mão de obra</th></tr></thead><tbody>
+${Object.entries(PRECOS).map(([k, p]) => `<tr><td>${esc(p.nome)}${p.fonte ? `<br><span class="mut peq">${esc(p.fonte)}</span>` : ''}</td><td>${esc(p.un)}</td><td class="n"><input inputmode="decimal" data-k="${k}" data-c="mat" value="${p.mat}"></td><td class="n"><input inputmode="decimal" data-k="${k}" data-c="mo" value="${p.mo}"></td></tr>`).join('')}</tbody></table></div>
+<div class="nav"><button data-salvar>Salvar preços</button></div><p class="mut peq" id="msgp"></p></section>`;
+}
+document.addEventListener('click', async ev => {
+  const tr = ev.target.closest('tr[data-i2]'); if (tr) { cur = +tr.dataset.i2; tela(); mostra(cur, ETS); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.i) { cur = +b.dataset.i; tela(); mostra(cur, ETS); }
+  else if (b.dataset.nav) { cur = Math.max(0, Math.min(ETS.length - 1, cur + +b.dataset.nav)); tela(); mostra(cur, ETS); scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (b.dataset.aba) { aba = b.dataset.aba; tela(); }
+  else if (b.hasAttribute('data-salvar')) {
+    const rows = [...document.querySelectorAll('.adm input')].reduce((o, i) => { const k = i.dataset.k; o[k] ??= { chave: k, nome: PRECOS[k].nome, un: PRECOS[k].un, fonte: 'Ajustado pelo dono', ref: 'preços do dono' }; o[k][i.dataset.c] = +String(i.value).replace(',', '.') || 0; return o; }, {});
+    const r = await fetch(`${SB}/rest/v1/projetos_orc_precos?on_conflict=chave`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(Object.values(rows)) });
+    $('#msgp').textContent = r.ok ? 'Preços salvos.' : 'Não consegui salvar.'; if (r.ok) { await carregaPrecos(); ETS = orcar(M_); tela(); }
+  }
+});
+let M_;
+(async () => {
+  try {
+    const [{ geo: g }] = await Promise.all([carregaGeo(), carregaPrecos()]);
+    if (token) { try { const r = await fetch(`${SB}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{}' }); ehAdm = r.ok && (await r.json()) === true; } catch (_) { } }
+    M_ = medir(g); ETS = orcar(M_);
+    if (LOJA) { try { const r = await fetch(`${SB}/rest/v1/projetos_loja?id=eq.${encodeURIComponent(LOJA)}&select=titulo`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }); const d = await r.json(); if (d[0]?.titulo) $('#tit').textContent = 'Orçamento · ' + d[0].titulo; } catch (_) { } }
+    iniciaCena(g, M_); tela(); mostra(0, ETS);
+  } catch (x) { $('#cena').innerHTML = ''; $('#cena').style.height = 'auto'; $('#main').innerHTML = `<div class="cx erro"><p>${esc(x.message || 'Não consegui abrir agora.')}</p><a class="bt" href="${$('#voltar').href}">Voltar</a></div>`; $('#etapas').hidden = true; }
+})();
+</script>
+</body>
+</html>
