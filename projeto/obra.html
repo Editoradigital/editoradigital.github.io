@@ -277,7 +277,7 @@ function insumos(e, m) {
 // ---------- cena 3D ----------
 let ren, cam, cena, ctl, grupos = {}, alvo = 0, animando = [];
 function iniciaCena(g, m) {
-  const box = $('#cena'); ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+  const box = $('#cena'); ren = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
   ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(box.clientWidth, box.clientHeight); ren.shadowMap.enabled = true;
   box.appendChild(ren.domElement); $('#carr').remove();
   cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaf4, 40, 120);
@@ -291,7 +291,7 @@ function iniciaCena(g, m) {
   // terreno (o lote) e o chão em volta
   const ox = -(+g.casa?.x0 || 0), oz = -(+g.casa?.y0 || 0), fr = +g.lote?.fr || m.W + 3, pr = +g.lote?.prof || m.C + 10;
   // sem o gramado em volta: só o lote aparece, e a terra fica transparente para enxergar as estacas enterradas
-  const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0xb58a5e, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+  const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0x9a6738, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
   terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; terra.renderOrder = 1; cena.add(terra); grupos._terra = terra;
   const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(fr, 0.001, pr)), new THREE.LineBasicMaterial({ color: 0x7a5534 }));
   borda.position.set(ox + fr / 2, 0, oz + pr / 2); cena.add(borda);
@@ -302,7 +302,18 @@ function iniciaCena(g, m) {
   const barra = (gr, mat, x, z, y0, y1, r = 0.012) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 6), mat); me.position.set(x, (y0 + y1) / 2, z); gr.add(me); return me; };
   const tubo = (gr, mat, a, b, r = 0.02) => { const v = new THREE.Vector3().subVectors(b, a), me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 6), mat); me.position.copy(a).addScaledVector(v, 0.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); gr.add(me); return me; };
   const PD = m.PD, t = 0.15;
-  const linhaBox = (gr, mat, l, y0, y1, esp = t) => l.o === 'h' ? caixa(gr, mat, l.a, y0, l.at - esp / 2, l.b, y1, l.at + esp / 2) : caixa(gr, mat, l.at - esp / 2, y0, l.a, l.at + esp / 2, y1, l.b);
+  const linhaBox = (gr, mat, l, y0, y1, esp = t) => { const mt = typeof mat === 'function' ? mat(l.b - l.a, y1 - y0) : mat; return l.o === 'h' ? caixa(gr, mt, l.a, y0, l.at - esp / 2, l.b, y1, l.at + esp / 2) : caixa(gr, mt, l.at - esp / 2, y0, l.a, l.at + esp / 2, y1, l.b); };
+  // 28/12/2026 (Eng. Willian): evolução com cara de obra real, igual ao 3D do projeto: tijolo, reboco, pintura com cor de verdade
+  const telaTex = (draw, w = 256, h = 256) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); draw(c, w, h); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; };
+  const ruido = (c, w, h, n, a, cores) => { for (let i = 0; i < n; i++) { c.globalAlpha = a * Math.random(); c.fillStyle = cores[i % cores.length]; const r = 1 + Math.random() * 3; c.fillRect(Math.random() * w, Math.random() * h, r, r); } c.globalAlpha = 1; };
+  const manchas = (c, w, h, n, cores) => { for (let i = 0; i < n; i++) { const x = Math.random() * w, y = Math.random() * h, r = 50 + Math.random() * 90, gd = c.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, cores[i % cores.length]); gd.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gd; c.fillRect(x - r, y - r, 2 * r, 2 * r); } };
+  // tijolo cerâmico: a tela vale 0,6 m x 0,6 m (3 fiadas de 20 cm, tijolo de 30 cm, juntas desencontradas)
+  const texTij = telaTex((c, w, h) => { c.fillStyle = '#d8d0c2'; c.fillRect(0, 0, w, h); const fh = h / 3, tw = w / 2; for (let f = 0; f < 3; f++) for (let k = -1; k < 3; k++) { const x = k * tw + (f % 2 ? tw / 2 : 0); c.fillStyle = ['#b4572f', '#a94f2a', '#bd6136', '#b05330'][(f + k + 4) % 4]; c.fillRect(x + 3, f * fh + 3, tw - 6, fh - 6); } ruido(c, w, h, 900, 0.25, ['#7a3416', '#d98a5f']); });
+  const texReb = telaTex((c, w, h) => { c.fillStyle = '#c7bca8'; c.fillRect(0, 0, w, h); ruido(c, w, h, 3500, 0.45, ['#9a8f7a', '#ddd3bf']); });
+  const texQueim = telaTex((c, w, h) => { c.fillStyle = '#6f7375'; c.fillRect(0, 0, w, h); manchas(c, w, h, 16, ['rgba(52,56,58,.16)', 'rgba(150,154,155,.16)', 'rgba(90,94,96,.14)']); ruido(c, w, h, 1200, 0.18, ['#5f6365', '#b7b9b9']); });
+  const texAzul = telaTex((c, w, h) => { c.fillStyle = '#9fc2e0'; c.fillRect(0, 0, w, h); ruido(c, w, h, 600, 0.08, ['#86aed1', '#c3dbef']); });
+  const matTex = (base, tx, ty, o = {}) => (L, H) => { const t2 = base.clone(); t2.repeat.set(Math.max(0.2, L / tx), Math.max(0.2, H / ty)); t2.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t2, roughness: 0.9, ...o }); };
+  const mTij = matTex(texTij, 0.6, 0.6), mReb = matTex(texReb, 1.5, 1.5), mFora = matTex(texQueim, 2.5, 2.5, { roughness: 0.55 }), mDentro = matTex(texAzul, 2, 2, { roughness: 0.8 }); grupos._mFora = mFora; grupos._mReb = mReb;
   // gabarito
   let gr = G('gabarito');
   const gx0 = -1, gz0 = -1, gx1 = m.W + 1, gz1 = m.C + 1;
@@ -333,22 +344,23 @@ function iniciaCena(g, m) {
   const paredes = (mat, id, esp = 0.14) => {
     const g2 = G(id);
     for (const s of (g.paredes || [])) {
-      const a = Math.min(s.a, s.b), b = Math.max(s.a, s.b);
+      const a = Math.min(s.a, s.b), b = Math.max(s.a, s.b), mat2 = mat; mat = mat2.fora ? (s.fora ? mat2.fora : mat2.dentro) : mat2;
       const vaos = (g.ops || []).filter(o => o.t !== 'P' && o.o === s.o && Math.abs(o.at - s.at) < 0.1 && o.a < b && o.a + o.w > a).map(o => [Math.max(a, o.a), Math.min(b, o.a + o.w), o.pe ?? 1.1, o.h ?? 2.1]).sort((x, y) => x[0] - y[0]);
       let p = a; const l = { o: s.o, at: s.at };
       for (const [v0, v1, pe, h] of vaos) { if (v0 > p) linhaBox(g2, mat, { ...l, a: p, b: v0 }, 0.07, PD - 0.3, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, 0.07, pe, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, h, PD - 0.3, esp); p = v1; }
       if (b > p) linhaBox(g2, mat, { ...l, a: p, b }, 0.07, PD - 0.3, esp);
+      mat = mat2;
     }
     // portas: verga em cima do vão
-    for (const o of (g.ops || []).filter(o => o.t === 'P')) linhaBox(g2, mat, { o: o.o, at: o.at, a: o.a, b: o.a + o.w }, 2.1, PD - 0.3, esp);
+    for (const o of (g.ops || []).filter(o => o.t === 'P')) linhaBox(g2, mat.fora ? (o.ent || o.vidro ? mat.fora : mat.dentro) : mat, { o: o.o, at: o.at, a: o.a, b: o.a + o.w }, 2.1, PD - 0.3, esp);
     return g2;
   };
-  paredes(mats.tij, 'alvenaria'); paredes(mats.reb, 'reboco', 0.17); paredes(mats.pint, 'pintura', 0.175);
+  paredes(mTij, 'alvenaria'); paredes(mReb, 'reboco', 0.19); paredes({ fora: mFora, dentro: mDentro }, 'pintura', 0.195); // cobre o pilar (18 cm): pilar rebocado e pintado junto
   // platibanda junto da cobertura
   gr = G('cobertura');
   const Hp = Math.max(PD + 0.9, +g.Hp || PD + 1.2);
   // 28/12/2026 (Eng. Willian): platibanda completa em todo o contorno da casa, sem falha; telha e metalon só em cima da casa
-  for (const b of m.borda) linhaBox(gr, mats.ext, { ...b, a: b.a - 0.075, b: b.b + 0.075 }, PD - 0.3, Hp, 0.16); // desce até a viga: faixa contínua, sem vão embaixo
+  grupos._plat = []; for (const b of m.borda) { const L2 = (b.b - b.a) + 0.15, me2 = linhaBox(gr, mReb(L2, Hp - PD + 0.3), { ...b, a: b.a - 0.075, b: b.b + 0.075 }, PD - 0.3, Hp, 0.16); me2.userData.pint = mFora(L2, Hp - PD + 0.3); me2.userData.reb = me2.material; grupos._plat.push(me2); } // desce até a viga: faixa contínua, sem vão embaixo
   for (const f of m.faixas) {
     const n = Math.max(1, Math.round((f.x1 - f.x0) / 1.0));
     for (let i = 0; i <= n; i++) { const x = f.x0 + 0.08 + ((f.x1 - f.x0 - 0.16) * i) / n; caixa(gr, mats.metal, x - 0.025, PD + 0.4, f.y0 + 0.05, x + 0.025, PD + 0.5, f.y1 - 0.05); }
@@ -363,8 +375,21 @@ function iniciaCena(g, m) {
   gr = G('esquadrias');
   for (const o of (g.ops || [])) {
     const L = { o: o.o, at: o.at, a: o.a, b: o.a + o.w };
-    if (o.t === 'P') linhaBox(gr, o.vidro ? mats.vidro : mats.porta, L, 0.09, 2.1, 0.05);
-    else { linhaBox(gr, mats.vidro, L, o.pe ?? 1.1, o.h ?? 2.1, 0.03); linhaBox(gr, mats.esq, L, (o.pe ?? 1.1), (o.pe ?? 1.1) + 0.04, 0.06); linhaBox(gr, mats.esq, L, (o.h ?? 2.1) - 0.04, o.h ?? 2.1, 0.06); }
+    if (o.t === 'P') {
+      const w = o.w, h = o.o === 'h', bat = (a1, b1, y0, y1) => linhaBox(gr, mats.esq, { o: o.o, at: o.at, a: a1, b: b1 }, y0, y1, 0.18);
+      bat(o.a, o.a + 0.05, 0.09, 2.1); bat(o.a + w - 0.05, o.a + w, 0.09, 2.1); bat(o.a, o.a + w, 2.05, 2.1); // batente
+      if (o.vidro) { // porta de vidro de correr: duas folhas, uma aberta por trás da outra
+        for (const [a1, dz] of [[o.a + 0.05, -0.03], [o.a + w / 2 - 0.1, 0.03]]) { const L3 = { o: o.o, at: o.at + dz, a: a1, b: a1 + w / 2 }; linhaBox(gr, mats.vidro, L3, 0.12, 2.02, 0.02); for (const [y0, y1] of [[0.09, 0.14], [1.98, 2.04]]) linhaBox(gr, mats.esq, L3, y0, y1, 0.04); linhaBox(gr, mats.esq, { ...L3, b: a1 + 0.05 }, 0.09, 2.04, 0.04); linhaBox(gr, mats.esq, { ...L3, a: a1 + w / 2 - 0.05 }, 0.09, 2.04, 0.04); }
+      } else { // porta de madeira aberta (regra: nenhuma porta fechada), mostra o vão de verdade
+        const pv = new THREE.Group(), lw = w - 0.1, folha = new THREE.Mesh(new THREE.BoxGeometry(h ? lw : 0.04, 2.0, h ? 0.04 : lw), mats.porta);
+        folha.position.set(h ? lw / 2 : 0, 1.0, h ? 0 : lw / 2); folha.castShadow = true; pv.add(folha);
+        const mac = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), mats.metal); mac.position.set(h ? lw - 0.08 : 0, 1.05, h ? 0 : lw - 0.08); pv.add(mac);
+        pv.position.set(h ? o.a + 0.05 : o.at, 0.09, h ? o.at : o.a + 0.05); pv.rotation.y = h ? -1.3 : 1.3; gr.add(pv);
+      }
+    }
+    else { const pe = o.pe ?? 1.1, hj = o.h ?? 2.1; linhaBox(gr, mats.vidro, L, pe, hj, 0.03); linhaBox(gr, mats.esq, L, pe, pe + 0.04, 0.07); linhaBox(gr, mats.esq, L, hj - 0.04, hj, 0.07);
+      for (const a1 of [o.a, o.a + o.w / 2 - 0.02, o.a + o.w - 0.04]) linhaBox(gr, mats.esq, { o: o.o, at: o.at, a: a1, b: a1 + 0.04 }, pe, hj, 0.07); // caixilho com montante no meio
+      linhaBox(gr, mats.brita, { ...L, a: o.a - 0.05, b: o.a + o.w + 0.05 }, pe - 0.03, pe, 0.22); } // peitoril
   }
   // elétrica e água: tubos saindo do quadro / da caixa d'água para os cômodos
   // 28/12/2026 (Eng. Willian): igual projeto elétrico: padrão de entrada no muro -> quadro -> um eletroduto mestre no forro,
@@ -446,8 +471,11 @@ function mostra(idx, ets) {
   // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte)
   const dentro = ['piso', 'esquadrias', 'eletrica', 'agua', 'acab'].includes(id);
   if (dentro) { grupos.cobertura.visible = false; grupos.laje.visible = false; }
-  grupos._terra.material.opacity = id === 'fundacao' || id === 'gabarito' ? 0.3 : 0.45; // terra sempre transparente: as estacas aparecem em todas as etapas
+  grupos._terra.material.opacity = id === 'fundacao' || id === 'gabarito' ? 0.4 : 0.55; // terra sempre transparente: as estacas aparecem em todas as etapas
   if (id === 'fundacao') grupos.gabarito.visible = true;
+  for (const me2 of grupos._plat || []) me2.material = ate >= ORDEM.indexOf('pintura') ? me2.userData.pint : me2.userData.reb;
+  // pilares e vigas: concreto até o reboco, depois rebocados e pintados junto com a parede
+  for (const me2 of grupos.estrutura?.children || []) { const u = me2.userData; u.conc ??= me2.material; const p2 = me2.geometry.parameters, L2 = Math.max(p2.width, p2.depth), H2 = p2.height; me2.material = ate >= ORDEM.indexOf('pintura') ? (u.pint ??= grupos._mFora(L2, H2)) : ate >= ORDEM.indexOf('reboco') ? (u.reb ??= grupos._mReb(L2, H2)) : u.conc; }
   $('#rot').hidden = false; $('#rot').textContent = `${idx + 1}. ${ets[idx].nome}${dentro ? ' · vista sem o telhado' : ''}`;
 }
 function anima(k, g2) {
