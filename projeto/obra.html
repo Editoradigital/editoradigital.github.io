@@ -174,8 +174,17 @@ function medir(g) {
   const pontosEl = Math.round(coberto.reduce((s, r) => s + 2 + area(r) / 5, 0)), luzes = coberto.length + Math.round(Apiso / 25);
   const pontosAg = nB * 3 + nCoz * 1 + nLav * 2 + 1, pontosEsg = nB * 3 + nCoz + nLav;
   const lote = g.lote || { fr: W + 3, prof: C + 10 };
+  // contorno da casa: junta os cômodos cobertos numa grade e acha as bordas (platibanda contínua, telhado só sobre a casa)
+  const xs = [...new Set(coberto.flatMap(r => [+r.x0, +r.x1]).map(v => Math.round(v * 100) / 100))].sort((a, b) => a - b);
+  const ys = [...new Set(coberto.flatMap(r => [+r.y0, +r.y1]).map(v => Math.round(v * 100) / 100))].sort((a, b) => a - b);
+  const cob = (i, j) => i >= 0 && j >= 0 && i < xs.length - 1 && j < ys.length - 1 && coberto.some(r => (xs[i] + xs[i + 1]) / 2 > r.x0 && (xs[i] + xs[i + 1]) / 2 < r.x1 && (ys[j] + ys[j + 1]) / 2 > r.y0 && (ys[j] + ys[j + 1]) / 2 < r.y1);
+  const borda = [], faixas = [];
+  for (let j = 0; j < ys.length; j++) { let a = null; for (let i = 0; i < xs.length; i++) { const e = i < xs.length - 1 && cob(i, j - 1) !== cob(i, j); if (e && a === null) a = xs[i]; if (!e && a !== null) { borda.push({ o: 'h', at: ys[j], a, b: xs[i] }); a = null; } } }
+  for (let i = 0; i < xs.length; i++) { let a = null; for (let j = 0; j < ys.length; j++) { const e = j < ys.length - 1 && cob(i - 1, j) !== cob(i, j); if (e && a === null) a = ys[j]; if (!e && a !== null) { borda.push({ o: 'v', at: xs[i], a, b: ys[j] }); a = null; } } }
+  for (let j = 0; j < ys.length - 1; j++) { let a = null; for (let i = 0; i <= xs.length - 1; i++) { const c2 = i < xs.length - 1 && cob(i, j); if (c2 && a === null) a = xs[i]; if (!c2 && a !== null) { faixas.push({ x0: a, x1: xs[i], y0: ys[j], y1: ys[j + 1] }); a = null; } } }
+  const perimCasa = borda.reduce((s2, b) => s2 + (b.b - b.a), 0);
   const prof = Apiso > 150 ? 2.0 : 1.5;
-  return { PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
+  return { borda, faixas, perimCasa, PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
 }
 
 // ---------- orçamento por etapa ----------
@@ -195,8 +204,8 @@ function orcar(m) {
   E.push({ id: 'alvenaria', nome: 'Alvenaria', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(m.Aalv, 1)} m² de parede`, itens: [it('alvenaria', m.Aalv)] });
   const Areb = m.Arebint + m.Arebext;
   E.push({ id: 'reboco', nome: 'Chapisco e reboco', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(Areb, 1)} m² (dentro e fora)`, itens: [it('chapisco', Areb), it('reboco', Areb)] });
-  const Atel = (m.W + 0.6) * (m.C + 0.6) * 1.05;
-  E.push({ id: 'cobertura', nome: 'Cobertura', eq: { serralheiro: 1, servente: 1 }, info: `${fmt(Atel, 1)} m² de telha sanduíche sobre metalon`, itens: [it('metalon', Atel), it('sanduiche', Atel), it('calha', m.C + 0.6), it('rufo', m.perim)] });
+  const Atel = m.faixas.reduce((s2, f) => s2 + (f.x1 - f.x0) * (f.y1 - f.y0), 0) * 1.08;
+  E.push({ id: 'cobertura', nome: 'Cobertura', eq: { serralheiro: 1, servente: 1 }, info: `${fmt(Atel, 1)} m² de telha sanduíche sobre metalon`, itens: [it('metalon', Atel), it('sanduiche', Atel), it('calha', Math.max(...m.faixas.map(f => f.y1)) > 0 ? m.faixas.filter(f => Math.abs(f.y1 - Math.max(...m.faixas.map(g2 => g2.y1))) < 0.01).reduce((s2, f) => s2 + f.x1 - f.x0, 0) + 1 : m.W), it('rufo', m.perimCasa)] });
   E.push({ id: 'pintura', nome: 'Pintura', eq: { pintor: 2, servente: 1 }, info: 'paredes por dentro e por fora e o teto da laje', itens: [it('massa', m.Arebint), it('pintura', m.Arebint), it('pintext', m.Arebext), it('pintteto', m.Alaje)] });
   E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('porcelanato', m.Apiso * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
   const Ajan = m.janelas.reduce((s, o) => s + o.w * 1.2, 0), Apext = m.portasExt.reduce((s, o) => s + o.w * 2.1, 0);
@@ -332,11 +341,14 @@ function iniciaCena(g, m) {
   // platibanda junto da cobertura
   gr = G('cobertura');
   const Hp = Math.max(PD + 0.9, +g.Hp || PD + 1.2);
-  for (const l of m.linhas.filter(l => l.fora)) linhaBox(gr, mats.ext, l, PD + 0.12, Hp, 0.15);
-  const nT = Math.ceil(m.W / 1.0);
-  for (let i = 0; i <= nT; i++) { const x = 0.1 + ((m.W - 0.2) * i) / nT; caixa(gr, mats.metal, x - 0.025, PD + 0.4, 0.1, x + 0.025, PD + 0.5, m.C - 0.1); }
-  caixa(gr, mats.telha, 0.05, PD + 0.5, 0.05, m.W - 0.05, PD + 0.55, m.C - 0.05);
-  caixa(gr, mats.metal, 0, PD + 0.35, m.C - 0.2, m.W, PD + 0.45, m.C - 0.05);
+  // 28/12/2026 (Eng. Willian): platibanda completa em todo o contorno da casa, sem falha; telha e metalon só em cima da casa
+  for (const b of m.borda) linhaBox(gr, mats.ext, { ...b, a: b.a - 0.075, b: b.b + 0.075 }, PD + 0.12, Hp, 0.15);
+  for (const f of m.faixas) {
+    const n = Math.max(1, Math.round((f.x1 - f.x0) / 1.0));
+    for (let i = 0; i <= n; i++) { const x = f.x0 + 0.08 + ((f.x1 - f.x0 - 0.16) * i) / n; caixa(gr, mats.metal, x - 0.025, PD + 0.4, f.y0 + 0.05, x + 0.025, PD + 0.5, f.y1 - 0.05); }
+    caixa(gr, mats.telha, f.x0 + 0.05, PD + 0.5, f.y0, f.x1 - 0.05, PD + 0.55, f.y1);
+  }
+  const yF = Math.max(...m.faixas.map(f => f.y1)); for (const f of m.faixas.filter(f => Math.abs(f.y1 - yF) < 0.01)) caixa(gr, mats.metal, f.x0, PD + 0.35, f.y1 - 0.2, f.x1, PD + 0.45, f.y1 - 0.05); // calha no fundo
   // piso
   gr = G('piso');
   const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#c9c2b4'; c.lineWidth = 2; c.strokeRect(0, 0, 128, 128); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; })();
@@ -377,7 +389,8 @@ function iniciaCena(g, m) {
   // água fria: caixa d'água -> barrilete (mestre) -> uma descida por cômodo molhado; esgoto: ramais -> coletor -> rede
   gr = G('agua'); const molh = m.rooms.filter(r => ['banheiro', 'cozinha', 'lavanderia', 'area_gourmet'].includes(r.tipo));
   const cxa = new THREE.Vector3(xM, PD + 0.6, molh.length ? molh.reduce((s2, r) => s2 + (r.y0 + r.y1) / 2, 0) / molh.length : m.C / 2);
-  const cil = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.55, 0.8, 20), mats.ag); cil.position.copy(cxa).add(new THREE.Vector3(0, 0.25, 0)); gr.add(cil);
+  const gCx = G('caixa'); const cil = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.55, 0.8, 20), mats.ag); cil.position.copy(cxa).add(new THREE.Vector3(0, 0.25, 0)); cil.castShadow = true; gCx.add(cil);
+  const tampa = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 20), mats.ag); tampa.position.copy(cxa).add(new THREE.Vector3(0, 0.68, 0)); gCx.add(tampa);
   const yA = PD - 0.18, zA = molh.map(r => (r.y0 + r.y1) / 2);
   tubo(gr, mats.ag, cxa, new THREE.Vector3(cxa.x, yA, cxa.z), 0.03);
   if (zA.length) tubo(gr, mats.ag, new THREE.Vector3(xM, yA, Math.min(...zA, cxa.z)), new THREE.Vector3(xM, yA, Math.max(...zA, cxa.z)), 0.03);
@@ -409,7 +422,7 @@ function iniciaCena(g, m) {
     ctl.update(); ren.render(cena, cam);
   });
 }
-const ORDEM = ['gabarito', 'fundacao', 'contrapiso', 'estrutura', 'laje', 'alvenaria', 'reboco', 'cobertura', 'pintura', 'piso', 'esquadrias', 'eletrica', 'agua', 'acab', 'recarga', 'muro'];
+const ORDEM = ['caixa', 'gabarito', 'fundacao', 'contrapiso', 'estrutura', 'laje', 'alvenaria', 'reboco', 'cobertura', 'pintura', 'piso', 'esquadrias', 'eletrica', 'agua', 'acab', 'recarga', 'muro'];
 // cada etapa mostra o que foi feito até ela; a etapa nova entra animada (sobe, espalha ou aparece)
 function mostra(idx, ets) {
   const id = ets[idx].id, ate = ORDEM.indexOf(id);
@@ -420,6 +433,7 @@ function mostra(idx, ets) {
     if (k === 'alvenaria' && ate >= ORDEM.indexOf('reboco')) vis = false;
     if (k === 'reboco' && ate >= ORDEM.indexOf('pintura')) vis = false;
     if ((k === 'eletrica' || k === 'agua') && ate >= ORDEM.indexOf('acab')) vis = false;
+    if (k === 'caixa') vis = ate >= ORDEM.indexOf('agua'); // a caixa d'água fica instalada dali para frente
     const novo = vis && !g2.visible; g2.visible = vis;
     if (novo || (vis && (k === id))) anima(k, g2);
   }
@@ -449,6 +463,11 @@ function tabela(e) {
 <div class="wrap"><table><thead><tr><th>Serviço</th><th class="n">Quantidade</th><th class="n">${aba === 'mo' ? 'Mão de obra' : 'Material'}</th></tr></thead><tbody>${corpo(aba === 'mo' ? 'mo' : 'mat')}</tbody>
 <tfoot><tr><td colspan="2">Total ${aba === 'mo' ? 'de mão de obra' : 'de material'}</td><td class="n">${brl(aba === 'mo' ? e.mo : e.mat)}</td></tr></tfoot></table></div>`;
 }
+const _abertos = new Set(); // o que a pessoa abriu continua aberto ao trocar de etapa
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details[data-d]')) d.open ? _abertos.add(d.dataset.d) : _abertos.delete(d.dataset.d); }, true);
+const INTEIRO = ['un', 'sc', 'lata', 'barra', 'kit', 'rolo', 'jogo', 'peça'];
+const qtdTxt = i => { const dec = i.q < 10 && !INTEIRO.includes(i.un); return `${fmt(dec ? i.q : Math.ceil(i.q), dec ? 2 : 0)} ${esc(i.un)}`; };
+function listaTudo() { const t = []; for (const e of ETS) for (const i of e.ins) { const x = t.find(y => y.n === i.n && y.un === i.un); x ? (x.q += i.q) : t.push({ ...i }); } return t.sort((a, b) => a.n.localeCompare(b.n, 'pt-BR')); }
 function tela() {
   const e = ETS[cur], tot = ETS.reduce((s, x) => ({ mat: s.mat + x.mat, mo: s.mo + x.mo, eq: s.eq + x.eqp, d: s.d + x.dias }), { mat: 0, mo: 0, eq: 0, d: 0 });
   const ate = ETS.slice(0, cur + 1).reduce((s, x) => s + x.mat + x.mo + x.eqp, 0), T = tot.mat + tot.mo + tot.eq;
@@ -457,15 +476,18 @@ function tela() {
   $('#etapas').innerHTML = ETS.map((x, i) => `<button data-i="${i}" class="${i === cur ? 'on' : i < cur ? 'feita' : ''}"><span class="n">${i + 1}.</span> ${esc(x.nome)}</button>`).join('');
   $('#etapas').children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $('#main').innerHTML = `<section class="cx"><h2>${cur + 1}. ${esc(e.nome)}</h2><p class="mut peq" style="margin:0">${esc(e.info)}</p>
-<div class="res"><div><b>${brl(e.mat)}</b><span>Material</span></div><div><b>${brl(e.mo)}</b><span>Mão de obra</span></div><div><b>${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}</b><span>Prazo · ferramentas ${brl(e.eqp)}</span></div></div>
-<div class="equipe">${eq}</div>${tabela(e)}
-<details class="det"><summary>Ver quantitativo de materiais (${e.ins.length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${e.ins.map(i => `<tr><td>${esc(i.n)}</td><td class="n">${fmt(i.q < 10 && !['un', 'sc', 'lata', 'barra', 'kit', 'rolo'].includes(i.un) ? i.q : Math.ceil(i.q), i.q < 10 && !['un', 'sc', 'lata', 'barra', 'kit', 'rolo'].includes(i.un) ? 2 : 0)} ${esc(i.un)}</td></tr>`).join('')}</tbody></table></div></details>
-<details class="det"><summary>Ver ferramentas e equipamentos (${brl(e.eqp)})</summary><div class="wrap"><table><thead><tr><th>Ferramenta / equipamento</th><th class="n">Qtd</th><th class="n">Tempo</th><th class="n">Custo</th></tr></thead><tbody>${e.ferr.map(f => `<tr><td>${esc(f.n)}</td><td class="n">${f.q} ${esc(f.un)}</td><td class="n">${f.dia ? e.dias + (e.dias > 1 ? ' dias' : ' dia') : '-'}</td><td class="n">${brl(f.q * (f.dia ? e.dias : 1) * f.p)}</td></tr>`).join('')}</tbody></table></div></details>
+<div class="res"><div><b>${brl(e.mat)}</b><span>Material</span></div><div><b>${brl(e.mo)}</b><span>Mão de obra</span></div><div><b>${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}</b><span>Prazo</span></div></div>
+<div class="equipe">${eq}</div>
+<details class="det"${_abertos.has('serv') ? ' open' : ''} data-d="serv"><summary>Ver serviços e valores</summary>${tabela(e)}</details>
+<details class="det"${_abertos.has('mat') ? ' open' : ''} data-d="mat"><summary>Ver materiais (${e.ins.length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${e.ins.map(i => `<tr><td>${esc(i.n)}</td><td class="n">${qtdTxt(i)}</td></tr>`).join('')}</tbody></table></div></details>
+<details class="det"${_abertos.has('fer') ? ' open' : ''} data-d="fer"><summary>Ver ferramentas e equipamentos (${brl(e.eqp)})</summary><div class="wrap"><table><thead><tr><th>Ferramenta / equipamento</th><th class="n">Qtd</th><th class="n">Tempo</th><th class="n">Custo</th></tr></thead><tbody>${e.ferr.map(f => `<tr><td>${esc(f.n)}</td><td class="n">${f.q} ${esc(f.un)}</td><td class="n">${f.dia ? e.dias + (e.dias > 1 ? ' dias' : ' dia') : '-'}</td><td class="n">${brl(f.q * (f.dia ? e.dias : 1) * f.p)}</td></tr>`).join('')}</tbody></table></div></details>
 <div class="nav"><button class="sec" data-nav="-1" ${cur === 0 ? 'disabled' : ''}>‹ Etapa anterior</button><button data-nav="1" ${cur === ETS.length - 1 ? 'disabled' : ''}>Próxima etapa ›</button></div></section>
 <section class="cx"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Resumo da obra</h2><span style="background:#f59e0b;color:#111827;font-weight:900;border-radius:10px;padding:4px 10px">${fmt(M_.Apiso, 2)} m² de obra</span></div><p class="mut peq" style="margin:0 0 8px">Só as etapas e o total. Até esta etapa: <b>${brl(ate)}</b> de ${brl(T)}</p>
 <div class="wrap"><table><thead><tr><th>Etapa</th><th class="n">Material</th><th class="n">Mão de obra</th><th class="n">Ferram.</th><th class="n">Dias</th></tr></thead><tbody>
 ${ETS.map((x, i) => `<tr data-i2="${i}" style="cursor:pointer${i === cur ? ';background:#13234a' : ''}"><td>${i + 1}. ${esc(x.nome)}</td><td class="n">${brl(x.mat)}</td><td class="n">${brl(x.mo)}</td><td class="n">${brl(x.eqp)}</td><td class="n">${x.dias}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Total</td><td class="n">${brl(tot.mat)}</td><td class="n">${brl(tot.mo)}</td><td class="n">${brl(tot.eq)}</td><td class="n">${tot.d}</td></tr><tr><td colspan="5">Obra: <b>${brl(T)}</b> · ${fmt(M_.Apiso, 1)} m² · ${brl(T / Math.max(1, M_.Apiso))} por m²</td></tr></tfoot></table></div></section>
+<section class="cx"><h2>Todos os materiais da obra</h2><p class="mut peq" style="margin:0 0 6px">A lista de compras da casa inteira, somando todas as etapas.</p>
+<details class="det"${_abertos.has('tudo') ? ' open' : ''} data-d="tudo"><summary>Ver a lista completa (${listaTudo().length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${listaTudo().map(i => `<tr><td>${esc(i.n)}</td><td class="n">${qtdTxt(i)}</td></tr>`).join('')}</tbody></table></div></details></section>
 <div class="nav"><button data-pdf>Baixar o orçamento completo em PDF</button></div>
 <p class="aviso"><b>Estimativa.</b> Valores de ${esc(REF)}, sem BDI, sem projetos complementares, ART, taxas e terreno. Fundação calculada para solo bom; o valor final depende da sondagem do solo e do projeto estrutural de um engenheiro. Os dias contam cada etapa feita uma depois da outra.</p>
 ${ehAdm ? admPrecos() : ''}`;
@@ -538,6 +560,8 @@ async function gerarPDF() {
     yz = tab(yz + 6, [{ w: .75 }, { w: .25, a: 'r' }], ['Quantitativo de materiais', 'Quantidade'], e.ins.map(x => [x.n, `${fmt(x.q < 10 && !inteiro.includes(x.un) ? x.q : Math.ceil(x.q), x.q < 10 && !inteiro.includes(x.un) ? 2 : 0)} ${x.un}`]), null, [71, 85, 105]);
     if (e.ferr.length) tab(yz + 6, [{ w: .52 }, { w: .16, a: 'r' }, { w: .14, a: 'r' }, { w: .18, a: 'r' }], ['Ferramentas e equipamentos', 'Qtd', 'Tempo', 'Custo'], e.ferr.map(f => [f.n, `${f.q} ${f.un}`, f.dia ? `${e.dias} d` : '-', R2(f.q * (f.dia ? e.dias : 1) * f.p)]), null, [71, 85, 105]);
   }
+  doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(17, 24, 39); doc.text('Todos os materiais da obra', mg, 16);
+  tab(22, [{ w: .75 }, { w: .25, a: 'r' }], ['Material', 'Quantidade'], listaTudo().map(i => [i.n, qtdTxt(i)]), null, [71, 85, 105]);
   const n = doc.getNumberOfPages();
   for (let k = 1; k <= n; k++) { doc.setPage(k); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
     doc.text(doc.splitTextToSize(`Estimativa (${REF}), sem BDI, projetos complementares, ART, taxas e terreno. Fundação para solo bom; o valor final depende da sondagem e do projeto estrutural de um engenheiro.`, W2 - 2 * mg - 20), mg, 288);
