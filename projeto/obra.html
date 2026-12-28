@@ -161,13 +161,19 @@ function medir(g) {
     for (let i = 0; i <= n; i++) { const t = l.a + (l.b - l.a) * i / n; l.o === 'h' ? poe(t, l.at) : poe(l.at, t); }
   }
   for (const a of linhas) for (const b of linhas) if (a.o === 'h' && b.o === 'v' && b.at >= a.a - 0.05 && b.at <= a.b + 0.05 && a.at >= b.a - 0.05 && a.at <= b.b + 0.05) poe(b.at, a.at);
-  const portas = ops.filter(o => o.t === 'P'), janelas = ops.filter(o => o.t !== 'P');
+  // 28/12/2026: na planta, porta e janela são vão entre os pedaços de parede; o h da janela é a altura dela (topo = peitoril + h).
+  // V é vão livre (passagem, cozinha americana com meia parede), não é janela.
+  const portas = ops.filter(o => o.t === 'P'), janelas = ops.filter(o => o.t !== 'P' && o.t !== 'V');
   const portasInt = portas.filter(o => !o.ent && !o.vidro), portasExt = portas.filter(o => o.ent || o.vidro);
-  const Ajan = janelas.reduce((s, o) => s + o.w * (o.h ? (o.h - (o.pe ?? 1.1)) : 1.0), 0);
+  const hJan = o => o.h ?? 1.0, naSeg = o => segs.some(s => s.o === o.o && Math.abs(s.at - o.at) < 0.1 && s.a <= o.a + 0.02 && s.b >= o.a + o.w - 0.02);
+  const Ajan = janelas.reduce((s, o) => s + o.w * hJan(o), 0);
   const Aport = portas.reduce((s, o) => s + o.w * 2.1, 0);
-  const Aalv = Math.max(0, Lpar * PD - Ajan);
+  // parede de verdade = pedaços inteiros + peitoril e verga dos vãos (o vão em si não tem tijolo)
+  const ajuste = o => { const alto = o.t === 'P' ? 2.1 : o.t === 'V' ? (o.meia ? PD - o.meia : PD) : hJan(o); return naSeg(o) ? -o.w * alto : o.w * (PD - alto); };
+  const AalvExt = Math.max(0, segs.filter(s => s.fora).reduce((s2, p) => s2 + (p.b - p.a) * PD, 0) + ops.filter(o => o.fora).reduce((s2, o) => s2 + ajuste(o), 0));
+  const Aalv = Math.max(0, Lpar * PD + ops.reduce((s2, o) => s2 + ajuste(o), 0)), AalvInt = Math.max(0, Aalv - AalvExt);
   const Lext = segs.filter(s => s.fora).reduce((s, p) => s + (p.b - p.a), 0), Lint = Lpar - Lext;
-  const Arebint = Math.max(0, (Lint * 2 + Lext) * PD - Ajan - Aport * 1.5), Arebext = Math.max(0, Lext * PD - Ajan * 0.5);
+  const Arebint = AalvInt * 2 + AalvExt, Arebext = AalvExt;
   const W = +g.W, C = +g.C, perim = 2 * (W + C);
   const nB = rooms.filter(r => r.tipo === 'banheiro').length, nCoz = rooms.filter(r => r.tipo === 'cozinha' || r.tipo === 'area_gourmet').length;
   const nLav = rooms.filter(r => r.tipo === 'lavanderia').length;
@@ -345,11 +351,19 @@ function iniciaCena(g, m) {
     const g2 = G(id);
     for (const s of (g.paredes || [])) {
       const a = Math.min(s.a, s.b), b = Math.max(s.a, s.b), mat2 = mat; mat = mat2.fora ? (s.fora ? mat2.fora : mat2.dentro) : mat2;
-      const vaos = (g.ops || []).filter(o => o.t !== 'P' && o.o === s.o && Math.abs(o.at - s.at) < 0.1 && o.a < b && o.a + o.w > a).map(o => [Math.max(a, o.a), Math.min(b, o.a + o.w), o.pe ?? 1.1, o.h ?? 2.1]).sort((x, y) => x[0] - y[0]);
+      const vaos = (g.ops || []).filter(o => o.t !== 'P' && o.o === s.o && Math.abs(o.at - s.at) < 0.1 && o.a < b && o.a + o.w > a).map(o => [Math.max(a, o.a), Math.min(b, o.a + o.w), o.pe ?? 1.1, (o.pe ?? 1.1) + (o.h ?? 1.0)]).sort((x, y) => x[0] - y[0]);
       let p = a; const l = { o: s.o, at: s.at };
       for (const [v0, v1, pe, h] of vaos) { if (v0 > p) linhaBox(g2, mat, { ...l, a: p, b: v0 }, 0.07, PD - 0.3, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, 0.07, pe, esp); linhaBox(g2, mat, { ...l, a: v0, b: v1 }, h, PD - 0.3, esp); p = v1; }
       if (b > p) linhaBox(g2, mat, { ...l, a: p, b }, 0.07, PD - 0.3, esp);
       mat = mat2;
+    }
+    // vão da janela entre dois pedaços de parede: sobe o peitoril e a verga (sem isso ficava um buraco do chão ao teto)
+    const naSeg = o => (g.paredes || []).some(s => s.o === o.o && Math.abs(s.at - o.at) < 0.1 && Math.min(s.a, s.b) <= o.a + 0.02 && Math.max(s.a, s.b) >= o.a + o.w - 0.02);
+    for (const o of (g.ops || []).filter(o => o.t !== 'P' && !naSeg(o))) {
+      const mt = mat.fora ? (o.fora ? mat.fora : mat.dentro) : mat, L = { o: o.o, at: o.at, a: o.a, b: o.a + o.w };
+      if (o.t === 'V') { if (o.meia) linhaBox(g2, mt, L, 0.07, o.meia, esp); continue; } // vão livre: só a meia parede, se tiver
+      const pe = o.pe ?? 1.1, tp = pe + (o.h ?? 1.0);
+      linhaBox(g2, mt, L, 0.07, pe, esp); if (tp < PD - 0.3) linhaBox(g2, mt, L, tp, PD - 0.3, esp);
     }
     // portas: verga em cima do vão
     for (const o of (g.ops || []).filter(o => o.t === 'P')) linhaBox(g2, mat.fora ? (o.ent || o.vidro ? mat.fora : mat.dentro) : mat, { o: o.o, at: o.at, a: o.a, b: o.a + o.w }, 2.1, PD - 0.3, esp);
@@ -387,7 +401,7 @@ function iniciaCena(g, m) {
         pv.position.set(h ? o.a + 0.05 : o.at, 0.09, h ? o.at : o.a + 0.05); pv.rotation.y = h ? -1.3 : 1.3; gr.add(pv);
       }
     }
-    else { const pe = o.pe ?? 1.1, hj = o.h ?? 2.1; linhaBox(gr, mats.vidro, L, pe, hj, 0.03); linhaBox(gr, mats.esq, L, pe, pe + 0.04, 0.07); linhaBox(gr, mats.esq, L, hj - 0.04, hj, 0.07);
+    else { if (o.t === 'V') continue; const pe = o.pe ?? 1.1, hj = pe + (o.h ?? 1.0); linhaBox(gr, mats.vidro, L, pe, hj, 0.03); linhaBox(gr, mats.esq, L, pe, pe + 0.04, 0.07); linhaBox(gr, mats.esq, L, hj - 0.04, hj, 0.07);
       for (const a1 of [o.a, o.a + o.w / 2 - 0.02, o.a + o.w - 0.04]) linhaBox(gr, mats.esq, { o: o.o, at: o.at, a: a1, b: a1 + 0.04 }, pe, hj, 0.07); // caixilho com montante no meio
       linhaBox(gr, mats.brita, { ...L, a: o.a - 0.05, b: o.a + o.w + 0.05 }, pe - 0.03, pe, 0.22); } // peitoril
   }
