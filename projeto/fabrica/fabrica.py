@@ -213,6 +213,14 @@ def publicar_prontos():
             print('  não publiquei:', corpo['item']['id'])
     return ruim
 
+def paleta_de(id_):
+    f = os.path.join(LOJA, 'paletas.json')
+    m = json.load(open(f)) if os.path.exists(f) else {}
+    if id_ not in m:
+        m[id_] = max(m.values(), default=-1) + 1
+        json.dump(m, open(f, 'w'), separators=(',', ':'))
+    return m[id_]
+
 def fazer(c, pw, porta, ordem, so_fotos=False):
     id_ = c['id']
     print(f"== {id_}: {(c.get('dados') or {}).get('titulo') or titulo(c)}")
@@ -222,6 +230,9 @@ def fazer(c, pw, porta, ordem, so_fotos=False):
         print('  pulei (gerador achou problema):', o.get('error') or o.get('erros'))
         return False
     area = float(o['casa'].get('area') or c['info']['area'])
+    # 28/12/2026: cada casa da loja com uma combinação de cores de fachada, em sequência (paletas.json); galpão fica no padrão
+    if not id_.startswith('fab-gal-'):
+        o['geo']['paleta'] = paleta_de(id_)
     json.dump(o['geo'], open(os.path.join(LOJA, f'{id_}-3d.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     b = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     try:
@@ -247,6 +258,12 @@ def fazer(c, pw, porta, ordem, so_fotos=False):
                 break
         if len(fotos) < 2:
             raise RuntimeError('3D sem fotos ' + '; '.join(erros[:3]))
+        # 28/12/2026 conferidor de platibanda: o 3D fecha os vãos e confere de novo; se sobrar vão, o projeto não entra
+        pl = pg.evaluate('() => window.__platibanda || null')
+        if pl and pl.get('resto'):
+            raise RuntimeError(f"platibanda com vão ({pl['resto']} pontos)")
+        if pl and pl.get('vaos'):
+            print(f"  platibanda: fechei {pl['fechados']} trechos com vão")
     finally:
         b.close()
     nomes = {'Fachada': 'fachada', 'Perspectiva da frente': 'perspectiva', 'Vista aérea': 'aerea', 'Perspectiva do fundo': 'fundo'}
