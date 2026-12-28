@@ -1,3 +1,4 @@
+import zlib
 import argparse, base64, json, os, re, socket, subprocess, sys, threading, time, urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,14 +23,20 @@ GALPOES = [(15, 30, 12, 20), (15, 35, 12, 24), (15, 40, 12, 28), (15, 25, 12, 15
 
 def catalogo():
     out, vistos = ([], set())
+    f = os.path.join(LOJA, 'paletas.json')
+    na_loja = set(json.load(open(f))) if os.path.exists(f) else set()  # 28/12/2026: casa que já está na loja nunca some do catálogo
 
     def poe(fr, pr, q, s, g, esc=False, amp=0.0, ap=False):
-        m = montar(fr, pr, q, s, gourmet=g, escritorio=esc, amplo=amp, alto=ap)
+        id_ = ('fab-ap-' if ap else 'fab-') + f'{fr}x{pr}-{q}q' + (f'-{s}s' if s else '') + ('-g' if g else '') + ('-e' if esc else '') + ('-a' if amp else '')
+        # 28/12/2026: planta variada (espelhada, suíte no fundo...) revezando na ordem da loja, junto com as cores e o muro
+        try:
+            m = montar(fr, pr, q, s, gourmet=g, escritorio=esc, amplo=amp, alto=ap, variante=variante_de(id_))
+        except TypeError:
+            m = montar(fr, pr, q, s, gourmet=g, escritorio=esc, amplo=amp, alto=ap)
         if not m:
             return
-        id_ = ('fab-ap-' if ap else 'fab-') + f'{fr}x{pr}-{q}q' + (f'-{s}s' if s else '') + ('-g' if g else '') + ('-e' if esc else '') + ('-a' if amp else '')
         chave = json.dumps(m[0]['comodos'], sort_keys=True) + str(fr)
-        if id_ in vistos or chave in vistos:
+        if id_ in vistos or (chave in vistos and id_ not in na_loja):
             return
         vistos.update([id_, chave])
         out.append({'id': id_, 'fr': fr, 'pr': pr, 'q': q, 's': s, 'g': g, 'e': esc, 'a': amp, 'ap': ap, 'leitura': m[0], 'info': m[1]})
@@ -213,6 +220,11 @@ def publicar_prontos():
             print('  não publiquei:', corpo['item']['id'])
     return ruim
 
+def variante_de(id_):
+    f = os.path.join(LOJA, 'paletas.json')
+    m = json.load(open(f)) if os.path.exists(f) else {}
+    return (m[id_] if id_ in m else zlib.crc32(id_.encode())) % 4
+
 def paleta_de(id_):
     f = os.path.join(LOJA, 'paletas.json')
     m = json.load(open(f)) if os.path.exists(f) else {}
@@ -341,6 +353,15 @@ def main():
                         print('  falhou:', str(e)[:300])
                     if r:
                         break
+                # 28/12/2026: a planta nova (variada) das fotos e folhas passa a ser a do PDF e do DXF de quem comprar
+                if r and c['id'] in ids_cat:
+                    try:
+                        at = chamar({'acao': 'ler', 'id': c['id']})
+                        if at.get('leitura') is not None and at.get('leitura') != c['leitura']:
+                            ok = chamar({'acao': 'publicar', 'item': {'id': c['id']}, 'dados': at.get('dados') or dados_de(c), 'leitura': c['leitura']}).get('ok')
+                            print('  planta nova gravada' if ok else '  planta nova NÃO gravada')
+                    except Exception as e:
+                        print('  planta nova não gravada:', str(e)[:200])
                 if not r:
                     ruins.append(c['id'])
                 sys.stdout.flush()
