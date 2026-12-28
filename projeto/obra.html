@@ -183,8 +183,12 @@ function medir(g) {
   for (let i = 0; i < xs.length; i++) { let a = null; for (let j = 0; j < ys.length; j++) { const e = j < ys.length - 1 && cob(i - 1, j) !== cob(i, j); if (e && a === null) a = ys[j]; if (!e && a !== null) { borda.push({ o: 'v', at: xs[i], a, b: ys[j] }); a = null; } } }
   for (let j = 0; j < ys.length - 1; j++) { let a = null; for (let i = 0; i <= xs.length - 1; i++) { const c2 = i < xs.length - 1 && cob(i, j); if (c2 && a === null) a = xs[i]; if (!c2 && a !== null) { faixas.push({ x0: a, x1: xs[i], y0: ys[j], y1: ys[j + 1] }); a = null; } } }
   const perimCasa = borda.reduce((s2, b) => s2 + (b.b - b.a), 0);
+  // 28/12/2026: contorno sem parede embaixo (garagem coberta, varanda, área): pilar nos cantos e viga, para a platibanda não ficar solta
+  const naParede = b => linhas.some(l => l.o === b.o && Math.abs(l.at - b.at) < 0.05 && l.a <= b.a + 0.05 && l.b >= b.b - 0.05);
+  const vigasBorda = borda.filter(b => !naParede(b));
+  for (const b of vigasBorda) for (const t of [b.a, b.b]) b.o === 'h' ? poe(t, b.at) : poe(b.at, t);
   const prof = Apiso > 150 ? 2.0 : 1.5;
-  return { borda, faixas, perimCasa, PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
+  return { borda, vigasBorda, faixas, perimCasa, PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
 }
 
 // ---------- orçamento por etapa ----------
@@ -321,7 +325,7 @@ function iniciaCena(g, m) {
   // pilares e vigas
   gr = G('estrutura');
   for (const [x, z] of m.pts) caixa(gr, mats.conc, x - 0.09, 0.07, z - 0.09, x + 0.09, PD, z + 0.09);
-  for (const l of m.linhas) linhaBox(gr, mats.conc, l, PD - 0.3, PD);
+  for (const l of [...m.linhas, ...m.vigasBorda]) linhaBox(gr, mats.conc, l, PD - 0.3, PD);
   // laje
   gr = G('laje');
   for (const r of m.fechado) caixa(gr, mats.concN, r.x0 - 0.05, PD, r.y0 - 0.05, r.x1 + 0.05, PD + 0.12, r.y1 + 0.05);
@@ -344,7 +348,7 @@ function iniciaCena(g, m) {
   gr = G('cobertura');
   const Hp = Math.max(PD + 0.9, +g.Hp || PD + 1.2);
   // 28/12/2026 (Eng. Willian): platibanda completa em todo o contorno da casa, sem falha; telha e metalon só em cima da casa
-  for (const b of m.borda) linhaBox(gr, mats.ext, { ...b, a: b.a - 0.075, b: b.b + 0.075 }, PD + 0.12, Hp, 0.15);
+  for (const b of m.borda) linhaBox(gr, mats.ext, { ...b, a: b.a - 0.075, b: b.b + 0.075 }, PD - 0.3, Hp, 0.16); // desce até a viga: faixa contínua, sem vão embaixo
   for (const f of m.faixas) {
     const n = Math.max(1, Math.round((f.x1 - f.x0) / 1.0));
     for (let i = 0; i <= n; i++) { const x = f.x0 + 0.08 + ((f.x1 - f.x0 - 0.16) * i) / n; caixa(gr, mats.metal, x - 0.025, PD + 0.4, f.y0 + 0.05, x + 0.025, PD + 0.5, f.y1 - 0.05); }
