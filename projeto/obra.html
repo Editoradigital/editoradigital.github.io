@@ -309,6 +309,12 @@ function iniciaCena(g, m, R = null) {
   terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; terra.renderOrder = 1; raiz.add(terra); grupos._terra = terra;
   const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(fr, 0.001, pr)), new THREE.LineBasicMaterial({ color: 0x7a5534 }));
   borda.position.set(ox + fr / 2, 0, oz + pr / 2); raiz.add(borda);
+  // 28/12/2026 (Eng. Willian): FRENTE e FUNDO escritos no chão do lote, discretos, para ninguém se perder desde o gabarito
+  const placa = (txt, z) => { const cv = DOC.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d'); c.font = '900 92px system-ui, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText(txt, 256, 68);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const L = Math.min(fr * 0.55, 4.2);
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(L, L / 4), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.75, depthWrite: false }));
+    me.rotation.set(-Math.PI / 2, 0, R ? 0 : Math.PI); if (R) me.scale.y = -1; me.position.set(ox + fr / 2, 0.07, z); me.renderOrder = 3; raiz.add(me); return me; };
+  placa('FRENTE', oz + 0.9); placa('FUNDO', oz + pr - 0.9);
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
   const mats = { conc: M(0xb9b9b4), concN: M(0x9c9c97), aco: M(0x4b5563, { metalness: 0.6, roughness: 0.4 }), mad: M(0xc08a4e), tij: M(0xb5562f), cinza: M(0xa8a29e), reb: M(0xd6d3cc), pint: M(0xf3efe6), ext: M(0xece7dc), metal: M(0x6b7280, { metalness: 0.5, roughness: 0.4 }), telha: M(0xe5e7eb, { metalness: 0.2, roughness: 0.5 }), piso: M(0xe7e2d8, { roughness: 0.35 }), vidro: new THREE.MeshPhysicalMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.45, roughness: 0.05 }), esq: M(0x1f2937, { metalness: 0.4 }), porta: M(0x8b5a2b), el: M(0xf97316), ag: M(0x2563eb), esg: M(0x9ca3af), louca: M(0xffffff, { roughness: 0.2 }), muro: M(0xe2ddd2), portao: M(0x111827, { metalness: 0.5 }), brita: M(0x8c8c8c) };
   const G = id => { const gr = new THREE.Group(); gr.visible = false; gr.userData.id = id; raiz.add(gr); grupos[id] = gr; return gr; };
