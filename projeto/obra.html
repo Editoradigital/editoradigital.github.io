@@ -280,15 +280,17 @@ function iniciaCena(g, m) {
   cam = new THREE.PerspectiveCamera(45, box.clientWidth / box.clientHeight, 0.1, 400);
   const cx = m.W / 2, cz = m.C / 2;
   cam.position.set(cx + m.W * 1.1 + 6, Math.max(m.W, m.C) * 0.9 + 4, cz + m.C * 0.9 + 6);
-  ctl = new OrbitControls(cam, ren.domElement); ctl.target.set(cx, 0.6, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.49; ctl.update();
+  ctl = new OrbitControls(cam, ren.domElement); ctl.target.set(cx, 0.6, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.62; ctl.update();
   cena.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.1));
   const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(cx - 15, 25, cz - 10); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); sol.target.position.set(cx, 0, cz); cena.add(sol, sol.target);
   // terreno (o lote) e o chão em volta
   const ox = -(+g.casa?.x0 || 0), oz = -(+g.casa?.y0 || 0), fr = +g.lote?.fr || m.W + 3, pr = +g.lote?.prof || m.C + 10;
-  const chao = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: 0x9db382 })); chao.rotation.x = -Math.PI / 2; chao.position.y = -0.02; chao.receiveShadow = true; cena.add(chao);
-  const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0xb58a5e, transparent: true, opacity: 1 }));
-  terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; cena.add(terra); grupos._terra = terra;
+  // sem o gramado em volta: só o lote aparece, e a terra fica transparente para enxergar as estacas enterradas
+  const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0xb58a5e, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+  terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; terra.renderOrder = 1; cena.add(terra); grupos._terra = terra;
+  const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(fr, 0.001, pr)), new THREE.LineBasicMaterial({ color: 0x7a5534 }));
+  borda.position.set(ox + fr / 2, 0, oz + pr / 2); cena.add(borda);
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
   const mats = { conc: M(0xb9b9b4), concN: M(0x9c9c97), aco: M(0x4b5563, { metalness: 0.6, roughness: 0.4 }), mad: M(0xc08a4e), tij: M(0xb5562f), cinza: M(0xa8a29e), reb: M(0xd6d3cc), pint: M(0xf3efe6), ext: M(0xece7dc), metal: M(0x6b7280, { metalness: 0.5, roughness: 0.4 }), telha: M(0xe5e7eb, { metalness: 0.2, roughness: 0.5 }), piso: M(0xe7e2d8, { roughness: 0.35 }), vidro: new THREE.MeshPhysicalMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.45, roughness: 0.05 }), esq: M(0x1f2937, { metalness: 0.4 }), porta: M(0x8b5a2b), el: M(0xf97316), ag: M(0x2563eb), esg: M(0x9ca3af), louca: M(0xffffff, { roughness: 0.2 }), muro: M(0xe2ddd2), portao: M(0x111827, { metalness: 0.5 }), brita: M(0x8c8c8c) };
   const G = id => { const gr = new THREE.Group(); gr.visible = false; gr.userData.id = id; cena.add(gr); grupos[id] = gr; return gr; };
@@ -440,7 +442,7 @@ function mostra(idx, ets) {
   // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte)
   const dentro = ['piso', 'esquadrias', 'eletrica', 'agua', 'acab'].includes(id);
   if (dentro) { grupos.cobertura.visible = false; grupos.laje.visible = false; }
-  grupos._terra.material.opacity = id === 'fundacao' || id === 'gabarito' ? 0.35 : 1; grupos._terra.material.transparent = true;
+  grupos._terra.material.opacity = id === 'fundacao' || id === 'gabarito' ? 0.3 : 0.45; // terra sempre transparente: as estacas aparecem em todas as etapas
   if (id === 'fundacao') grupos.gabarito.visible = true;
   $('#rot').hidden = false; $('#rot').textContent = `${idx + 1}. ${ets[idx].nome}${dentro ? ' · vista sem o telhado' : ''}`;
 }
