@@ -61,7 +61,8 @@ tfoot td{font-weight:800;border-bottom:0}
 // água fria, acabamentos, caixa de recarga, muro e portão), com material e mão de obra separados, dias e equipe.
 // Quantidades saem da mesma geometria do 3D (paredes, aberturas e cômodos do gerador). Preços: tabela projetos_orc_precos
 // (o dono atualiza; o robô mensal grava SINAPI-GO e GOINFRA do mês). Sem preço no banco, usa a referência inicial abaixo.
-import * as THREE from 'three';
+import * as THREE0 from 'three';
+let THREE = THREE0, DOC = document, REAL = null; // REAL: o 3D real do projeto (passeio.html) aberto dentro da página
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const SB = 'https://srupdryynsnkqfgzcnqm.supabase.co', KEY = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ';
@@ -228,7 +229,9 @@ function orcar(m) {
   E.push({ id: 'recarga', nome: 'Caixa de recarga', eq: { pedreiro: 1, servente: 1 }, info: `${vRec} m³ (1 m³ a cada 200 m², Rio Verde)`, itens: [it('recarga', vRec)] });
   const fr = +m.lote.fr, pr = +m.lote.prof, Lmuro = Math.max(0, 2 * pr + fr - 4.0);
   E.push({ id: 'muro', nome: 'Muro e portão', eq: { pedreiro: 1, servente: 2, serralheiro: 1 }, info: `${fmt(Lmuro, 1)} m de muro com 2,20 m, portão da garagem e portão social`, itens: [it('muro', Lmuro * 2.2), it('portaocarro', 2.6 * 2.2), it('portaosocial', 1)] });
-    for (const e of E) { const r = insumos(e, m); e.ins = r.ins; e.ferr = r.ferr; }
+    // 28/12/2026 (Eng. Willian): etapas na ordem do serviço; porcelanato antes da laje só para dar para ver; elétrica e água desenhadas por cima da laje
+  E.sort((a, b) => ORDEM.indexOf(a.id) - ORDEM.indexOf(b.id));
+  for (const e of E) { const r = insumos(e, m); e.ins = r.ins; e.ferr = r.ferr; }
   for (const e of E) {
     e.mat = e.itens.reduce((s, i) => s + i.mat, 0); e.mo = e.itens.reduce((s, i) => s + i.mo, 0);
     const dia = Object.entries(e.eq).reduce((s, [f, n]) => s + n * (DIARIA[f] || 200), 0);
@@ -282,35 +285,40 @@ function insumos(e, m) {
 
 // ---------- cena 3D ----------
 let ren, cam, cena, ctl, grupos = {}, alvo = 0, animando = [];
-function iniciaCena(g, m) {
-  const box = $('#cena'); ren = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
+function iniciaCena(g, m, R = null) {
+  const box = $('#cena'), cx = m.W / 2, cz = m.C / 2; let raiz;
+  if (R) { // 3D real: usa a cena, a câmera e a luz do passeio; o que é só da obra (fundação, estrutura, instalações) entra num grupo no lugar da casa
+    REAL = R; THREE = R.THREE; DOC = R.doc; cena = R.cena; cam = R.cam; ren = R.ren;
+    raiz = new THREE.Group(); raiz.position.set(+g.casa?.x0 || 0, 0, -(+g.casa?.y0 || 0)); raiz.scale.z = -1; cena.add(raiz); R.raiz = raiz; $('#carr')?.remove();
+  } else {
+  ren = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
   ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(box.clientWidth, box.clientHeight); ren.shadowMap.enabled = true;
   box.appendChild(ren.domElement); $('#carr').remove();
-  cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaf4, 40, 120);
+  cena = new THREE.Scene(); cena.fog = new THREE.Fog(0xdfeaf4, 40, 120); raiz = cena;
   cam = new THREE.PerspectiveCamera(45, box.clientWidth / box.clientHeight, 0.1, 400);
-  const cx = m.W / 2, cz = m.C / 2;
   cam.position.set(cx + m.W * 1.1 + 6, Math.max(m.W, m.C) * 0.9 + 4, cz + m.C * 0.9 + 6);
   ctl = new OrbitControls(cam, ren.domElement); ctl.target.set(cx, 0.6, cz); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.62; ctl.update();
   cena.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.1));
   const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(cx - 15, 25, cz - 10); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); sol.target.position.set(cx, 0, cz); cena.add(sol, sol.target);
+  }
   // terreno (o lote) e o chão em volta
   const ox = -(+g.casa?.x0 || 0), oz = -(+g.casa?.y0 || 0), fr = +g.lote?.fr || m.W + 3, pr = +g.lote?.prof || m.C + 10;
   // sem o gramado em volta: só o lote aparece, e a terra fica transparente para enxergar as estacas enterradas
   const terra = new THREE.Mesh(new THREE.PlaneGeometry(fr, pr), new THREE.MeshLambertMaterial({ color: 0x9a6738, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
-  terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; terra.renderOrder = 1; cena.add(terra); grupos._terra = terra;
+  terra.rotation.x = -Math.PI / 2; terra.position.set(ox + fr / 2, -0.01, oz + pr / 2); terra.receiveShadow = true; terra.renderOrder = 1; raiz.add(terra); grupos._terra = terra;
   const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(fr, 0.001, pr)), new THREE.LineBasicMaterial({ color: 0x7a5534 }));
-  borda.position.set(ox + fr / 2, 0, oz + pr / 2); cena.add(borda);
+  borda.position.set(ox + fr / 2, 0, oz + pr / 2); raiz.add(borda);
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
   const mats = { conc: M(0xb9b9b4), concN: M(0x9c9c97), aco: M(0x4b5563, { metalness: 0.6, roughness: 0.4 }), mad: M(0xc08a4e), tij: M(0xb5562f), cinza: M(0xa8a29e), reb: M(0xd6d3cc), pint: M(0xf3efe6), ext: M(0xece7dc), metal: M(0x6b7280, { metalness: 0.5, roughness: 0.4 }), telha: M(0xe5e7eb, { metalness: 0.2, roughness: 0.5 }), piso: M(0xe7e2d8, { roughness: 0.35 }), vidro: new THREE.MeshPhysicalMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.45, roughness: 0.05 }), esq: M(0x1f2937, { metalness: 0.4 }), porta: M(0x8b5a2b), el: M(0xf97316), ag: M(0x2563eb), esg: M(0x9ca3af), louca: M(0xffffff, { roughness: 0.2 }), muro: M(0xe2ddd2), portao: M(0x111827, { metalness: 0.5 }), brita: M(0x8c8c8c) };
-  const G = id => { const gr = new THREE.Group(); gr.visible = false; gr.userData.id = id; cena.add(gr); grupos[id] = gr; return gr; };
+  const G = id => { const gr = new THREE.Group(); gr.visible = false; gr.userData.id = id; raiz.add(gr); grupos[id] = gr; return gr; };
   const caixa = (gr, mat, x0, y0, z0, x1, y1, z1) => { const me = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.01, x1 - x0), Math.max(0.01, y1 - y0), Math.max(0.01, z1 - z0)), mat); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); me.castShadow = me.receiveShadow = true; gr.add(me); return me; };
   const barra = (gr, mat, x, z, y0, y1, r = 0.012) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 6), mat); me.position.set(x, (y0 + y1) / 2, z); gr.add(me); return me; };
   const tubo = (gr, mat, a, b, r = 0.02) => { const v = new THREE.Vector3().subVectors(b, a), me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 6), mat); me.position.copy(a).addScaledVector(v, 0.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); gr.add(me); return me; };
   const PD = m.PD, t = 0.15;
   const linhaBox = (gr, mat, l, y0, y1, esp = t) => { const mt = typeof mat === 'function' ? mat(l.b - l.a, y1 - y0) : mat; return l.o === 'h' ? caixa(gr, mt, l.a, y0, l.at - esp / 2, l.b, y1, l.at + esp / 2) : caixa(gr, mt, l.at - esp / 2, y0, l.a, l.at + esp / 2, y1, l.b); };
   // 28/12/2026 (Eng. Willian): evolução com cara de obra real, igual ao 3D do projeto: tijolo, reboco, pintura com cor de verdade
-  const telaTex = (draw, w = 256, h = 256) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); draw(c, w, h); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; };
+  const telaTex = (draw, w = 256, h = 256) => { const cv = DOC.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); draw(c, w, h); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; };
   const ruido = (c, w, h, n, a, cores) => { for (let i = 0; i < n; i++) { c.globalAlpha = a * Math.random(); c.fillStyle = cores[i % cores.length]; const r = 1 + Math.random() * 3; c.fillRect(Math.random() * w, Math.random() * h, r, r); } c.globalAlpha = 1; };
   const manchas = (c, w, h, n, cores) => { for (let i = 0; i < n; i++) { const x = Math.random() * w, y = Math.random() * h, r = 50 + Math.random() * 90, gd = c.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, cores[i % cores.length]); gd.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gd; c.fillRect(x - r, y - r, 2 * r, 2 * r); } };
   // tijolo cerâmico: a tela vale 0,6 m x 0,6 m (3 fiadas de 20 cm, tijolo de 30 cm, juntas desencontradas)
@@ -319,7 +327,7 @@ function iniciaCena(g, m) {
   const texQueim = telaTex((c, w, h) => { c.fillStyle = '#6f7375'; c.fillRect(0, 0, w, h); manchas(c, w, h, 16, ['rgba(52,56,58,.16)', 'rgba(150,154,155,.16)', 'rgba(90,94,96,.14)']); ruido(c, w, h, 1200, 0.18, ['#5f6365', '#b7b9b9']); });
   const texAzul = telaTex((c, w, h) => { c.fillStyle = '#9fc2e0'; c.fillRect(0, 0, w, h); ruido(c, w, h, 600, 0.08, ['#86aed1', '#c3dbef']); });
   const matTex = (base, tx, ty, o = {}) => (L, H) => { const t2 = base.clone(); t2.repeat.set(Math.max(0.2, L / tx), Math.max(0.2, H / ty)); t2.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t2, roughness: 0.9, ...o }); };
-  const mTij = matTex(texTij, 0.6, 0.6), mReb = matTex(texReb, 1.5, 1.5), mFora = matTex(texQueim, 2.5, 2.5, { roughness: 0.55 }), mDentro = matTex(texAzul, 2, 2, { roughness: 0.8 }); grupos._mFora = mFora; grupos._mReb = mReb;
+  const mTij = matTex(texTij, 0.6, 0.6), mReb = matTex(texReb, 1.5, 1.5), mFora = matTex(texQueim, 2.5, 2.5, { roughness: 0.55 }), mDentro = matTex(texAzul, 2, 2, { roughness: 0.8 }); grupos._mFora = mFora; grupos._mReb = mReb; grupos._mTij = mTij;
   // gabarito
   let gr = G('gabarito');
   const gx0 = -1, gz0 = -1, gx1 = m.W + 1, gz1 = m.C + 1;
@@ -341,8 +349,9 @@ function iniciaCena(g, m) {
   for (const r of m.coberto) caixa(gr, mats.cinza, r.x0, 0.02, r.y0, r.x1, 0.07, r.y1);
   // pilares e vigas
   gr = G('estrutura');
-  for (const [x, z] of m.pts) caixa(gr, mats.conc, x - 0.09, 0.07, z - 0.09, x + 0.09, PD, z + 0.09);
-  for (const l of [...m.linhas, ...m.vigasBorda]) linhaBox(gr, mats.conc, l, PD - 0.3, PD);
+  const rp = R ? 0.065 : 0.09; // no 3D real o pilar e a viga ficam dentro da parede (15 cm)
+  for (const [x, z] of m.pts) caixa(gr, mats.conc, x - rp, 0.07, z - rp, x + rp, PD, z + rp);
+  for (const l of [...m.linhas, ...m.vigasBorda]) linhaBox(gr, mats.conc, l, PD - 0.3, PD, R ? 0.13 : t);
   // laje
   gr = G('laje');
   for (const r of m.fechado) caixa(gr, mats.concN, r.x0 - 0.05, PD, r.y0 - 0.05, r.x1 + 0.05, PD + 0.12, r.y1 + 0.05);
@@ -383,7 +392,7 @@ function iniciaCena(g, m) {
   const yF = Math.max(...m.faixas.map(f => f.y1)); for (const f of m.faixas.filter(f => Math.abs(f.y1 - yF) < 0.01)) caixa(gr, mats.metal, f.x0, PD + 0.35, f.y1 - 0.2, f.x1, PD + 0.45, f.y1 - 0.05); // calha no fundo
   // piso
   gr = G('piso');
-  const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#c9c2b4'; c.lineWidth = 2; c.strokeRect(0, 0, 128, 128); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; })();
+  const tex = (() => { const cv = DOC.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#c9c2b4'; c.lineWidth = 2; c.strokeRect(0, 0, 128, 128); const t2 = new THREE.CanvasTexture(cv); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.colorSpace = THREE.SRGBColorSpace; return t2; })();
   for (const r of m.coberto) { const tx = tex.clone(); tx.repeat.set((r.x1 - r.x0) / 0.9, (r.y1 - r.y0) / 0.9); tx.needsUpdate = true; caixa(gr, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.3 }), r.x0, 0.07, r.y0, r.x1, 0.09, r.y1); }
   // esquadrias
   gr = G('esquadrias');
@@ -459,6 +468,11 @@ function iniciaCena(g, m) {
   const pts2 = (g.portoes || []).map(p => [ox + p.x0, ox + p.x1]).sort((a, b) => a[0] - b[0]); let px = x0;
   for (const [a, b] of pts2) { if (a > px) caixa(gr, mats.muro, px, 0, z0 - 0.15, a, H, z0); caixa(gr, mats.portao, a, 0.02, z0 - 0.1, b, H - 0.1, z0 - 0.05); px = b; }
   if (px < x1) caixa(gr, mats.muro, px, 0, z0 - 0.15, x1, H, z0);
+  // instalações desenhadas por cima da laje (como um isométrico), sem desmanchar laje e platibanda: sobe só o que corre no forro
+  for (const [k, sobe] of [['eletrica', 0.5], ['agua', 0.68]]) for (const c of grupos[k].children) if (c.position.y > 2.0) { c.position.y += sobe; c.scale.x *= 5; c.scale.z *= 5; if (c.geometry?.type === "SphereGeometry") c.scale.y *= 5; } // mais grosso para ver de cima
+  if (R) { preparaReal(g, m); let tp = performance.now();
+    const passo = () => { const now = performance.now(), dt = Math.min(0.05, (now - tp) / 1000); tp = now; animando = animando.filter(a => { a.t = Math.min(1, a.t + dt / a.dur); a.f(a.t < 1 ? 1 - Math.pow(1 - a.t, 3) : 1); return a.t < 1; }); for (const o of R.esconder) o.visible = false; R.win.requestAnimationFrame(passo); };
+    R.win.requestAnimationFrame(passo); return; }
   addEventListener('resize', () => { ren.setSize(box.clientWidth, box.clientHeight); cam.aspect = box.clientWidth / box.clientHeight; cam.updateProjectionMatrix(); });
   let tp = performance.now();
   ren.setAnimationLoop(() => {
@@ -467,7 +481,7 @@ function iniciaCena(g, m) {
     ctl.update(); ren.render(cena, cam);
   });
 }
-const ORDEM = ['caixa', 'gabarito', 'fundacao', 'contrapiso', 'estrutura', 'laje', 'alvenaria', 'reboco', 'cobertura', 'pintura', 'piso', 'esquadrias', 'eletrica', 'agua', 'acab', 'recarga', 'muro'];
+var ORDEM = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'alvenaria', 'contrapiso', 'piso', 'laje', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro'];
 // cada etapa mostra o que foi feito até ela; a etapa nova entra animada (sobe, espalha ou aparece)
 function mostra(idx, ets) {
   const id = ets[idx].id, ate = ORDEM.indexOf(id);
@@ -477,19 +491,20 @@ function mostra(idx, ets) {
     if (k === 'gabarito' && ate > ORDEM.indexOf('fundacao')) vis = false;
     if (k === 'alvenaria' && ate >= ORDEM.indexOf('reboco')) vis = false;
     if (k === 'reboco' && ate >= ORDEM.indexOf('pintura')) vis = false;
-    if ((k === 'eletrica' || k === 'agua') && ate >= ORDEM.indexOf('acab')) vis = false;
+    if ((k === 'eletrica' || k === 'agua') && ate >= ORDEM.indexOf('reboco')) vis = false; // depois do reboco a tubulação fica embutida
     if (k === 'caixa') vis = ate >= ORDEM.indexOf('agua'); // a caixa d'água fica instalada dali para frente
     const novo = vis && !g2.visible; g2.visible = vis;
     if (novo || (vis && (k === id))) anima(k, g2);
   }
-  // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte)
-  const dentro = ['piso', 'esquadrias', 'eletrica', 'agua', 'acab'].includes(id);
+  // etapas de dentro da casa: tira o telhado e a laje da vista para enxergar o serviço (corte); elétrica e água ficam por cima da laje
+  const dentro = !REAL && ['esquadrias', 'acab'].includes(id);
   if (dentro) { grupos.cobertura.visible = false; grupos.laje.visible = false; }
   grupos._terra.material.opacity = ate <= ORDEM.indexOf('fundacao') ? 0.4 : 0.55; // 28/12 (Eng. Willian): terra meio transparente em todas as etapas, para ver a fundação
   if (id === 'fundacao') grupos.gabarito.visible = true;
   for (const me2 of grupos._plat || []) me2.material = ate >= ORDEM.indexOf('pintura') ? me2.userData.pint : me2.userData.reb;
   // pilares e vigas: concreto até o reboco, depois rebocados e pintados junto com a parede
   for (const me2 of grupos.estrutura?.children || []) { const u = me2.userData; u.conc ??= me2.material; const p2 = me2.geometry.parameters, L2 = Math.max(p2.width, p2.depth), H2 = p2.height; me2.material = ate >= ORDEM.indexOf('pintura') ? (u.pint ??= grupos._mFora(L2, H2)) : ate >= ORDEM.indexOf('reboco') ? (u.reb ??= grupos._mReb(L2, H2)) : u.conc; }
+  if (REAL) mostraReal(id, ate);
   $('#rot').hidden = false; $('#rot').textContent = `${idx + 1}. ${ets[idx].nome}${dentro ? ' · vista sem o telhado' : ''}`;
 }
 function anima(k, g2) {
@@ -498,7 +513,7 @@ function anima(k, g2) {
     c.userData.y ??= c.position.y; c.userData.s ??= c.scale.clone();
     if (sobe.includes(k)) { const d = 0.6 + (i % 7) * 0.05; animando.push({ t: -i * 0.01, dur: d, f: v => { c.scale.set(c.userData.s.x, Math.max(0.001, c.userData.s.y * v), c.userData.s.z); const bb = c.geometry.boundingBox || (c.geometry.computeBoundingBox(), c.geometry.boundingBox); const h = (bb.max.y - bb.min.y) * c.userData.s.y; c.position.y = c.userData.y - h / 2 * (1 - v); } }); }
     else if (espalha.includes(k)) animando.push({ t: -i * 0.06, dur: 0.9, f: v => c.scale.set(Math.max(0.001, c.userData.s.x * v), c.userData.s.y, Math.max(0.001, c.userData.s.z * v)) });
-    else animando.push({ t: -i * 0.02, dur: 0.5, f: v => c.scale.setScalar(Math.max(0.001, v)) });
+    else animando.push({ t: -i * 0.02, dur: 0.5, f: v => c.scale.copy(c.userData.s).multiplyScalar(Math.max(0.001, v)) });
   });
 }
 
@@ -559,11 +574,84 @@ document.addEventListener('click', async ev => {
     $('#msgp').textContent = r.ok ? 'Preços salvos.' : 'Não consegui salvar.'; if (r.ok) { await carregaPrecos(); ETS = orcar(M_); tela(); }
   }
 });
+
+// ---------- 3D real do projeto (o mesmo do passeio 3D) montado por etapa ----------
+// 28/12/2026 (Eng. Willian): "ficar igual ao 3D real": a casa é a do passeio (paredes, vãos, portas, janelas, platibanda, muro com luminárias);
+// aqui só se escolhe o que aparece em cada etapa. A fundação, os pilares, a cobertura e as instalações vêm do modelo da obra.
+function abreReal(g) {
+  return new Promise(ok => {
+    if (!PED && !LOJA) return ok(null);
+    const fr = DOC.createElement('iframe'); fr.id = 'real'; fr.title = 'Obra em 3D';
+    fr.src = `passeio.html?${PED ? 'p=' + encodeURIComponent(PED) : 'loja=' + encodeURIComponent(LOJA)}&m=3d&obra=1`;
+    fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent';
+    $('#cena').prepend(fr);
+    const t0 = performance.now(); let ult = -1, igual = 0;
+    const olha = () => {
+      let w; try { w = fr.contentWindow; } catch (_) { w = null; }
+      const W3 = w && w.__wf3d;
+      if (W3 && W3.cena) {
+        try { if (!w.document.getElementById('obraCss')) { const st = w.document.createElement('style'); st.id = 'obraCss'; st.textContent = 'body>*:not(canvas){display:none!important}canvas#c{display:block!important}'; w.document.head.appendChild(st); } } catch (_) { }
+        const ve = grupoCasa(W3.cena); let n = 0; ve?.traverse(o => { if (o.isMesh) n++; });
+        if (n > 150 && n === ult) igual++; else igual = 0; ult = n;
+        if (igual >= 4) return ok({ THREE: W3.THREE, cena: W3.cena, cam: W3.cam, ren: W3.ren, win: w, doc: w.document, mat: w.__MAT || {}, ve, esconder: [] });
+      }
+      if (performance.now() - t0 > 25000) { fr.remove(); return ok(null); }
+      setTimeout(olha, 300);
+    };
+    olha();
+  });
+}
+const grupoCasa = cena2 => cena2.children.reduce((b, o) => { if (!o.isGroup || o === REAL?.raiz) return b; let n = 0; o.traverse(x => x.isMesh && n++); return n > b.n ? { o, n } : b; }, { o: null, n: -1 }).o;
+function preparaReal(g, m) {
+  const R = REAL, T = R.mat, nomes = new Map(); for (const [k, v] of Object.entries(T)) if (v && v.isMaterial) nomes.set(v, k);
+  const cx0 = +g.casa?.x0 || 0, cy0 = +g.casa?.y0 || 0, Wc = m.W, Cc = m.C, fr = +g.lote?.fr || Wc + 3, pr = +g.lote?.prof || Cc + 10, calc = +g.calcada || 2.5;
+  const PAR = new Set(['reb', 'ext', 'azul', 'salaTinta', 'graf', 'branco', 'pedraSala', 'cer', 'rip', 'filete', 'pedra', 'porcExt']);
+  const B = { parede: [], laje: [], piso: [], esq: [], acab: [], externo: [], chao: [], fora: [], rua: [] };
+  const bx = new THREE.Box3(), ops = g.ops || [];
+  const perto = (lx, ly) => ops.some(o => { const at = o.o === 'h' ? cy0 + o.at : cx0 + o.at, a = (o.o === 'h' ? cx0 : cy0) + o.a, al = o.o === 'h' ? lx : ly, pp = o.o === 'h' ? ly : lx; return Math.abs(pp - at) < 0.3 && al > a - 0.15 && al < a + o.w + 0.15; });
+  R.ve.updateMatrixWorld(true);
+  R.ve.traverse(me => {
+    if (!(me.isMesh || me.isLine || me.isPoints || me.isSprite)) return; bx.setFromObject(me); if (bx.isEmpty()) return;
+    const lx0 = bx.min.x, lx1 = bx.max.x, ly0 = -bx.max.z, ly1 = -bx.min.z, y0 = bx.min.y, y1 = bx.max.y, ccx = (lx0 + lx1) / 2, ccy = (ly0 + ly1) / 2;
+    const ms = Array.isArray(me.material) ? me.material : [me.material], nm = ms.map(x => nomes.get(x) || ''), dx = lx1 - lx0, dz = ly1 - ly0, dy = y1 - y0;
+    const noLote = ccx > -0.3 && ccx < fr + 0.3 && ccy > -calc - 0.3 && ccy < pr + 0.3;
+    const naCasa = lx0 > cx0 - 0.25 && lx1 < cx0 + Wc + 0.25 && ly0 > cy0 - 0.25 && ly1 < cy0 + Cc + 0.25 && !nm.includes('muro');
+    let k;
+    if (nm.includes('asf')) k = 'rua';
+    else if (!noLote || dx > fr + 2 || dz > pr + 2) k = 'fora';
+    else if (dy < 0.12 && y1 < 0.2 && (nm.some(n => ['grama', 'lote', 'cim'].includes(n)) || dx * dz > 0.5 * fr * pr)) k = 'chao';
+    else if (!naCasa) k = 'externo';
+    else if (ms.length > 1 && nm.some(n => PAR.has(n))) k = 'parede';
+    else if (ms.length > 1 || nm[0] === 'laje' || nm[0] === 'teto' || nm[0] === 'forroMad') k = y0 > 2.4 ? 'laje' : 'acab';
+    else if (y0 > 2.6 && dy < 2 && PAR.has(nm[0])) k = 'parede'; // platibanda
+    else if (dy < 0.08 && y1 < 0.3 && dx * dz > 0.3) k = 'piso';
+    else if (perto(ccx, ccy) && y1 > 0.6) k = 'esq';
+    else k = 'acab';
+    B[k].push(me); me.userData.obraMat = me.material; me.userData.obraTam = [Math.max(dx, dz), dy];
+  });
+  R.B = B;
+  for (const o of R.cena.children) if (o !== R.ve && o !== R.raiz && o.isGroup) R.esconder.push(o); // boneco, carro e o que mais anda pela cena
+  // o modelo da obra que o 3D real já tem: some (paredes, laje, piso, portas, louças, muro e a platibanda desenhada por cima)
+  R.meu = ['laje', 'alvenaria', 'reboco', 'pintura', 'piso', 'esquadrias', 'acab', 'muro'];
+}
+function mostraReal(id, ate) {
+  const R = REAL, B = R.B, I = k => ORDEM.indexOf(k);
+  for (const k of R.meu) if (grupos[k]) grupos[k].visible = false;
+  for (const me2 of grupos._plat || []) me2.visible = false;
+  if (grupos.estrutura) grupos.estrutura.visible = ate >= I('estrutura') && ate < I('reboco');
+  if (grupos.contrapiso) grupos.contrapiso.visible = ate >= I('contrapiso') && ate < I('piso');
+  const ve = (k, v) => { for (const me of B[k]) { const novo = v && !me.visible; me.visible = v; if (novo && R.animar) R.animar(me); } };
+  // parede no tijolo até o reboco, rebocada até a pintura e pintada de verdade depois
+  const fase = ate < I('reboco') ? 'tij' : ate < I('pintura') ? 'reb' : 'pint';
+  for (const me of B.parede) { const u = me.userData; if (u.fase !== fase) { u.fase = fase; const [L2, H2] = u.obraTam; me.material = fase === 'pint' ? u.obraMat : fase === 'reb' ? (u.mReb ??= grupos._mReb(L2, H2)) : (u.mTij ??= grupos._mTij(L2, H2)); } }
+  ve('parede', ate >= I('alvenaria')); ve('piso', ate >= I('piso')); ve('laje', ate >= I('laje')); ve('esq', ate >= I('esquadrias'));
+  ve('acab', ate >= I('acab')); ve('externo', ate >= I('muro')); ve('rua', ate >= I('muro')); ve('chao', false); ve('fora', false);
+}
 // PDF do orçamento completo: capa com o 3D e a área, resumo por etapa e, etapa por etapa, material, mão de obra, quantitativo e ferramentas
 const carregaJS = u => new Promise((ok, er) => { const s2 = document.createElement('script'); s2.src = u; s2.onload = ok; s2.onerror = er; document.head.appendChild(s2); });
 async function gerarPDF() {
   if (!window.jspdf) await carregaJS('../vendor/jspdf.umd.min.js'); // cópia do jsPDF no próprio site
-  const ult = ETS.length - 1, antes = cur; mostra(ult, ETS); grupos.cobertura.visible = true; grupos.laje.visible = true; animando.forEach(a => a.f(1)); animando = [];
+  const ult = ETS.length - 1, antes = cur; mostra(ult, ETS); if (!REAL) { grupos.cobertura.visible = true; grupos.laje.visible = true; } animando.forEach(a => a.f(1)); animando = [];
   ren.render(cena, cam); const foto = ren.domElement.toDataURL('image/jpeg', 0.85); mostra(antes, ETS);
   const doc0 = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
   // a fonte padrão do PDF não tem ² e ³: escreve m2 e m3
@@ -633,7 +721,7 @@ let M_;
     M_ = medir(g); ETS = orcar(M_);
     if (LOJA) { try { const r = await fetch(`${SB}/rest/v1/projetos_loja?id=eq.${encodeURIComponent(LOJA)}&select=titulo`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }); const d = await r.json(); if (d[0]?.titulo) $('#tit').textContent = 'Orçamento · ' + d[0].titulo; } catch (_) { } }
     $('#m2').innerHTML = `${fmt(M_.Apiso, 2)} m²<small>área da obra</small><span class="vl" id="m2v">R$ 0</span><small id="m2t">gasto até aqui</small>`; $('#m2').hidden = false;
-    iniciaCena(g, M_); tela(); mostra(0, ETS);
+    const R = await abreReal(g); iniciaCena(g, M_, R); tela(); mostra(0, ETS);
   } catch (x) { $('#cena').innerHTML = ''; $('#cena').style.height = 'auto'; $('#main').innerHTML = `<div class="cx erro"><p>${esc(x.message || 'Não consegui abrir agora.')}</p><a class="bt" href="${$('#voltar').href}">Voltar</a></div>`; $('#etapas').hidden = true; }
 })();
 </script>
