@@ -16,7 +16,7 @@ permissions:
 concurrency: fabrica
 jobs:
   fabricar:
-    if: ${{ github.event.inputs.tipo != 'refazer' }}
+    if: ${{ github.event.inputs.tipo != 'refazer' && github.event.inputs.tipo != 'plantas' }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
@@ -43,6 +43,17 @@ jobs:
               if [ -f /tmp/fabrica_acabou ]; then echo "catalogo $tipo acabou"; break; fi
             done
           done
+
+  plantas:
+    if: ${{ github.event.inputs.tipo == 'plantas' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -u projeto/fabrica/fabrica.py --plantas
 
   refazer:
     if: ${{ github.event.inputs.tipo == 'refazer' }}

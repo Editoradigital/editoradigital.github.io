@@ -88,6 +88,21 @@ def chamar(corpo, tent=4):
             time.sleep(5 * (k + 1))
     raise RuntimeError('servidor não respondeu')
 
+PUBK = 'sb_publishable_-daH7YVp9l9vbmpQQidEtw_rX1FrKRJ'  # chave pública do site (só lê o que a loja já mostra)
+CAMPOS = ['titulo', 'resumo', 'descricao', 'area', 'terreno', 'lote', 'quartos', 'suites', 'banheiros', 'vagas', 'tipo', 'preco_cents', 'capa', 'imagens', 'conteudo', 'publicado', 'ordem']
+
+def gravar_planta(c):
+    """28/12/2026: grava no servidor a planta do catálogo (a mesma das fotos e folhas) para o PDF e o DXF de quem comprar."""
+    at = chamar({'acao': 'ler', 'id': c['id']})
+    if at.get('leitura') is None or at.get('leitura') == c['leitura']:
+        return False
+    u = URL.split('/functions/')[0] + '/rest/v1/projetos_loja?select=*&id=eq.' + c['id']
+    row = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={'apikey': PUBK, 'Authorization': 'Bearer ' + PUBK}), timeout=60))
+    if not row:
+        return False
+    item = {'id': c['id'], **{k: row[0][k] for k in CAMPOS if k in row[0]}}
+    return bool(chamar({'acao': 'publicar', 'item': item, 'dados': at.get('dados') or dados_de(c), 'leitura': c['leitura']}).get('ok'))
+
 def carregar_planta():
     global montar, montar_galpao
     if os.environ.get('PLANTA_LOCAL'):
@@ -319,12 +334,26 @@ def main():
     ap.add_argument('--tipo', default='todos', choices=['todos', 'medio', 'alto', 'galpao'])
     ap.add_argument('--publicar', action='store_true', help='põe na loja o que já está com as fotos no ar')
     ap.add_argument('--refazer', action='store_true', help='refaz as fotos dos projetos que estão na loja sem imagem no site')
+    ap.add_argument('--plantas', action='store_true', help='só grava no servidor a planta do catálogo das casas da loja')
     ap.add_argument('--parte', default='0/1', help='divide o refazer entre máquinas: 0/8, 1/8...')
     a = ap.parse_args()
     if a.publicar:
         sys.exit(1 if publicar_prontos() else 0)
     carregar_planta()
     cat = catalogo()
+    if a.plantas:
+        m = json.load(open(os.path.join(LOJA, 'paletas.json')))
+        ok = ruim = 0
+        for c in cat:
+            if c['id'] not in m:
+                continue
+            try:
+                ok += gravar_planta(c)
+            except Exception as e:
+                ruim += 1
+                print('  ', c['id'], str(e)[:200])
+        print(f'plantas gravadas: {ok}, com erro: {ruim}')
+        sys.exit(1 if ruim else 0)
     feitos = set(chamar({'acao': 'lista'}).get('ids', []))
     if a.refazer:
         i, n = map(int, a.parte.split('/'))
@@ -356,10 +385,8 @@ def main():
                 # 28/12/2026: a planta nova (variada) das fotos e folhas passa a ser a do PDF e do DXF de quem comprar
                 if r and c['id'] in ids_cat:
                     try:
-                        at = chamar({'acao': 'ler', 'id': c['id']})
-                        if at.get('leitura') is not None and at.get('leitura') != c['leitura']:
-                            ok = chamar({'acao': 'publicar', 'item': {'id': c['id']}, 'dados': at.get('dados') or dados_de(c), 'leitura': c['leitura']}).get('ok')
-                            print('  planta nova gravada' if ok else '  planta nova NÃO gravada')
+                        if gravar_planta(c):
+                            print('  planta nova gravada')
                     except Exception as e:
                         print('  planta nova não gravada:', str(e)[:200])
                 if not r:
