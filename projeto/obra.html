@@ -16,7 +16,7 @@ a{color:#93c5fd}
 #cena{position:relative;height:46vh;min-height:280px;background:linear-gradient(#bcd7ef,#e8f1f8)}
 #cena canvas{display:block;width:100%;height:100%;touch-action:none}
 #rot{position:absolute;left:10px;top:10px;background:rgba(15,23,42,.82);color:#fff;border-radius:10px;padding:6px 10px;font-weight:800;font-size:.9rem}
-#m2{position:absolute;right:10px;top:10px;background:#f59e0b;color:#111827;border-radius:12px;padding:6px 12px;font-weight:900;font-size:1.05rem;box-shadow:0 2px 8px rgba(0,0,0,.25)}#m2 small{display:block;font-size:.7rem;font-weight:800;opacity:.8;text-align:right}
+#m2{position:absolute;right:10px;top:10px;background:#f59e0b;color:#111827;border-radius:12px;padding:6px 12px;font-weight:900;font-size:1.05rem;box-shadow:0 2px 8px rgba(0,0,0,.25)}#m2 small{display:block;font-size:.7rem;font-weight:800;opacity:.8;text-align:right}#m2 .vl{display:block;margin-top:4px;padding-top:4px;border-top:1px solid rgba(17,24,39,.25);font-size:1rem;text-align:right;font-variant-numeric:tabular-nums}
 #carr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#0f172a;font-weight:700}
 .etapas{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0f172a;border-bottom:1px solid var(--bd);-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .etapas button{flex:0 0 auto;font:inherit;font-size:.88rem;font-weight:700;color:var(--tx);background:var(--card);border:1.5px solid var(--bd);border-radius:999px;padding:9px 13px;min-height:42px;cursor:pointer;white-space:nowrap}
@@ -453,6 +453,7 @@ function tela() {
   const e = ETS[cur], tot = ETS.reduce((s, x) => ({ mat: s.mat + x.mat, mo: s.mo + x.mo, eq: s.eq + x.eqp, d: s.d + x.dias }), { mat: 0, mo: 0, eq: 0, d: 0 });
   const ate = ETS.slice(0, cur + 1).reduce((s, x) => s + x.mat + x.mo + x.eqp, 0), T = tot.mat + tot.mo + tot.eq;
   const eq = Object.entries(e.eq).map(([f, n]) => `<span>${n} ${f}${n > 1 ? (f.endsWith('r') ? 'es' : 's') : ''}</span>`).join('');
+  somaObra(ate, cur);
   $('#etapas').innerHTML = ETS.map((x, i) => `<button data-i="${i}" class="${i === cur ? 'on' : i < cur ? 'feita' : ''}"><span class="n">${i + 1}.</span> ${esc(x.nome)}</button>`).join('');
   $('#etapas').children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $('#main').innerHTML = `<section class="cx"><h2>${cur + 1}. ${esc(e.nome)}</h2><p class="mut peq" style="margin:0">${esc(e.info)}</p>
@@ -544,6 +545,14 @@ async function gerarPDF() {
   const nome = 'Orcamento_obra_' + (LOJA || PED.slice(0, 8)) + '.pdf';
   const blob = doc.output('blob'), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+// 28/12/2026 (Eng. Willian): embaixo da área, o valor da obra vai somando conforme as etapas avançam no desenho
+let _vObra = 0, _tObra = 0;
+function somaObra(v, i) {
+  const el = $('#m2v'); if (!el) return; const de = _vObra, t0 = performance.now(), id = ++_tObra; _vObra = v;
+  $('#m2t').textContent = i === ETS.length - 1 ? 'obra completa' : `gasto até a etapa ${i + 1}`;
+  const passo = now => { if (id !== _tObra) return; const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = brl(de + (v - de) * e); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
 let M_;
 (async () => {
   try {
@@ -551,7 +560,8 @@ let M_;
     if (token) { try { const r = await fetch(`${SB}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{}' }); ehAdm = r.ok && (await r.json()) === true; } catch (_) { } }
     M_ = medir(g); ETS = orcar(M_);
     if (LOJA) { try { const r = await fetch(`${SB}/rest/v1/projetos_loja?id=eq.${encodeURIComponent(LOJA)}&select=titulo`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }); const d = await r.json(); if (d[0]?.titulo) $('#tit').textContent = 'Orçamento · ' + d[0].titulo; } catch (_) { } }
-    iniciaCena(g, M_); tela(); mostra(0, ETS); $('#m2').hidden = false; $('#m2').innerHTML = `${fmt(M_.Apiso, 2)} m²<small>área da obra</small>`;
+    $('#m2').innerHTML = `${fmt(M_.Apiso, 2)} m²<small>área da obra</small><span class="vl" id="m2v">R$ 0</span><small id="m2t">gasto até aqui</small>`; $('#m2').hidden = false;
+    iniciaCena(g, M_); tela(); mostra(0, ETS);
   } catch (x) { $('#cena').innerHTML = ''; $('#cena').style.height = 'auto'; $('#main').innerHTML = `<div class="cx erro"><p>${esc(x.message || 'Não consegui abrir agora.')}</p><a class="bt" href="${$('#voltar').href}">Voltar</a></div>`; $('#etapas').hidden = true; }
 })();
 </script>
