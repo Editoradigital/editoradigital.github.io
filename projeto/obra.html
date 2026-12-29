@@ -144,7 +144,42 @@ async function carregaGeo() {
 }
 
 // ---------- quantidades ----------
-function medir(g) { return g.sup && !(g.paredes || []).length ? medirPredio(g) : medirBase(g); }
+function medir(g) { return ligaFundacao(g.sup && !(g.paredes || []).length ? medirPredio(g) : medirBase(g)); }
+// 29/12/2026 (Eng. Willian): viga baldrame liga de bloco a bloco, de fora a fora. Nenhuma termina no meio do caminho:
+// a ponta solta vai até o próximo pilar da mesma linha; se não houver pilar perto, nasce um pilar (estaca + bloco) ali.
+// Pilar que ficou sem baldrame é ligado ao vizinho mais perto nas duas direções.
+function ligaFundacao(m) {
+  const pts = m.pts.map(p => [p[0], p[1]]), T = 0.2;
+  const temPilar = (x, z) => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < T);
+  const naLinha = (o, at) => pts.filter(p => Math.abs((o === 'h' ? p[1] : p[0]) - at) < 0.15).map(p => o === 'h' ? p[0] : p[1]).sort((a, b) => a - b);
+  const vigas = [];
+  if (m.predio) { // prédio: a fundação segue a malha de pilares (pilar sobre pilar): baldrame de cada pilar ao vizinho alinhado
+    for (const p of pts) for (const o of ['h', 'v']) {
+      const viz = pts.filter(q => q !== p && Math.abs(o === 'h' ? q[1] - p[1] : q[0] - p[0]) < 0.15 && (o === 'h' ? q[0] > p[0] : q[1] > p[1]))
+        .sort((x, y) => (o === 'h' ? x[0] - y[0] : x[1] - y[1]))[0];
+      if (viz && (o === 'h' ? viz[0] - p[0] : viz[1] - p[1]) <= 6.5) vigas.push({ o, at: o === 'h' ? p[1] : p[0], a: o === 'h' ? p[0] : p[1], b: o === 'h' ? viz[0] : viz[1] });
+    }
+  } else for (const l of m.linhas) {
+    let a = l.a, b = l.b; const ps = naLinha(l.o, l.at);
+    const ponta = (v, dir) => { if (ps.some(q => Math.abs(q - v) < T)) return v;
+      const alem = ps.filter(q => dir < 0 ? q < v : q > v).sort((x, y) => Math.abs(x - v) - Math.abs(y - v))[0];
+      if (alem !== undefined && Math.abs(alem - v) <= 1.6) return alem; // estica até o pilar mais próximo
+      l.o === 'h' ? pts.push([v, l.at]) : pts.push([l.at, v]); ps.push(v); return v; }; // ou põe um pilar na ponta
+    a = ponta(a, -1); b = ponta(b, 1);
+    if (b - a > 0.05) vigas.push({ ...l, a, b });
+  }
+  const ligado = p => vigas.some(v => v.o === 'h' ? Math.abs(v.at - p[1]) < 0.15 && p[0] >= v.a - T && p[0] <= v.b + T : Math.abs(v.at - p[0]) < 0.15 && p[1] >= v.a - T && p[1] <= v.b + T);
+  for (const p of pts) if (!ligado(p)) {
+    for (const o of ['h', 'v']) {
+      const viz = pts.filter(q => q !== p && Math.abs(o === 'h' ? q[1] - p[1] : q[0] - p[0]) < 0.15).sort((x, y) => Math.abs(o === 'h' ? x[0] - p[0] : x[1] - p[1]) - Math.abs(o === 'h' ? y[0] - p[0] : y[1] - p[1]))[0];
+      if (viz) { const c1 = o === 'h' ? p[0] : p[1], c2 = o === 'h' ? viz[0] : viz[1]; vigas.push({ o, at: o === 'h' ? p[1] : p[0], a: Math.min(c1, c2), b: Math.max(c1, c2) }); }
+    }
+  }
+  // junta vigas colineares que se tocam
+  const fim = []; for (const v of vigas.sort((x, y) => x.o.localeCompare(y.o) || x.at - y.at || x.a - y.a)) { const u = fim.find(q => q.o === v.o && Math.abs(q.at - v.at) < 0.05 && v.a <= q.b + 0.05); if (u) u.b = Math.max(u.b, v.b); else fim.push({ ...v }); }
+  m.pts = pts; m.linhas = fim; m.Lbase = fim.reduce((t, l) => t + l.b - l.a, 0);
+  return m;
+}
 function medirBase(g, op = {}) {
   const PD = +g.PD || 2.8, rooms = g.rooms || [], ops = g.ops || [];
   const area = r => Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0));
