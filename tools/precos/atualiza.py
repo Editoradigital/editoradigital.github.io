@@ -86,16 +86,16 @@ def goinfra():
                 row = ws.row_values(i)
                 if cab is None:
                     r = [norm(x) for x in row]
-                    if any('CODIGO' in x for x in r) and any('DESCRI' in x for x in r):
-                        cab = r; print('cabecalho GOINFRA', r)
-                        ic = next(j for j, x in enumerate(r) if 'CODIGO' in x); idd = next(j for j, x in enumerate(r) if 'DESCRI' in x)
-                        iu = next((j for j, x in enumerate(r) if x.startswith('UN')), idd + 1)
-                        ip = [j for j, x in enumerate(r) if 'TOTAL' in x or 'CUSTO' in x or 'PRECO' in x]
-                        ip = ip[-1] if ip else len(r) - 1
+                    if any('CODIGO' in x for x in r) and any(('DESCRI' in x or x == 'SERVICO') for x in r):
+                        cab = r; print('cabecalho GOINFRA', [x for x in r if x])
+                        ic = next(j for j, x in enumerate(r) if 'CODIGO' in x); idd = next(j for j, x in enumerate(r) if 'DESCRI' in x or x == 'SERVICO')
+                        iu = next((j for j, x in enumerate(r) if x.startswith('UNID')), idd + 1)
+                        imat = next((j for j, x in enumerate(r) if x == 'MATERIAL'), None); imo = next((j for j, x in enumerate(r) if x.startswith('MAO')), None)
+                        ip = next((j for j, x in enumerate(r) if x == 'TOTAL'), len(r) - 1)
                     continue
                 c = str(row[ic]).strip().split('.')[0] if isinstance(row[ic], float) else str(row[ic]).strip()
                 v = num(row[ip])
-                if c and v: tab[c] = (str(row[idd]).strip(), str(row[iu]).strip(), v)
+                if c and v: tab[c] = (str(row[idd]).strip(), str(row[iu]).strip(), v, num(row[imat]) if imat is not None else None, num(row[imo]) if imo is not None else None)
         mes = mt.group(2).lower()[:3]
         return tab, f'GOINFRA Obras Civis T{mt.group(1)} {mes}/{mt.group(3)}'
     return {}, None
@@ -120,10 +120,10 @@ def procurar(sin, goi):
         print(f'\n##### {k}')
         for nome, tab in (('S', sin), ('G', goi)):
             n = 0
-            for c, (d, u, v) in tab.items():
+            for c, (d, u, v, *_) in tab.items():
                 if r.search(norm(d)):
-                    print(f'  {nome}{c if nome == "G" else ""}{c if nome == "S" else ""} | {u} | {v:.2f} | {d[:150]}'); n += 1
-                    if n >= 14: break
+                    print(f'  {nome} {c} | {u} | {v:.2f} | {d[:160]}'); n += 1
+                    if n >= 25: break
 
 def main():
     sin, refS = sinapi(); goi, refG = goinfra()
