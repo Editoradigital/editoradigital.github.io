@@ -79,6 +79,9 @@ def goinfra():
         tab = {}
         for ws in wb.sheets():
             cab = None
+            if 'procurar' in sys.argv:
+                print('aba', ws.name, ws.nrows, ws.ncols)
+                for i in range(min(14, ws.nrows)): print('  ', [str(x)[:40] for x in ws.row_values(i)])
             for i in range(ws.nrows):
                 row = ws.row_values(i)
                 if cab is None:
