@@ -81,6 +81,7 @@ const PADRAO = {
   gabarito: ['Gabarito de madeira (tábua e pontalete)', 'm', 18, 12],
   escav: ['Escavação manual de vala', 'm³', 0, 75],
   estaca: ['Estaca escavada (broca) Ø 25 cm, sem concreto e aço', 'm', 6, 38],
+  estaca30: ['Estaca escavada (broca) Ø 30 cm, sem concreto e aço', 'm', 8, 46],
   concreto: ['Concreto fck 25 MPa, lançado e adensado', 'm³', 560, 125],
   aco: ['Aço CA-50/60 cortado, dobrado e montado', 'kg', 9.5, 4.5],
   forma: ['Fôrma de madeira (fazer, montar e desformar)', 'm²', 45, 55],
@@ -119,6 +120,9 @@ const PADRAO = {
   muro: ['Muro de bloco com reboco e pintura (h 2,20 m)', 'm²', 95, 70],
   portaocarro: ['Portão de garagem de aço', 'm²', 600, 150],
   portaosocial: ['Portão social de aço', 'un', 1500, 300],
+  guarda: ['Guarda-corpo de gradil metálico com pintura (sobre mureta)', 'm', 320, 110],
+  medidor: ['Caixa de medição individual de energia (por kitnet)', 'un', 450, 150],
+  vaga: ['Demarcação e numeração de vaga (tinta de piso)', 'un', 45, 35],
 };
 const DIARIA = { pedreiro: 216, servente: 160, armador: 216, carpinteiro: 216, eletricista: 230, encanador: 230, pintor: 210, serralheiro: 230, azulejista: 230 };
 let PRECOS = {}, REF = 'referência inicial (SINAPI-GO e CUB-GO 2026)';
@@ -140,7 +144,8 @@ async function carregaGeo() {
 }
 
 // ---------- quantidades ----------
-function medir(g) {
+function medir(g) { return g.sup && !(g.paredes || []).length ? medirPredio(g) : medirBase(g); }
+function medirBase(g, op = {}) {
   const PD = +g.PD || 2.8, rooms = g.rooms || [], ops = g.ops || [];
   const area = r => Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0));
   const coberto = rooms.filter(r => !r.jardim && r.tipo !== 'externo');
@@ -158,7 +163,7 @@ function medir(g) {
   const pts = [];
   const poe = (x, y) => { if (!pts.some(p => Math.hypot(p[0] - x, p[1] - y) < 0.6)) pts.push([x, y]); };
   for (const l of linhas) {
-    const n = Math.max(1, Math.ceil((l.b - l.a) / 4)); // pilar nas pontas e a cada 4 m no máximo
+    const n = Math.max(1, Math.ceil((l.b - l.a) / (op.vao || 4))); // pilar nas pontas e a cada 4 m no máximo (no prédio, só nos encontros: pilar sobre pilar)
     for (let i = 0; i <= n; i++) { const t = l.a + (l.b - l.a) * i / n; l.o === 'h' ? poe(t, l.at) : poe(l.at, t); }
   }
   for (const a of linhas) for (const b of linhas) if (a.o === 'h' && b.o === 'v' && b.at >= a.a - 0.05 && b.at <= a.b + 0.05 && a.at >= b.a - 0.05 && a.at <= b.b + 0.05) poe(b.at, a.at);
@@ -198,33 +203,104 @@ function medir(g) {
   return { borda, vigasBorda, faixas, perimCasa, PD, Apiso, Alaje, Lpar, Lbase, Lext, Lint, pts, linhas, Aalv, Arebint, Arebext, Ajan, portasInt, portasExt, janelas, W, C, perim, nB, nCoz, nLav, pontosEl, luzes, pontosAg, pontosEsg, lote, prof, rooms, coberto, fechado };
 }
 
+
+// ---------- prédio de kitnets (térreo com garagem e pavimentos em cima) ----------
+// 29/12/2026 (Eng. Willian): orçamento dos prédios de kitnet da loja. Concreto armado, pilar sobre pilar (o pilar da garagem é o pilar da kitnet de cima),
+// pilares 20x50, lajes entre pavimentos, escada de concreto, guarda-corpo e vagas.
+function medirPredio(g) {
+  const PD = +g.PD || 2.6, LJ = 0.12, PISO = 0.15;
+  const doSol = sol => (sol || []).map(q => q.o === 'h' ? { o: 'h', at: +q.at, a: +q.r[0], b: +q.r[2], fora: !!q.fora } : { o: 'v', at: +q.at, a: +q.r[1], b: +q.r[3], fora: !!q.fora });
+  const pavs = [{ rooms: g.rooms || [], ops: g.ops || [], sol: g.solidos || [] }, { rooms: g.sup.rooms || [], ops: g.sup.ops || [], sol: g.sup.solidos || [] }];
+  if (g.sup2) pavs.push({ rooms: g.sup2.rooms || [], ops: g.sup2.ops || [], sol: g.sup2.solidos || [] });
+  const n = pavs.length, nivel = k => PISO + k * (PD + LJ); // piso de cada pavimento
+  const Ms = pavs.map(p => medirBase({ ...g, rooms: p.rooms, ops: p.ops, paredes: doSol(p.sol), PD }, { vao: 6 }));
+  const m = { ...Ms[0] }, soma = k => Ms.reduce((t, x) => t + (x[k] || 0), 0), area = r => Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0));
+  // pilar sobre pilar: os pilares de todos os pavimentos descem até a fundação
+  // 29/12/2026 (Eng. Willian): pilar nos cantos de cada kitnet (vão = largura da kitnet) e da escada; o da garagem embaixo é o mesmo da kitnet de cima
+  const pts = [], poe = (x, y) => { if (!pts.some(q => Math.hypot(q[0] - x, q[1] - y) < 0.6)) pts.push([x, y]); };
+  const caixa = (b, e = 0.075) => { poe(b.x0 - e, b.y0 - e); poe(b.x1 + e, b.y0 - e); poe(b.x0 - e, b.y1 + e); poe(b.x1 + e, b.y1 + e); };
+  const dentroI = (a0, a1, b0, b1) => a0 >= b0 - 0.25 && a1 <= b1 + 0.25;
+  for (const p of pavs) {
+    const rs = p.rooms.filter(r => r.tipo !== 'garagem' && r.tipo !== 'varanda' && !r.aberto), ks = rs.filter(r => /^kitnet/i.test(r.nome || ''));
+    for (const K of ks) {
+      let best = null;
+      for (const ax of ['y', 'x']) {
+        const b = { x0: K.x0, y0: K.y0, x1: K.x1, y1: K.y1 }; let n = 0, mudou = true; const usados = new Set();
+        while (mudou) { mudou = false; for (const r of rs) { if (r === K || usados.has(r) || /^kitnet/i.test(r.nome || '')) continue;
+          const ok = ax === 'y' ? dentroI(r.y0, r.y1, K.y0, K.y1) && Math.max(r.x0 - b.x1, b.x0 - r.x1) < 0.3 : dentroI(r.x0, r.x1, K.x0, K.x1) && Math.max(r.y0 - b.y1, b.y0 - r.y1) < 0.3;
+          if (ok) { usados.add(r); n++; mudou = true; b.x0 = Math.min(b.x0, r.x0); b.y0 = Math.min(b.y0, r.y0); b.x1 = Math.max(b.x1, r.x1); b.y1 = Math.max(b.y1, r.y1); } } }
+        if (!best || n > best.n) best = { n, b };
+      }
+      caixa(best.b);
+    }
+  }
+  for (const e of [g.escada, g.escada2].filter(Boolean)) { const ps = [e.l1, e.l2, e.p1, e.p2].filter(Boolean); if (ps.length) caixa({ x0: Math.min(...ps.map(q => q.x0)), y0: Math.min(...ps.map(q => q.y0)), x1: Math.max(...ps.map(q => q.x1)), y1: Math.max(...ps.map(q => q.y1)) }); }
+  if (pts.length < 4) for (const x of Ms) for (const p of x.pts) poe(p[0], p[1]);
+  m.pts = pts;
+  // baldrame sob todas as linhas de pilar; vigas em cada laje sob as paredes do pavimento de cima e na cobertura
+  const linhasU = []; for (const x of Ms) for (const l of x.linhas) { const o = linhasU.find(q => q.o === l.o && Math.abs(q.at - l.at) < 0.05 && l.a <= q.b + 0.2 && l.b >= q.a - 0.2); if (o) { o.a = Math.min(o.a, l.a); o.b = Math.max(o.b, l.b); } else linhasU.push({ ...l }); }
+  m.linhas = linhasU; m.Lbase = linhasU.reduce((t, l) => t + l.b - l.a, 0);
+  m.niveis = []; for (let k = 1; k <= n; k++) { const x = Ms[Math.min(k, n - 1)]; m.niveis.push({ y: nivel(k) - 0.02, linhas: x.linhas }); }
+  m.Lvig = m.niveis.reduce((t, nv) => t + nv.linhas.reduce((t2, l) => t2 + l.b - l.a, 0), 0);
+  for (const k of ['Lpar', 'Aalv', 'AalvInt', 'Arebint', 'Arebext', 'Ajan', 'Lext', 'Lint', 'Apiso', 'pontosEl', 'luzes', 'pontosAg', 'pontosEsg', 'nB', 'nLav']) m[k] = soma(k);
+  for (const k of ['janelas', 'portasInt', 'portasExt', 'rooms', 'coberto']) m[k] = Ms.flatMap(x => x[k]);
+  // lajes: piso de cada pavimento de cima + cobertura do último
+  m.Alaje = Ms.slice(1).reduce((t, x) => t + x.Apiso, 0) + Ms[n - 1].Apiso;
+  m.borda = Ms[n - 1].borda; m.faixas = Ms[n - 1].faixas; m.perimCasa = Ms[n - 1].perimCasa; m.vigasBorda = Ms.flatMap(x => x.vigasBorda);
+  const kits = m.rooms.filter(r => /^kitnet/i.test(r.nome || '')), nUn = kits.length || Math.max(1, m.nB);
+  if (!m.nCoz) m.nCoz = nUn;
+  const garag = (g.rooms || []).filter(r => r.tipo === 'garagem');
+  m.Aporc = m.coberto.filter(r => r.tipo !== 'garagem').reduce((t, r) => t + area(r), 0);
+  // escada de concreto armado: lances inclinados com degraus e patamares
+  let vEsc = 0, fEsc = 0;
+  for (const e of [g.escada, g.escada2].filter(Boolean)) {
+    const sobe = PD + LJ, nL = [e.l1, e.l2].filter(Boolean).length || 1;
+    for (const l of [e.l1, e.l2].filter(Boolean)) { const L = l.eixo === 'x' ? l.x1 - l.x0 : l.y1 - l.y0, w = l.eixo === 'x' ? l.y1 - l.y0 : l.x1 - l.x0, h = sobe / nL, inc = Math.hypot(L, h); vEsc += inc * w * 0.12 + L * h / 2 * w; fEsc += inc * w + 2 * L * h / 2; }
+    for (const pt of [e.p1, e.p2].filter(Boolean)) { const a = area(pt); vEsc += a * 0.12; fEsc += a; }
+  }
+  const Lguarda = [g.sup, g.sup2].filter(Boolean).flatMap(x => x.guardas || []).reduce((t, q) => t + Math.max(q[2] - q[0], q[3] - q[1]), 0);
+  m.PD = PD; m.Htopo = nivel(n); m.prof = n >= 3 ? 6 : 4;
+  m.predio = { nPav: n, nUn, nVagas: (g.vagas || []).length || garag.length, Lguarda, vEsc, fEsc, Agarag: garag.reduce((t, r) => t + area(r), 0) };
+  return m;
+}
 // ---------- orçamento por etapa ----------
 function orcar(m) {
   const P = PRECOS, E = [];
   const it = (k, qt, nome) => ({ k, nome: nome || P[k].nome, un: P[k].un, q: qt, mat: qt * P[k].mat, mo: qt * P[k].mo });
-  const nP = m.pts.length, vEst = Math.PI * 0.125 ** 2 * m.prof * nP, vBloco = 0.5 * 0.5 * 0.4 * nP, vBald = 0.15 * 0.3 * m.Lbase;
-  const kgFund = nP * (4 * 0.395 * (m.prof + 0.5) + 3) + m.Lbase * 2.4 + nP * 4 * 0.617 * 1.6;
+  const PR = m.predio, rE = PR ? 0.15 : 0.125, bl = PR ? [0.7, 0.6] : [0.5, 0.4], bd = PR ? [0.2, 0.4] : [0.15, 0.3];
+  const nP = m.pts.length, vEst = Math.PI * rE ** 2 * m.prof * nP, vBloco = bl[0] * bl[0] * bl[1] * nP, vBald = bd[0] * bd[1] * m.Lbase;
+  const kgFund = nP * (4 * (PR ? 0.617 : 0.395) * (m.prof + 0.5) + 3) + m.Lbase * (PR ? 3.6 : 2.4) + nP * 4 * (PR ? 0.987 : 0.617) * 1.6;
   E.push({ id: 'fundacao', nome: 'Fundação', eq: { pedreiro: 1, servente: 2, armador: 1 }, info: `${nP} estacas de ${fmt(m.prof, 1)} m (solo bom), ${nP} blocos, ${fmt(m.Lbase, 1)} m de viga baldrame e ${nP} arranques`, itens: [
-    it('gabarito', 2 * (m.W + 2 + m.C + 2)), it('estaca', nP * m.prof, `Estacas Ø 25 cm × ${fmt(m.prof, 1)} m (${nP} un)`), it('escav', nP * 0.6 * 0.6 * 0.5 + m.Lbase * 0.35 * 0.4, 'Escavação dos blocos e das valas do baldrame'),
-    it('concreto', vEst + vBloco + vBald, 'Concreto das estacas, blocos e baldrame'), it('aco', kgFund, 'Aço das estacas, blocos, baldrame e arranques'), it('forma', 2 * 0.3 * m.Lbase + nP * 4 * 0.5 * 0.4, 'Fôrmas do baldrame e dos blocos')] });
+    it('gabarito', 2 * (m.W + 2 + m.C + 2)), it(PR ? 'estaca30' : 'estaca', nP * m.prof, `Estacas Ø ${PR ? 30 : 25} cm × ${fmt(m.prof, 1)} m (${nP} un)`), it('escav', nP * bl[0] * bl[0] * bl[1] + m.Lbase * (bd[0] + 0.2) * bd[1], 'Escavação dos blocos e das valas do baldrame'),
+    it('concreto', vEst + vBloco + vBald, 'Concreto das estacas, blocos e baldrame'), it('aco', kgFund, 'Aço das estacas, blocos, baldrame e arranques'), it('forma', 2 * bd[1] * m.Lbase + nP * 4 * bl[0] * bl[1], 'Fôrmas do baldrame e dos blocos')] });
   E.push({ id: 'contrapiso', nome: 'Contrapiso', eq: { pedreiro: 1, servente: 2 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('contrapiso', m.Apiso)] });
+  if (PR) { // prédio: pilares 20x50 do térreo à cobertura, vigas 15x40 em cada laje e escada de concreto armado
+    const vPil = 0.2 * 0.5 * m.Htopo * nP, vVig = 0.15 * 0.4 * m.Lvig;
+    E.push({ id: 'estrutura', nome: 'Pilares, vigas e escada', eq: { pedreiro: 2, servente: 2, armador: 1, carpinteiro: 2 }, info: `${nP} pilares 20x50 de ${fmt(m.Htopo, 1)} m (pilar sobre pilar), ${fmt(m.Lvig, 1)} m de viga 15x40 e escada de concreto`, itens: [
+      it('concreto', vPil + vVig, 'Concreto dos pilares e vigas'), it('aco', vPil * 120 + vVig * 100, 'Aço dos pilares e vigas'), it('forma', nP * m.Htopo * 1.4 + m.Lvig * 0.95, 'Fôrmas dos pilares e vigas'),
+      it('concreto', PR.vEsc, 'Concreto da escada'), it('aco', PR.vEsc * 90, 'Aço da escada'), it('forma', PR.fEsc, 'Fôrmas da escada')] });
+    E.push({ id: 'laje', nome: 'Lajes', eq: { pedreiro: 2, servente: 2, armador: 1 }, info: `${fmt(m.Alaje, 1)} m² de laje (${PR.nPav - 1 > 1 ? PR.nPav - 1 + ' pisos' : '1 piso'} e cobertura)`, itens: [it('laje', m.Alaje)] });
+  } else {
   const vPil = 0.15 * 0.3 * m.PD * nP, vVig = 0.15 * 0.3 * m.Lbase;
   E.push({ id: 'estrutura', nome: 'Pilares e vigas', eq: { pedreiro: 1, servente: 1, armador: 1, carpinteiro: 1 }, info: `${nP} pilares de ${fmt(m.PD, 1)} m e ${fmt(m.Lbase, 1)} m de viga`, itens: [
     it('concreto', vPil + vVig, 'Concreto dos pilares e vigas'), it('aco', (vPil + vVig) * 100, 'Aço dos pilares e vigas'), it('forma', nP * m.PD * 0.9 + m.Lbase * 0.75, 'Fôrmas dos pilares e vigas')] });
   E.push({ id: 'laje', nome: 'Laje', eq: { pedreiro: 1, servente: 2, armador: 1 }, info: `${fmt(m.Alaje, 1)} m² de laje`, itens: [it('laje', m.Alaje)] });
+  }
   E.push({ id: 'alvenaria', nome: 'Alvenaria', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(m.Aalv, 1)} m² de parede`, itens: [it('alvenaria', m.Aalv)] });
   const Areb = m.Arebint + m.Arebext;
   E.push({ id: 'reboco', nome: 'Chapisco e reboco', eq: { pedreiro: 2, servente: 2 }, info: `${fmt(Areb, 1)} m² (dentro e fora)`, itens: [it('chapisco', Areb), it('reboco', Areb)] });
   const Atel = m.faixas.reduce((s2, f) => s2 + (f.x1 - f.x0) * (f.y1 - f.y0), 0) * 1.08;
   E.push({ id: 'cobertura', nome: 'Cobertura', eq: { serralheiro: 1, servente: 1 }, info: `${fmt(Atel, 1)} m² de telha sanduíche sobre metalon`, itens: [it('metalon', Atel), it('sanduiche', Atel), it('calha', Math.max(...m.faixas.map(f => f.y1)) > 0 ? m.faixas.filter(f => Math.abs(f.y1 - Math.max(...m.faixas.map(g2 => g2.y1))) < 0.01).reduce((s2, f) => s2 + f.x1 - f.x0, 0) + 1 : m.W), it('rufo', m.perimCasa)] });
   E.push({ id: 'pintura', nome: 'Pintura', eq: { pintor: 2, servente: 1 }, info: 'paredes por dentro e por fora e o teto da laje', itens: [it('massa', m.Arebint), it('pintura', m.Arebint), it('pintext', m.Arebext), it('pintteto', m.Alaje)] });
-  E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('porcelanato', m.Apiso * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
+  const Apor = PR ? m.Aporc : m.Apiso;
+  E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(Apor, 1)} m² de piso${PR ? ' (a garagem fica no concreto)' : ''}`, itens: [it('porcelanato', Apor * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
   const Ajan = m.janelas.reduce((s, o) => s + o.w * 1.2, 0), Apext = m.portasExt.reduce((s, o) => s + o.w * 2.1, 0);
-  E.push({ id: 'esquadrias', nome: 'Portas e janelas', eq: { carpinteiro: 1, servente: 1 }, info: `${m.portasInt.length} portas internas, ${m.portasExt.length} externas e ${m.janelas.length} janelas`, itens: [it('porta', m.portasInt.length), it('portaext', Apext), it('janela', Ajan)] });
-  E.push({ id: 'eletrica', nome: 'Elétrica', eq: { eletricista: 1, servente: 1 }, info: `${m.pontosEl} pontos`, itens: [it('padrao', 1), it('quadro', 1), it('pontoel', m.pontosEl)] });
-  E.push({ id: 'agua', nome: 'Água fria e esgoto', eq: { encanador: 1, servente: 1 }, info: `${m.pontosAg} pontos de água e ${m.pontosEsg} de esgoto`, itens: [it('caixaagua', 1), it('pontoag', m.pontosAg), it('pontoesg', m.pontosEsg)] });
+  E.push({ id: 'esquadrias', nome: PR ? 'Portas, janelas e guarda-corpo' : 'Portas e janelas', eq: PR ? { carpinteiro: 1, serralheiro: 1, servente: 1 } : { carpinteiro: 1, servente: 1 }, info: `${m.portasInt.length} portas internas, ${m.portasExt.length} externas e ${m.janelas.length} janelas${PR ? `, ${fmt(PR.Lguarda, 1)} m de guarda-corpo` : ''}`, itens: [it('porta', m.portasInt.length), it('portaext', Apext), it('janela', Ajan), ...(PR ? [it('guarda', PR.Lguarda)] : [])] });
+  E.push({ id: 'eletrica', nome: 'Elétrica', eq: { eletricista: 1, servente: 1 }, info: `${m.pontosEl} pontos${PR ? `, ${PR.nUn} quadros e medidores (um por kitnet)` : ''}`, itens: PR ? [it('padrao', 1, 'Padrão de entrada coletivo'), it('medidor', PR.nUn), it('quadro', PR.nUn), it('pontoel', m.pontosEl)] : [it('padrao', 1), it('quadro', 1), it('pontoel', m.pontosEl)] });
+  const nCx = PR ? Math.ceil(PR.nUn / 2) : 1;
+  E.push({ id: 'agua', nome: 'Água fria e esgoto', eq: { encanador: 1, servente: 1 }, info: `${m.pontosAg} pontos de água e ${m.pontosEsg} de esgoto${PR ? `, ${nCx} caixa${nCx > 1 ? 's' : ''} d’água de 1.000 L` : ''}`, itens: [it('caixaagua', nCx), it('pontoag', m.pontosAg), it('pontoesg', m.pontosEsg)] });
   E.push({ id: 'acab', nome: 'Acabamentos', eq: { eletricista: 1, encanador: 1 }, info: 'tomadas, luminárias, louças, torneiras, registros e chuveiros', itens: [
-    it('tomada', m.pontosEl), it('luminaria', m.luzes), it('vaso', m.nB), it('lavatorio', m.nB), it('chuveiro', m.nB), it('pia', m.nCoz), it('tanque', Math.max(1, m.nLav))] });
+    it('tomada', m.pontosEl), it('luminaria', m.luzes), it('vaso', m.nB), it('lavatorio', m.nB), it('chuveiro', m.nB), it('pia', m.nCoz), it('tanque', Math.max(1, m.nLav)), ...(PR ? [it('vaga', PR.nVagas)] : [])] });
   const vRec = Math.max(1, Math.ceil(m.Apiso / 200));
   E.push({ id: 'recarga', nome: 'Caixa de recarga', eq: { pedreiro: 1, servente: 1 }, info: `${vRec} m³ (1 m³ a cada 200 m², Rio Verde)`, itens: [it('recarga', vRec)] });
   const fr = +m.lote.fr, pr = +m.lote.prof, Lmuro = Math.max(0, 2 * pr + fr - 4.0);
@@ -255,7 +331,7 @@ function insumos(e, m) {
     conc(Q('concreto')); aco(Q('aco'), [['10.0', 0.3], ['8.0', 0.55], ['5.0', 0.15]]); forma(Q('forma')); add('Lona plástica preta', m.Lbase * 0.5, 'm²');
     F('Trado manual / cavadeira articulada', 2, 'un', 12); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Nível a laser (aluguel)', 1, 'un', 45); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); F('Serra circular de bancada', 1, 'un', 35);
   } else if (id === 'contrapiso') { conc(Q('contrapiso') * 0.055); add('Lona plástica preta', Q('contrapiso'), 'm²'); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Régua de alumínio e desempenadeira', 1, 'jogo', 8); F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); }
-  else if (id === 'estrutura') { conc(Q('concreto')); aco(Q('aco'), [['10.0', 0.6], ['5.0', 0.4]]); forma(Q('forma')); add('Espaçador plástico', m.pts.length * 12, 'un'); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Serra circular de bancada', 1, 'un', 35); }
+  else if (id === 'estrutura') { conc(Q('concreto')); aco(Q('aco'), m.predio ? [['12.5', 0.35], ['10.0', 0.3], ['5.0', 0.35]] : [['10.0', 0.6], ['5.0', 0.4]]); forma(Q('forma')); add('Espaçador plástico', m.pts.length * 12 * (m.predio ? m.predio.nPav : 1), 'un'); if (m.predio) F('Escora metálica (aluguel)', Math.ceil(m.Lvig / 1.0), 'un', 0.35); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Serra circular de bancada', 1, 'un', 35); }
   else if (id === 'laje') { const a = Q('laje'); add('Vigota treliçada', a * 2.4, 'm'); add('EPS para laje (bloco)', a * 2.2, 'un'); conc(a * 0.065); add('Aço CA-60 Ø 5,0 mm (barra 12 m)', a * 1.6, 'kg'); add('Arame recozido nº 18', a * 0.03, 'kg');
     F('Escora metálica (aluguel)', Math.ceil(a / 1.2), 'un', 0.35); F('Betoneira 400 L (aluguel)', 1, 'un', 45); F('Vibrador de imersão (aluguel)', 1, 'un', 50); F('Guincho de coluna (aluguel)', 1, 'un', 60); }
   else if (id === 'alvenaria') { const a = Q('alvenaria'); add('Tijolo cerâmico 9 x 19 x 19 cm (8 furos)', a * 25 * 1.05, 'un'); arg(a * 0.012); add('Tela de amarração (ferro-cabelo)', a * 0.4, 'un');
@@ -268,13 +344,13 @@ function insumos(e, m) {
     F('Rolo, bandeja, pincel e espátula', 2, 'jogo', 10); F('Andaime metálico (aluguel)', Math.ceil(m.perim / 1.5), 'peça', 1.2); F('Escada de alumínio', 1, 'un', 8); }
   else if (id === 'piso') { const a = Q('porcelanato'); add('Porcelanato 60 x 60 cm', a, 'm²'); add('Argamassa AC-III (saco 20 kg)', a * 5 / 20, 'sc'); add('Rejunte (kg)', a * 0.3, 'kg'); add('Espaçador/nivelador de piso', a * 10, 'un'); add('Rodapé de porcelanato', Q('rodape'), 'm');
     F('Cortador de piso e serra mármore', 1, 'jogo', 25); F('Misturador de argamassa', 1, 'un', 20); F('Desempenadeira dentada e martelo de borracha', 1, 'jogo', 8); }
-  else if (id === 'esquadrias') { add('Porta de madeira com batente e fechadura', Q('porta'), 'un'); add('Porta externa de alumínio/vidro', Q('portaext'), 'm²'); add('Janela de alumínio com vidro', Q('janela'), 'm²'); add('Espuma expansiva (tubo)', Math.ceil((m.portasInt.length + m.janelas.length) / 3), 'un'); add('Silicone (tubo)', Math.ceil(m.janelas.length / 2), 'un');
+  else if (id === 'esquadrias') { add('Porta de madeira com batente e fechadura', Q('porta'), 'un'); add('Porta externa de alumínio/vidro', Q('portaext'), 'm²'); add('Janela de alumínio com vidro', Q('janela'), 'm²'); add('Espuma expansiva (tubo)', Math.ceil((m.portasInt.length + m.janelas.length) / 3), 'un'); add('Silicone (tubo)', Math.ceil(m.janelas.length / 2), 'un'); if (Q('guarda')) { add('Gradil metálico do guarda-corpo (com pintura)', Q('guarda'), 'm'); add('Chumbador e parafuso', Q('guarda') * 3, 'un'); }
     F('Furadeira/parafusadeira', 1, 'un', 15); F('Nível e esquadro', 1, 'jogo', 5); }
-  else if (id === 'eletrica') { const n = Q('pontoel'), circ = Math.ceil(n / 8) + 3; add('Eletroduto corrugado 25 mm', n * 4, 'm'); add('Cabo flexível 2,5 mm²', n * 12, 'm'); add('Cabo flexível 4 a 6 mm² (chuveiros)', m.nB * 25, 'm'); add('Caixa 4x2 / 4x4', n, 'un'); add('Disjuntor', circ, 'un'); add('Quadro de distribuição', 1, 'un'); add('Padrão de entrada (poste, caixa, medidor)', 1, 'kit'); add('Haste de aterramento', 1, 'un'); add('Fita isolante', Math.ceil(n / 15), 'rolo');
+  else if (id === 'eletrica') { const n = Q('pontoel'), circ = Math.ceil(n / 8) + 3; add('Eletroduto corrugado 25 mm', n * 4, 'm'); add('Cabo flexível 2,5 mm²', n * 12, 'm'); add('Cabo flexível 4 a 6 mm² (chuveiros)', m.nB * 25, 'm'); add('Caixa 4x2 / 4x4', n, 'un'); add('Disjuntor', circ + (Q('quadro') - 1) * 3, 'un'); add('Quadro de distribuição', Q('quadro'), 'un'); add('Padrão de entrada (poste, caixa, medidor)', 1, 'kit'); add('Caixa de medição individual', Q('medidor'), 'un'); add('Cabo flexível 10 mm² (alimentação dos quadros)', Q('medidor') * 18, 'm'); add('Haste de aterramento', 1, 'un'); add('Fita isolante', Math.ceil(n / 15), 'rolo');
     F('Furadeira, serra copo e rasgador', 1, 'jogo', 20); F('Passa-fio e alicates', 1, 'jogo', 5); F('Escada de alumínio', 1, 'un', 8); }
-  else if (id === 'agua') { add('Tubo PVC soldável 25 mm (barra 6 m)', Q('pontoag') * 3.5 / 6, 'barra'); add('Conexões PVC 25 mm (joelho, tê, luva)', Q('pontoag') * 4, 'un'); add('Registro de gaveta', m.nB + 2, 'un'); add('Tubo esgoto 100 mm (barra 6 m)', Q('pontoesg') * 1.5 / 6, 'barra'); add('Tubo esgoto 40 mm (barra 6 m)', Q('pontoesg') * 2 / 6, 'barra'); add('Conexões de esgoto', Q('pontoesg') * 3, 'un'); add('Caixa sifonada e ralo', m.nB + m.nLav, 'un'); add('Caixa d’água 1.000 L', 1, 'un'); add('Adesivo PVC e lixa', Math.ceil(Q('pontoag') / 6), 'kit');
+  else if (id === 'agua') { add('Tubo PVC soldável 25 mm (barra 6 m)', Q('pontoag') * 3.5 / 6, 'barra'); add('Conexões PVC 25 mm (joelho, tê, luva)', Q('pontoag') * 4, 'un'); add('Registro de gaveta', m.nB + 2, 'un'); add('Tubo esgoto 100 mm (barra 6 m)', Q('pontoesg') * 1.5 / 6, 'barra'); add('Tubo esgoto 40 mm (barra 6 m)', Q('pontoesg') * 2 / 6, 'barra'); add('Conexões de esgoto', Q('pontoesg') * 3, 'un'); add('Caixa sifonada e ralo', m.nB + m.nLav, 'un'); add('Caixa d’água 1.000 L', Q('caixaagua'), 'un'); add('Adesivo PVC e lixa', Math.ceil(Q('pontoag') / 6), 'kit');
     F('Serra, lima e chave de cano', 1, 'jogo', 8); F('Furadeira e rasgador de parede', 1, 'jogo', 20); }
-  else if (id === 'acab') { add('Tomada/interruptor com placa', Q('tomada'), 'un'); add('Luminária/plafon LED', Q('luminaria'), 'un'); add('Vaso sanitário com caixa acoplada', Q('vaso'), 'un'); add('Lavatório/bancada com torneira e sifão', Q('lavatorio'), 'un'); add('Chuveiro e acabamento de registro', Q('chuveiro'), 'un'); add('Pia de cozinha com torneira', Q('pia'), 'un'); add('Tanque com torneira', Q('tanque'), 'un'); add('Engate flexível e veda-rosca', Q('vaso') + Q('lavatorio') + Q('pia') + Q('tanque'), 'un');
+  else if (id === 'acab') { add('Tomada/interruptor com placa', Q('tomada'), 'un'); add('Luminária/plafon LED', Q('luminaria'), 'un'); add('Vaso sanitário com caixa acoplada', Q('vaso'), 'un'); add('Lavatório/bancada com torneira e sifão', Q('lavatorio'), 'un'); add('Chuveiro e acabamento de registro', Q('chuveiro'), 'un'); add('Pia de cozinha com torneira', Q('pia'), 'un'); add('Tanque com torneira', Q('tanque'), 'un'); add('Engate flexível e veda-rosca', Q('vaso') + Q('lavatorio') + Q('pia') + Q('tanque'), 'un'); if (Q('vaga')) add('Tinta para demarcação de piso (galão 3,6 L)', Math.ceil(Q('vaga') / 4), 'galão');
     F('Furadeira e jogo de chaves', 1, 'jogo', 10); }
   else if (id === 'recarga') { const v = Q('recarga'); add('Brita 2', v * 1.1, 'm³'); add('Manta geotêxtil', v * 6, 'm²'); add('Tampa de concreto', 1, 'un');
     F('Kit pedreiro (pá, enxada, carrinho, colher, prumo)', 1, 'jogo', 15); }
@@ -356,8 +432,10 @@ function iniciaCena(g, m, R = null) {
   // pilares e vigas
   gr = G('estrutura');
   const rp = R ? 0.065 : 0.09; // no 3D real o pilar e a viga ficam dentro da parede (15 cm)
-  for (const [x, z] of m.pts) caixa(gr, mats.conc, x - rp, 0.07, z - rp, x + rp, PD, z + rp);
-  for (const l of [...m.linhas, ...m.vigasBorda]) linhaBox(gr, mats.conc, l, PD - 0.3, PD, R ? 0.13 : t);
+  const Hpil = m.predio ? m.Htopo : PD;
+  for (const [x, z] of m.pts) caixa(gr, mats.conc, x - rp, 0.07, z - rp, x + rp, Hpil, z + rp);
+  if (m.predio) { for (const nv of m.niveis) for (const l of nv.linhas) linhaBox(gr, mats.conc, l, nv.y - 0.4, nv.y, R ? 0.13 : t); } // vigas em cada laje
+  else for (const l of [...m.linhas, ...m.vigasBorda]) linhaBox(gr, mats.conc, l, PD - 0.3, PD, R ? 0.13 : t);
   // laje
   gr = G('laje');
   for (const r of m.fechado) caixa(gr, mats.concN, r.x0 - 0.05, PD, r.y0 - 0.05, r.x1 + 0.05, PD + 0.12, r.y1 + 0.05);
@@ -475,7 +553,8 @@ function iniciaCena(g, m, R = null) {
   for (const [a, b] of pts2) { if (a > px) caixa(gr, mats.muro, px, 0, z0 - 0.15, a, H, z0); caixa(gr, mats.portao, a, 0.02, z0 - 0.1, b, H - 0.1, z0 - 0.05); px = b; }
   if (px < x1) caixa(gr, mats.muro, px, 0, z0 - 0.15, x1, H, z0);
   // instalações desenhadas por cima da laje (como um isométrico), sem desmanchar laje e platibanda: sobe só o que corre no forro
-  for (const [k, sobe] of [['eletrica', 0.5], ['agua', 0.68]]) for (const c of grupos[k].children) if (c.position.y > 2.0) { c.position.y += sobe; c.scale.x *= 5; c.scale.z *= 5; if (c.geometry?.type === "SphereGeometry") c.scale.y *= 5; } // mais grosso para ver de cima
+  const extra = m.predio ? m.Htopo - PD : 0; if (extra) for (const c of grupos.caixa.children) c.position.y += extra;
+  for (const [k, sobe] of [['eletrica', 0.5 + extra], ['agua', 0.68 + extra]]) for (const c of grupos[k].children) if (c.position.y > 2.0) { c.position.y += sobe; c.scale.x *= 5; c.scale.z *= 5; if (c.geometry?.type === "SphereGeometry") c.scale.y *= 5; } // mais grosso para ver de cima
   if (R) { preparaReal(g, m); let tp = performance.now();
     const passo = () => { const now = performance.now(), dt = Math.min(0.05, (now - tp) / 1000); tp = now; animando = animando.filter(a => { a.t = Math.min(1, a.t + dt / a.dur); a.f(a.t < 1 ? 1 - Math.pow(1 - a.t, 3) : 1); return a.t < 1; }); for (const o of R.esconder) o.visible = false; R.win.requestAnimationFrame(passo); };
     R.win.requestAnimationFrame(passo); return; }
@@ -488,6 +567,8 @@ function iniciaCena(g, m, R = null) {
   });
 }
 var ORDEM = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'alvenaria', 'contrapiso', 'piso', 'laje', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro'];
+// prédio de concreto armado: pilares, vigas, escada e as lajes de todos os pavimentos sobem antes das paredes
+const ORDEM_PREDIO = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'laje', 'alvenaria', 'contrapiso', 'piso', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro'];
 // cada etapa mostra o que foi feito até ela; a etapa nova entra animada (sobe, espalha ou aparece)
 function mostra(idx, ets) {
   const id = ets[idx].id, ate = ORDEM.indexOf(id);
@@ -612,7 +693,10 @@ function preparaReal(g, m) {
   const R = REAL, T = R.mat, nomes = new Map(); for (const [k, v] of Object.entries(T)) if (v && v.isMaterial) nomes.set(v, k);
   const cx0 = +g.casa?.x0 || 0, cy0 = +g.casa?.y0 || 0, Wc = m.W, Cc = m.C, fr = +g.lote?.fr || Wc + 3, pr = +g.lote?.prof || Cc + 10, calc = +g.calcada || 2.5;
   const PAR = new Set(['reb', 'ext', 'azul', 'salaTinta', 'graf', 'branco', 'pedraSala', 'cer', 'rip', 'filete', 'pedra', 'porcExt']);
-  const B = { parede: [], laje: [], piso: [], esq: [], acab: [], externo: [], chao: [], fora: [], rua: [] };
+  const B = { parede: [], laje: [], piso: [], esq: [], acab: [], externo: [], chao: [], fora: [], rua: [], pilar: [], escada: [], guarda: [] };
+  const escs = [g.escada, g.escada2].filter(Boolean).map(e => [cx0 + e.x0, cy0 + e.y0, cx0 + e.x1, cy0 + e.y1]);
+  const guardas = [g.sup, g.sup2].filter(Boolean).flatMap(x => x.guardas || []).map(q => [cx0 + q[0], cy0 + q[1], cx0 + q[2], cy0 + q[3]]);
+  const dentro = (r, x, y, f = 0.1) => x > r[0] - f && x < r[2] + f && y > r[1] - f && y < r[3] + f;
   const bx = new THREE.Box3(), ops = g.ops || [];
   const perto = (lx, ly) => ops.some(o => { const at = o.o === 'h' ? cy0 + o.at : cx0 + o.at, a = (o.o === 'h' ? cx0 : cy0) + o.a, al = o.o === 'h' ? lx : ly, pp = o.o === 'h' ? ly : lx; return Math.abs(pp - at) < 0.3 && al > a - 0.15 && al < a + o.w + 0.15; });
   R.ve.updateMatrixWorld(true);
@@ -627,10 +711,13 @@ function preparaReal(g, m) {
     else if (!noLote || dx > fr + 2 || dz > pr + 2) k = 'fora';
     else if (dy < 0.12 && y1 < 0.2 && (nm.some(n => ['grama', 'lote', 'cim'].includes(n)) || dx * dz > 0.5 * fr * pr)) k = 'chao';
     else if (!naCasa) k = 'externo';
+    else if (ms.length === 1 && !PAR.has(nm[0]) && dy > 2.2 && Math.max(dx, dz) < 0.65 && Math.min(dx, dz) > 0.1 && Math.min(dx, dz) < 0.3 && !ms.some(x => x.transparent)) k = 'pilar';
     else if (ms.length > 1 && nm.some(n => PAR.has(n))) k = 'parede';
+    else if (ms.length === 1 && !PAR.has(nm[0]) && !['laje', 'teto'].includes(nm[0]) && escs.some(r => dentro(r, ccx, ccy)) && y0 < (m.Htopo || 99)) k = 'escada';
+    else if (guardas.some(r => dentro(r, ccx, ccy, 0.2)) && dy < 1.4 && y0 > 2) k = 'guarda';
     else if (ms.length > 1 || nm[0] === 'laje' || nm[0] === 'teto' || nm[0] === 'forroMad') k = y0 > 2.4 ? 'laje' : 'acab';
     else if (y0 > 2.6 && dy < 2 && PAR.has(nm[0])) k = 'parede'; // platibanda
-    else if (dy < 0.08 && y1 < 0.3 && dx * dz > 0.3) k = 'piso';
+    else if (dy < 0.08 && dx * dz > 0.3 && (y1 < 0.3 || !['laje', 'teto'].includes(nm[0]))) k = 'piso';
     else if (perto(ccx, ccy) && y1 > 0.6) k = 'esq';
     else k = 'acab';
     B[k].push(me); me.userData.obraMat = me.material; me.userData.obraTam = [Math.max(dx, dz), dy];
@@ -644,7 +731,7 @@ function mostraReal(id, ate) {
   const R = REAL, B = R.B, I = k => ORDEM.indexOf(k);
   for (const k of R.meu) if (grupos[k]) grupos[k].visible = false;
   for (const me2 of grupos._plat || []) me2.visible = false;
-  if (grupos.estrutura) grupos.estrutura.visible = ate >= I('estrutura') && ate < I('reboco');
+  if (grupos.estrutura) grupos.estrutura.visible = ate >= I('estrutura') && ate < (B.pilar.length ? I('alvenaria') : I('reboco'));
   if (grupos.contrapiso) grupos.contrapiso.visible = ate >= I('contrapiso') && ate < I('piso');
   const ve = (k, v) => { for (const me of B[k]) { const novo = v && !me.visible; me.visible = v; if (novo && R.animar) R.animar(me); } };
   // parede no tijolo até o reboco, rebocada até a pintura e pintada de verdade depois
@@ -652,6 +739,7 @@ function mostraReal(id, ate) {
   for (const me of B.parede) { const u = me.userData; if (u.fase !== fase) { u.fase = fase; const [L2, H2] = u.obraTam; me.material = fase === 'pint' ? u.obraMat : fase === 'reb' ? (u.mReb ??= grupos._mReb(L2, H2)) : (u.mTij ??= grupos._mTij(L2, H2)); } }
   ve('parede', ate >= I('alvenaria')); ve('piso', ate >= I('piso')); ve('laje', ate >= I('laje')); ve('esq', ate >= I('esquadrias'));
   ve('acab', ate >= I('acab')); ve('externo', ate >= I('muro')); ve('rua', ate >= I('muro')); ve('chao', false); ve('fora', false);
+  ve('pilar', ate >= I('estrutura')); ve('escada', ate >= I('estrutura')); ve('guarda', ate >= I('esquadrias'));
 }
 // PDF do orçamento completo: capa com o 3D e a área, resumo por etapa e, etapa por etapa, material, mão de obra, quantitativo e ferramentas
 const carregaJS = u => new Promise((ok, er) => { const s2 = document.createElement('script'); s2.src = u; s2.onload = ok; s2.onerror = er; document.head.appendChild(s2); });
@@ -724,7 +812,7 @@ let M_;
   try {
     const [{ geo: g }] = await Promise.all([carregaGeo(), carregaPrecos()]);
     if (token) { try { const r = await fetch(`${SB}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{}' }); ehAdm = r.ok && (await r.json()) === true; } catch (_) { } }
-    M_ = medir(g); ETS = orcar(M_);
+    M_ = medir(g); if (M_.predio) ORDEM = ORDEM_PREDIO; ETS = orcar(M_);
     if (LOJA) { try { const r = await fetch(`${SB}/rest/v1/projetos_loja?id=eq.${encodeURIComponent(LOJA)}&select=titulo`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }); const d = await r.json(); if (d[0]?.titulo) $('#tit').textContent = 'Orçamento · ' + d[0].titulo; } catch (_) { } }
     $('#m2').innerHTML = `${fmt(M_.Apiso, 2)} m²<small>área da obra</small><span class="vl" id="m2v">R$ 0</span><small id="m2t">gasto até aqui</small>`; $('#m2').hidden = false;
     const R = await abreReal(g); iniciaCena(g, M_, R); tela(); mostra(0, ETS);
