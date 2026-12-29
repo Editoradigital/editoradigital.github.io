@@ -60,13 +60,10 @@ def catalogo():
     return out
 
 def preco(id_, area):
-    import hashlib
-    j = (int(hashlib.md5(id_.encode()).hexdigest()[:4], 16) % 5 - 2) * 10
+    # 29/12/2026 (Eng. Willian): "galpão 5.000, kitnet 8.000 e casa 3.000"
     if id_.startswith('fab-gal-'):
-        return int(min(2997, max(997, round((997 + area * 1.5 + j * 5) / 50) * 50 - 3)) * 100)
-    if id_.startswith('fab-ap-'):
-        return int(min(2997, max(1597, round((1600 + (area - 280) * 7 + j * 5) / 50) * 50 - 3)) * 100)
-    return int((round((450 + area * 1.9 + j) / 10) * 10 - 3) * 100)
+        return 500000
+    return 300000
 
 def acesso():
     f = os.environ.get('FABRICA_TOKEN_FILE')
@@ -129,8 +126,9 @@ def dados_de(c):
 
 def titulo(c):
     if c.get('gal'):
-        return f"Galpão comercial {c['W']} x {c['C']} m com escritório e banheiro · lote {c['fr']}x{c['pr']}"
+        return f"Projeto arquitetônico de galpão comercial {c['W']} x {c['C']} m com escritório e banheiro · lote {c['fr']}x{c['pr']}"
     q, s = (c['q'], c['s'])
+    # 29/12/2026 (Eng. Willian): "A pessoa não vai estar comprando casa, vai estar comprando o projeto arquitetônico"
     t = f'Casa térrea {q} quarto' + ('s' if q > 1 else '') + (f" ({s} suíte{('s' if s > 1 else '')})" if s else '')
     if c['g']:
         t += ' com varanda gourmet'
@@ -140,12 +138,13 @@ def titulo(c):
         t = t.replace('Casa térrea', 'Casa térrea alto padrão')
     elif c.get('a'):
         t = t.replace('Casa térrea', 'Casa térrea ampla')
+    t = t.replace('Casa térrea ampla', 'Projeto arquitetônico residencial térreo amplo').replace('Casa térrea', 'Projeto arquitetônico residencial térreo')
     return t + f" · lote {c['fr']}x{c['pr']}"
 
 def texto(c, area):
     if c.get('gal'):
         resumo = f"Galpão de {br(area, 0)} m², lote {c['fr']} x {c['pr']} m"
-        desc = f"Galpão comercial com {br(area, 2)} m² de área construída ({c['W']} x {c['C']} m) para lote de {c['fr']} x {c['pr']} m: só o galpão, com pé-direito livre de 6,00 m e porta de enrolar de aço na frente, o escritório com fachada de vidro e o banheiro acessível. Sem casa junto e sem muro na frente: a fachada é a entrada, com {c['leitura']['garagem']['vagas']} vagas de estacionamento no recuo, calçada com rampa, lixeira e caixa de recarga." + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
+        desc = f"Projeto arquitetônico de galpão comercial com {br(area, 2)} m² de área construída ({c['W']} x {c['C']} m) para lote de {c['fr']} x {c['pr']} m: só o galpão, com pé-direito livre de 6,00 m e porta de enrolar de aço na frente, o escritório com fachada de vidro e o banheiro acessível. Sem casa junto e sem muro na frente: a fachada é a entrada, com {c['leitura']['garagem']['vagas']} vagas de estacionamento no recuo, calçada com rampa, lixeira e caixa de recarga." + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
         return (resumo, desc)
     q, s, g, le = (c['q'], c['s'], c['g'], c['leitura'])
     nomes = {x['nome']: x for x in le['comodos']}
@@ -159,7 +158,7 @@ def texto(c, area):
         partes.insert(3, 'escritório')
     partes = [x for x in partes if x]
     resumo = f'{q} quarto' + ('s' if q > 1 else '') + (f", {s} suíte{('s' if s > 1 else '')}" if s else '') + f", {br(area, 0)} m², lote {c['fr']} x {c['pr']} m"
-    desc = f"Casa térrea {('alto padrão' if c.get('ap') else 'padrão médio')} de {br(area, 2)} m² para lote de {c['fr']} x {c['pr']} m, no padrão da Prefeitura de Rio Verde: " + ', '.join(partes) + '. Cômodos com medidas confortáveis: corredor de 1,20 m, banheiro social de ' + (med('Banheiro') or 'tamanho bom') + ', sala de ' + med('Sala de estar e jantar') + ' e cozinha de ' + med('Cozinha') + '. ' + 'Muro com portão, calçada com rampa, lixeira e caixa de recarga.' + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
+    desc = f"Projeto arquitetônico de casa térrea {('alto padrão' if c.get('ap') else 'padrão médio')} de {br(area, 2)} m² para lote de {c['fr']} x {c['pr']} m, no padrão da Prefeitura de Rio Verde: " + ', '.join(partes) + '. Cômodos com medidas confortáveis: ' + ('hall de 1,20 m, ' if any(x['tipo'] == 'circulacao' for x in le['comodos']) else 'sem corredor (os quartos abrem direto na sala), ') + 'banheiro social de ' + (med('Banheiro') or 'tamanho bom') + ', sala de ' + med('Sala de estar e jantar') + ' e cozinha de ' + med('Cozinha') + '. ' + 'Muro com portão, calçada com rampa, lixeira e caixa de recarga.' + ' ESTUDO PRELIMINAR: não é projeto aprovado nem projeto executivo e não serve, sozinho, para construir. ' + 'Para aprovar e construir, um engenheiro ou arquiteto habilitado analisa, adapta ao seu lote e à sua cidade e assina a ART/RRT, contratada à parte. ' + 'Não inclui projetos estrutural, elétrico e hidrossanitário nem a verificação completa de acessibilidade (NBR 9050).'
     return (resumo, desc)
 
 def servidor():
@@ -321,7 +320,7 @@ def fazer(c, pw, porta, ordem, so_fotos=False):
     P = 'projeto/loja/' + id_
     ims = [{'t': t, 'p': f'{P}-{n}.jpg', 'g': f'{P}-{n}.jpg'} for t, n in nomes.items() if t in urls]
     ims += [{'t': f['titulo'].split(' · ')[0], 'p': f'{P}-folha{i}.jpg', 'g': f'{P}-folha{i}-g.jpg'} for i, f in enumerate(o['folhas'], 1)]
-    item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'], 'lote': f"{br(c['fr'])} x {br(c['pr'])} m", 'quartos': c['q'], 'suites': c['s'], 'banheiros': 1 if c.get('gal') else c['s'] + 1, 'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Galpão' if c.get('gal') else 'Casa térrea', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims, 'conteudo': CONT_GAL if c.get('gal') else 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.', 'publicado': True, 'ordem': ordem}
+    item = {'id': id_, 'titulo': titulo(c), 'resumo': resumo, 'descricao': desc, 'area': round(area, 2), 'terreno': c['fr'] * c['pr'], 'lote': f"{br(c['fr'])} x {br(c['pr'])} m", 'quartos': c['q'], 'suites': c['s'], 'banheiros': 1 if c.get('gal') else c['s'] + 1, 'vagas': c['leitura']['garagem']['vagas'], 'tipo': 'Projeto de galpão' if c.get('gal') else 'Projeto residencial térreo', 'preco_cents': preco(id_, area), 'capa': f'{P}-capa.jpg', 'imagens': ims, 'conteudo': CONT_GAL if c.get('gal') else 'Estudo preliminar em PDF: folha A1 no padrão da prefeitura (planta baixa, implantação, cortes, fachada, cobertura, situação, quadros, caixa de recarga e carimbo WF Engenharia), fachada e 3D humanizados e planta humanizada com 3 opções de leiaute. PDF para baixar logo após o pagamento.', 'publicado': True, 'ordem': ordem}
     os.makedirs(ESPERA, exist_ok=True)
     json.dump({'item': item, 'dados': d, 'leitura': c['leitura']}, open(os.path.join(ESPERA, id_ + '.json'), 'w'), ensure_ascii=False)
     print(f'  pronto: {br(area)} m², {len(ims)} imagens')
