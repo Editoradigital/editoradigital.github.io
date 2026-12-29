@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -u
-git config user.name "Fabrica WF"; git config user.email "noreply@anthropic.com"
+git config user.name "Fabrica WF"; git config user.email "robo@editoradigital.invalid"
 git add projeto/loja
 git diff --cached --quiet || git commit -q -m "$1"
 for k in 1 2 3 4 5 6; do
