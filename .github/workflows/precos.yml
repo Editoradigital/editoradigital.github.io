@@ -1,0 +1,31 @@
+name: Atualizar precos do orcamento (SINAPI e GOINFRA)
+on:
+  schedule:
+    - cron: "23 13 15 * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "atualizar ou procurar"
+        default: "atualizar"
+permissions:
+  contents: write
+concurrency: precos
+jobs:
+  precos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl xlrd
+      - name: Baixar as tabelas e calcular
+        run: python tools/precos/atualiza.py ${{ github.event.inputs.modo == 'procurar' && 'procurar' || '' }}
+      - name: Salvar mudancas
+        if: ${{ github.event.inputs.modo != 'procurar' }}
+        run: |
+          git add projeto/precos-ref.json
+          if git diff --cached --quiet; then echo "nada mudou"; exit 0; fi
+          git -c user.name="Editora Digital" -c user.email="robo@editoradigital.invalid" commit -m "Precos do orcamento: tabelas SINAPI e GOINFRA do mes"
+          git pull --rebase && git push
