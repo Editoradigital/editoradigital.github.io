@@ -238,7 +238,7 @@ def publicar_prontos():
 def variante_de(id_):
     f = os.path.join(LOJA, 'paletas.json')
     m = json.load(open(f)) if os.path.exists(f) else {}
-    return (m[id_] if id_ in m else zlib.crc32(id_.encode())) % 4
+    return m[id_] if id_ in m else zlib.crc32(id_.encode()) % 256
 
 def paleta_de(id_):
     f = os.path.join(LOJA, 'paletas.json')
