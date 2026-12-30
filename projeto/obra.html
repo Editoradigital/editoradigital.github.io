@@ -71,7 +71,18 @@ const $ = s => document.querySelector(s);
 const brl = v => 'R$ ' + (Math.round(v)).toLocaleString('pt-BR');
 const fmt = (v, c = 2) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let token = ''; try { token = JSON.parse(localStorage.getItem('sb-srupdryynsnkqfgzcnqm-auth-token') || 'null')?.access_token || ''; } catch (_) { }
+const CHAVE_SESSAO = 'sb-srupdryynsnkqfgzcnqm-auth-token';
+let token = '', _sess = null; try { _sess = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); token = _sess?.access_token || ''; } catch (_) { }
+// 30/12/2026: a sessão guardada pode ter vencido (1 hora); renova com o refresh_token, do mesmo jeito do supabase-js, e guarda de volta
+async function renovaSessao() {
+  if (!_sess?.refresh_token || (+_sess.expires_at || 0) * 1000 > Date.now() + 60000) return;
+  try {
+    const r = await fetch(`${SB}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: _sess.refresh_token }) });
+    if (!r.ok) return; const n = await r.json(); if (!n.access_token) return;
+    if (!n.expires_at && n.expires_in) n.expires_at = Math.floor(Date.now() / 1000) + n.expires_in;
+    _sess = { ..._sess, ...n }; token = n.access_token; localStorage.setItem(CHAVE_SESSAO, JSON.stringify(_sess));
+  } catch (_) { }
+}
 if (PED) $('#voltar').href = './#/p/' + encodeURIComponent(PED); else if (LOJA) $('#voltar').href = './#/loja/' + encodeURIComponent(LOJA);
 
 // ---------- preços de referência (material e mão de obra por unidade, sem BDI) ----------
@@ -148,8 +159,10 @@ const PADRAO = {
   bdi: ['BDI da construtora em % (0 = obra por administração própria; construtora costuma usar 20 a 25)', '%', 0, 0],
   cubpredio: ['CUB-GO R8-N, multifamiliar (Sinduscon-GO ago/2026), só para conferir', 'm²', 2242.42, 0],
   cubcasa: ['CUB-GO R1-N, casa (Sinduscon-GO ago/2026), só para conferir', 'm²', 2794.68, 0],
+  // 30/12/2026 (Eng. Willian, "Monta na loja" e "R$ 197"): preço do orçamento detalhado em PDF vendido na loja (não entra na obra)
+  vendapdf: ['Venda do orçamento detalhado em PDF na loja (preço para o cliente, não entra na obra)', 'un', 197, 0],
 };
-const SO_REF = ['bdi', 'folga', 'cubpredio', 'cubcasa']; // não são serviços da obra
+const SO_REF = ['bdi', 'folga', 'cubpredio', 'cubcasa', 'vendapdf']; // não são serviços da obra
 const DIARIA = { pedreiro: 216, servente: 160, armador: 216, carpinteiro: 216, eletricista: 230, encanador: 230, pintor: 210, serralheiro: 230, azulejista: 230 };
 let PRECOS = {}, REF = 'referência inicial (SINAPI-GO e CUB-GO 2026)';
 async function carregaPrecos() {
@@ -162,7 +175,7 @@ async function carregaPrecos() {
   } catch (_) { }
   try {
     const r = await fetch(`${SB}/rest/v1/projetos_orc_precos?select=chave,nome,un,mat,mo,fonte,ref`, { headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY) } });
-    if (r.ok) { const d = await r.json(); for (const x of d) PRECOS[x.chave] = { nome: x.nome || PRECOS[x.chave]?.nome, un: x.un || PRECOS[x.chave]?.un, mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; if (d.length) REF += `, com ${d.length} preço${d.length > 1 ? 's' : ''} ajustado${d.length > 1 ? 's' : ''} pelo Eng. Willian`; }
+    if (r.ok) { const d = await r.json(); for (const x of d) PRECOS[x.chave] = { nome: x.nome || PRECOS[x.chave]?.nome, un: x.un || PRECOS[x.chave]?.un, mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; const nA = d.filter(x => x.chave !== 'vendapdf').length; if (nA) REF += `, com ${nA} preço${nA > 1 ? 's' : ''} ajustado${nA > 1 ? 's' : ''} pelo Eng. Willian`; }
   } catch (_) { }
 }
 
@@ -693,6 +706,52 @@ function anima(k, g2) {
 
 // ---------- tela ----------
 let ETS = [], cur = 0, aba = 'resumo', ehAdm = false;
+// 30/12/2026 (Eng. Willian): o PDF completo do orçamento é vendido na loja (R$ 197, editável em Preços). Quem comprou (ou o dono) baixa;
+// os outros veem a caixa de compra. Pix e cartão pelo mesmo mp-projeto da loja (Mercado Pago do Pinguim); a liberação é o mp-webhook.
+// Projeto sob medida (?p=) continua com o PDF liberado para o dono do pedido.
+let comprouPDF = false, pixOrc = null, _pollOrc = 0;
+const precoPDF = () => Math.max(1, Math.round(+(PRECOS.vendapdf?.mat) || 197));
+async function confereCompra() {
+  if (!LOJA || !token) return false;
+  try { const r = await fetch(`${SB}/rest/v1/projetos_compras?item=eq.${encodeURIComponent('orc:' + LOJA)}&pago_em=not.is.null&select=id&limit=1`, { headers: { apikey: KEY, Authorization: 'Bearer ' + token } });
+    if (r.ok) { const d = await r.json(); return d.length > 0; } } catch (_) { }
+  return false;
+}
+function caixaPDF() {
+  const btPDF = `<div class="nav"><button data-pdf>Baixar o orçamento completo em PDF</button></div>`;
+  if (!LOJA) return btPDF;
+  if (comprouPDF || ehAdm) return `<section class="cx" id="comprar"><h2>Orçamento detalhado em PDF</h2><p class="mut peq" style="margin:0">${comprouPDF ? 'Você comprou este orçamento. Pode baixar quantas vezes quiser, sempre com os preços do mês.' : `Você é o dono: baixa sem pagar. O cliente paga ${brl(precoPDF())}, e o preço muda em Preços, logo abaixo.`}</p>${btPDF}</section>`;
+  const itens = ['Todas as etapas da obra com quantidade, preço unitário e total', 'Material, mão de obra e ferramentas separados', 'Lista de compras de todos os materiais', 'Prazo da obra e equipe de cada etapa', 'Tabela e mês de referência dos preços, BDI e folga para imprevistos', 'Conferência com o CUB-GO e margem de erro', 'Imagem 3D da obra e marca WF Engenharia'];
+  const pix = pixOrc ? `<div class="pixo"><h3 style="margin:10px 0 6px">Pix de ${brl(pixOrc.total / 100)}</h3>${pixOrc.qr ? `<img alt="QR Code do Pix" src="data:image/png;base64,${pixOrc.qr}" style="width:220px;max-width:100%;background:#fff;border-radius:10px;padding:8px">` : ''}
+<p class="mut peq">Abra o app do seu banco, escolha Pix copia e cola e cole o código. Vale por 30 minutos. A liberação é automática.</p>
+<textarea readonly rows="3" style="width:100%;font:inherit;font-size:.8rem;background:#0b1426;color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px">${esc(pixOrc.codigo)}</textarea>
+<div class="nav" style="margin-top:8px"><button class="sec" data-copiapix>Copiar código Pix</button></div><p class="mut peq" id="pixmsg">Esperando o pagamento…</p></div>` : '';
+  return `<section class="cx" id="comprar" style="border-color:#f59e0b"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Orçamento detalhado em PDF</h2><b style="background:#f59e0b;color:#111827;border-radius:10px;padding:4px 12px;font-size:1.1rem">${brl(precoPDF())}</b></div>
+<p class="mut peq" style="margin:4px 0 8px">O orçamento completo desta obra para guardar, imprimir e levar ao pedreiro, à loja de material ou ao banco.</p>
+<ul class="peq" style="margin:0 0 8px;padding-left:20px;line-height:1.6">${itens.map(t => `<li>${t}</li>`).join('')}</ul>
+${token ? `<div class="nav"><button data-orcpagar="pix">Pagar com Pix</button><button class="sec" data-orcpagar="cartao">Pagar com cartão</button></div>` : `<div class="nav"><a href="./#/loja/${encodeURIComponent(LOJA)}?orc" style="flex:1;text-align:center;font-weight:800;padding:12px;border-radius:12px;background:var(--az);color:#fff;text-decoration:none">Entrar e comprar</a></div><p class="mut peq">Para comprar, entre ou crie sua conta. O PDF fica guardado nela.</p>`}
+${pix}<p class="mut peq" style="margin:8px 0 0">Download liberado logo depois do pagamento. É um orçamento preliminar, com margem de erro de 15% a 25%; não substitui os projetos complementares.</p></section>`;
+}
+async function pagarOrc(modo, bt) {
+  const t0 = bt.textContent; bt.disabled = true; bt.textContent = 'Aguarde…';
+  try {
+    const volta = location.origin + location.pathname + '?loja=' + encodeURIComponent(LOJA);
+    const r = await fetch(`${SB}/functions/v1/mp-projeto`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ orc: LOJA, modo, volta }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) { location.href = './#/loja/' + encodeURIComponent(LOJA) + '?orc'; return; }
+    if (!r.ok || d.error) throw new Error(d.error || 'Não consegui agora. Tente de novo.');
+    if (d.pago) { comprouPDF = true; tela(); return; }
+    if (d.url) { location.href = d.url; return; }
+    pixOrc = d; tela(); $('#comprar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); esperaPagamento();
+  } catch (x) { alert(x.message || 'Não consegui agora. Tente de novo.'); bt.disabled = false; bt.textContent = t0; }
+}
+function esperaPagamento() {
+  clearInterval(_pollOrc); let n = 0;
+  _pollOrc = setInterval(async () => {
+    if (++n > 400) return clearInterval(_pollOrc);
+    if (await confereCompra()) { clearInterval(_pollOrc); comprouPDF = true; pixOrc = null; tela(); $('#comprar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); alert('Pagamento confirmado! Toque em Baixar o orçamento completo em PDF.'); }
+  }, 5000);
+}
 function tabela(e) {
   const linhas = e.itens.filter(i => i.q > 0.0001);
   const corpo = col => linhas.map(i => `<tr><td>${esc(i.nome)}</td><td class="n">${fmt(i.q, i.un === 'un' ? 0 : 2)} ${esc(i.un)}</td><td class="n">${brl(i[col])}</td></tr>`).join('');
@@ -726,7 +785,7 @@ ${ETS.map((x, i) => `<tr data-i2="${i}" style="cursor:pointer${i === cur ? ';bac
 ${conferencia(T)}
 <section class="cx"><h2>Todos os materiais da obra</h2><p class="mut peq" style="margin:0 0 6px">A lista de compras da casa inteira, somando todas as etapas.</p>
 <details class="det"${_abertos.has('tudo') ? ' open' : ''} data-d="tudo"><summary>Ver a lista completa (${listaTudo().length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${listaTudo().map(i => `<tr><td>${esc(i.n)}</td><td class="n">${qtdTxt(i)}</td></tr>`).join('')}</tbody></table></div></details></section>
-<div class="nav"><button data-pdf>Baixar o orçamento completo em PDF</button></div>
+${caixaPDF()}
 <p class="aviso"><b>Estimativa.</b> Valores de ${esc(REF)}${+(PRECOS.bdi?.mat || 0) > 0 ? '' : ', sem BDI'}, sem projetos complementares, ART, taxas e terreno. Fundação calculada para solo bom; o valor final depende da sondagem do solo e do projeto estrutural de um engenheiro. Os dias contam cada etapa feita uma depois da outra.</p>
 ${ehAdm ? admPrecos() : ''}`;
 }
@@ -743,11 +802,16 @@ function areaEq(m) {
   for (const r of m.rooms || []) { const a = Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0)), c = COEF[r.tipo]; eq += a * (c ? c[0] : 1); if (c) usados[r.tipo] = c; }
   return { eq, usados: Object.values(usados) };
 }
-function conferencia(T) {
-  const PR = M_.predio, cub = +(PR ? PRECOS.cubpredio : PRECOS.cubcasa)?.mat || 0; if (!cub) return '';
+function cubDados() {
+  const PR = M_.predio, cub = +(PR ? PRECOS.cubpredio : PRECOS.cubcasa)?.mat || 0; if (!cub) return null;
   const { eq, usados } = areaEq(M_), ref = cub * eq, fora = ['fundacao', 'muro', 'recarga', 'gestao'];
   const nosso = ETS.filter(e => !fora.includes(e.id)).reduce((t, e) => t + e.mat + e.mo + e.eqp, 0), dif = (nosso / ref - 1) * 100, MARG = 20;
   const veredito = Math.abs(dif) <= MARG ? `dentro da margem de ±${MARG}% de um orçamento preliminar` : dif < 0 ? `abaixo do CUB além da margem de ±${MARG}%: confira se falta algum item` : `acima do CUB além da margem de ±${MARG}%`;
+  return { PR, cub, eq, usados, ref, nosso, dif, MARG, veredito, nome: (PR ? PRECOS.cubpredio : PRECOS.cubcasa).nome.split(',')[0] };
+}
+function conferencia(T) {
+  const C = cubDados(); if (!C) return '';
+  const { PR, eq, usados, ref, nosso, dif, veredito } = C;
   return `<section class="cx"><h2>Conferência com o CUB-GO</h2><p class="mut peq" style="margin:0 0 6px">O CUB não inclui fundação, muro, caixa de recarga, engenheiro nem BDI, então a conta tira esses itens dos dois lados. A área equivalente segue a NBR 12721: ${usados.length ? usados.map(([c, n]) => `${n} vale ${fmt(c, 2)}`).join(', ') + ' e o resto vale 1' : 'toda a área vale 1'}.</p>
 <div class="wrap"><table><tbody>
 <tr><td>Área equivalente</td><td class="n">${fmt(eq, 1)} m² (de ${fmt(M_.Apiso, 1)} m²)</td></tr>
@@ -768,7 +832,9 @@ document.addEventListener('click', async ev => {
   if (b.dataset.i) { cur = +b.dataset.i; tela(); mostra(cur, ETS); }
   else if (b.dataset.nav) { cur = Math.max(0, Math.min(ETS.length - 1, cur + +b.dataset.nav)); tela(); mostra(cur, ETS); scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (b.dataset.aba) { aba = b.dataset.aba; tela(); }
-  else if (b.hasAttribute('data-pdf')) { b.disabled = true; const t0 = b.textContent; b.textContent = 'Gerando o PDF…'; try { await gerarPDF(); } catch (x) { alert('Não consegui gerar o PDF agora. Tente de novo.'); } b.disabled = false; b.textContent = t0; }
+  else if (b.dataset.orcpagar) await pagarOrc(b.dataset.orcpagar, b);
+  else if (b.hasAttribute('data-copiapix')) { try { await navigator.clipboard.writeText(pixOrc?.codigo || ''); b.textContent = 'Código copiado'; } catch (_) { const ta = $('.pixo textarea'); ta?.select(); document.execCommand('copy'); b.textContent = 'Código copiado'; } }
+  else if (b.hasAttribute('data-pdf')) { if (LOJA && !comprouPDF && !ehAdm) return; b.disabled = true; const t0 = b.textContent; b.textContent = 'Gerando o PDF…'; try { await gerarPDF(); } catch (x) { alert('Não consegui gerar o PDF agora. Tente de novo.'); } b.disabled = false; b.textContent = t0; }
   else if (b.hasAttribute('data-salvar')) {
     // só grava o que foi mudado à mão; o resto continua vindo da tabela oficial do mês
     const rows = [...document.querySelectorAll('.adm input')].reduce((o, i) => { const k = i.dataset.k; o[k] ??= { chave: k, nome: PRECOS[k].nome, un: PRECOS[k].un, fonte: 'Ajustado pelo dono', ref: 'preços do dono', mat: PRECOS[k].mat, mo: PRECOS[k].mo, mudou: false }; const v = +String(i.value).replace(',', '.') || 0; if (Math.abs(v - PRECOS[k][i.dataset.c]) > 0.004) { o[k][i.dataset.c] = v; o[k].mudou = true; } return o; }, {});
@@ -860,8 +926,10 @@ function mostraReal(id, ate) {
 }
 // PDF do orçamento completo: capa com o 3D e a área, resumo por etapa e, etapa por etapa, material, mão de obra, quantitativo e ferramentas
 const carregaJS = u => new Promise((ok, er) => { const s2 = document.createElement('script'); s2.src = u; s2.onload = ok; s2.onerror = er; document.head.appendChild(s2); });
+const logoWF = () => new Promise(ok => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); ok({ url: c.toDataURL('image/jpeg', 0.92), r: c.height / c.width }); } catch (_) { ok(null); } }; im.onerror = () => ok(null); im.src = 'img/wf-logo.png?v=1'; });
 async function gerarPDF() {
   if (!window.jspdf) await carregaJS('../vendor/jspdf.umd.min.js'); // cópia do jsPDF no próprio site
+  const logo = await logoWF();
   const ult = ETS.length - 1, antes = cur; mostra(ult, ETS); if (!REAL) { grupos.cobertura.visible = true; grupos.laje.visible = true; } animando.forEach(a => a.f(1)); animando = [];
   ren.render(cena, cam); const foto = ren.domElement.toDataURL('image/jpeg', 0.85); mostra(antes, ETS);
   const doc0 = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
@@ -870,12 +938,15 @@ async function gerarPDF() {
   const doc = new Proxy(doc0, { get: (o, k) => k === 'text' ? (t, ...r) => o.text(sup(t), ...r) : k === 'splitTextToSize' ? (t, ...r) => o.splitTextToSize(sup(t), ...r) : (typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }), W2 = 210, mg = 14, R2 = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
   const tot = ETS.reduce((s2, x) => ({ mat: s2.mat + x.mat, mo: s2.mo + x.mo, eq: s2.eq + x.eqp, d: s2.d + x.dias }), { mat: 0, mo: 0, eq: 0, d: 0 }), T = tot.mat + tot.mo + tot.eq;
   const titulo = $('#tit').textContent.replace(/^Orçamento · /, '');
-  doc.setFillColor(15, 23, 42); doc.rect(0, 0, W2, 26, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Orçamento da obra', mg, 12);
-  doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(titulo.slice(0, 90), mg, 19); doc.text('WF Engenharia · ' + new Date().toLocaleDateString('pt-BR'), W2 - mg, 19, { align: 'right' });
+  // 30/12/2026: cabeçalho com a marca WF Engenharia (logo azul e grafite sobre branco), como o carimbo dos projetos
+  if (logo) doc.addImage(logo.url, 'JPEG', mg, 5, 44, 44 * logo.r); else { doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(17, 24, 39); doc.text('WF Engenharia', mg, 14); }
+  doc.setTextColor(17, 24, 39); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('Orçamento detalhado da obra', W2 - mg, 12, { align: 'right' });
+  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(71, 85, 105); doc.text(doc.splitTextToSize(titulo, 110).slice(0, 2), W2 - mg, 17.5, { align: 'right' }); doc.text('Emitido em ' + new Date().toLocaleDateString('pt-BR') + ' · orçamento preliminar', W2 - mg, 25.5, { align: 'right' });
+  doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.8); doc.line(mg, 28, W2 - mg, 28);
   const ih = (W2 - 2 * mg) * ren.domElement.height / ren.domElement.width; doc.addImage(foto, 'JPEG', mg, 31, W2 - 2 * mg, Math.min(ih, 95));
   let y = 31 + Math.min(ih, 95) + 7; doc.setTextColor(17, 24, 39);
   doc.setFillColor(245, 158, 11); doc.roundedRect(mg, y, 60, 16, 2, 2, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(fmt(M_.Apiso, 2) + ' m²', mg + 30, y + 8, { align: 'center' }); doc.setFontSize(8); doc.text('ÁREA DA OBRA', mg + 30, y + 13, { align: 'center' });
-  doc.setFontSize(15); doc.text(R2(T), W2 - mg, y + 8, { align: 'right' }); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text(`TOTAL DA OBRA · ${R2(T / Math.max(1, M_.Apiso))} por m² · ${tot.d} dias`, W2 - mg, y + 13, { align: 'right' });
+  doc.setFontSize(15); doc.text(R2(T), W2 - mg, y + 8, { align: 'right' }); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.text(`TOTAL DA OBRA · ${R2(T / Math.max(1, M_.Apiso))} por m² · uns ${M_.meses} meses de obra`, W2 - mg, y + 13, { align: 'right' });
   y += 22;
   // tabela simples com quebra de página: cab (azul), linhas zebradas, rodapé escuro
   const tab = (y0, cols, head, rows, foot, cor = [29, 78, 216]) => {
@@ -896,13 +967,48 @@ async function gerarPDF() {
   };
   tab(y, [{ w: .3 }, { w: .15, a: 'r' }, { w: .15, a: 'r' }, { w: .14, a: 'r' }, { w: .16, a: 'r' }, { w: .1, a: 'r' }], ['Etapa', 'Material', 'Mão de obra', 'Ferramentas', 'Total', 'Dias'],
     ETS.map((x, i) => [`${i + 1}. ${x.nome}`, R2(x.mat), R2(x.mo), R2(x.eqp), R2(x.mat + x.mo + x.eqp), x.dias]), ['Total', R2(tot.mat), R2(tot.mo), R2(tot.eq), R2(T), tot.d]);
+  // 30/12/2026 (Eng. Willian, venda do PDF): página de fechamento com BDI, folga, prazo, referência, CUB e margem de erro
+  doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(17, 24, 39); doc.text('Fechamento do orçamento', mg, 16);
+  const bdi = +(PRECOS.bdi?.mat || 0), folga = +(PRECOS.folga?.mat || 0), Tb = T * (1 + bdi / 100);
+  let yf = tab(22, [{ w: .62 }, { w: .38, a: 'r' }], ['Item', 'Valor'], [
+    ['Custo da obra (material, mão de obra e ferramentas)', R2(T)],
+    ['Área da obra', fmt(M_.Apiso, 2) + ' m²'],
+    ['Custo por m²', R2(T / Math.max(1, M_.Apiso))],
+    ['Prazo estimado', `${M_.meses} meses (${tot.d} dias de serviço somando as etapas)`],
+    [bdi > 0 ? `BDI da construtora (${fmt(bdi, 1)}%)` : 'BDI', bdi > 0 ? R2(T * bdi / 100) : 'Não incluso (obra por administração própria)'],
+    ...(bdi > 0 ? [['Total com BDI', R2(Tb)]] : []),
+    ...(folga > 0 ? [[`Folga para imprevistos (${fmt(folga, 0)}%), à parte`, R2(Tb * folga / 100)], ['Total com a folga', R2(Tb * (1 + folga / 100))]] : []),
+  ], null);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+  const refTxt = doc.splitTextToSize(`Tabela e mês de referência dos preços: ${REF}. Os preços são atualizados todo mês, e este PDF sai com os preços do dia em que foi baixado.`, W2 - 2 * mg);
+  doc.text(refTxt, mg, yf + 6); yf += 6 + refTxt.length * 3.8;
+  const C = cubDados();
+  if (C) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(17, 24, 39); doc.text('Conferência com o CUB-GO', mg, yf + 7);
+    yf = tab(yf + 10, [{ w: .62 }, { w: .38, a: 'r' }], ['Conferência (NBR 12721)', 'Valor'], [
+      ['Área equivalente', `${fmt(C.eq, 1)} m² (de ${fmt(M_.Apiso, 1)} m²)`],
+      [`${C.nome} (R$/m²)`, R2(C.cub)],
+      [`${C.nome} × área equivalente`, R2(C.ref)],
+      ['Este orçamento no mesmo critério', R2(C.nosso)],
+      ['Diferença', `${C.dif >= 0 ? '+' : ''}${fmt(C.dif, 1)}%`],
+    ], null, [71, 85, 105]);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+    const ct = doc.splitTextToSize(`Resultado: ${C.veredito}. O CUB não inclui fundação, muro, caixa de recarga, acompanhamento do engenheiro nem BDI, então a conta tira esses itens dos dois lados. Na área equivalente ${C.usados.length ? C.usados.map(([c, n]) => `${n} vale ${fmt(c, 2)}`).join(', ') + ' e o resto vale 1' : 'toda a área vale 1'}.`, W2 - 2 * mg);
+    doc.text(ct, mg, yf + 6); yf += 6 + ct.length * 3.8;
+  }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+  const av = doc.splitTextToSize('Orçamento preliminar. As quantidades saem do projeto arquitetônico e do modelo 3D, sem cálculo estrutural e sem os projetos de elétrica e hidráulica, por isso a margem de erro é de 15% a 25% para mais ou para menos. Este orçamento não substitui os projetos complementares (estrutural, elétrico, hidrossanitário), a sondagem do solo nem o orçamento executivo. Não inclui terreno, taxas e ligações definitivas das concessionárias. Fundação estimada para solo bom.', W2 - 2 * mg - 8);
+  if (yf + 10 + av.length * 4 > 278) { doc.addPage(); yf = 10; }
+  doc.setFillColor(254, 243, 199); doc.setDrawColor(245, 158, 11); doc.setLineWidth(0.4); doc.roundedRect(mg, yf + 5, W2 - 2 * mg, av.length * 4 + 6, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(120, 53, 15); doc.text(av, mg + 4, yf + 10.5);
   for (const [i, e] of ETS.entries()) {
     doc.addPage(); let yy = 16; doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(17, 24, 39); doc.text(`${i + 1}. ${e.nome}`, mg, yy);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
     const eq = Object.entries(e.eq).map(([f, n]) => `${n} ${f}${n > 1 ? (f.endsWith('r') ? 'es' : 's') : ''}`).join(', ');
     doc.text(doc.splitTextToSize(`${e.info}. Equipe: ${eq}. Prazo: ${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}. Material ${R2(e.mat)} · Mão de obra ${R2(e.mo)} · Ferramentas ${R2(e.eqp)} · Total ${R2(e.mat + e.mo + e.eqp)}`, W2 - 2 * mg), mg, yy + 6);
     const it2 = e.itens.filter(x => x.q > 0.0001), qf = x => `${fmt(x.q, x.un === 'un' ? 0 : 2)} ${x.un}`;
-    let yz = tab(yy + 16, [{ w: .46 }, { w: .18, a: 'r' }, { w: .18, a: 'r' }, { w: .18, a: 'r' }], ['Serviço', 'Quantidade', 'Material', 'Mão de obra'], it2.map(x => [x.nome, qf(x), R2(x.mat), R2(x.mo)]), ['Total', '', R2(e.mat), R2(e.mo)]);
+    const pu = x => 'R$ ' + fmt((x.mat + x.mo) / Math.max(1e-9, x.q), 2); // preço unitário (material + mão de obra) por unidade
+    let yz = tab(yy + 16, [{ w: .36 }, { w: .15, a: 'r' }, { w: .17, a: 'r' }, { w: .16, a: 'r' }, { w: .16, a: 'r' }], ['Serviço', 'Quantidade', 'Preço unitário', 'Material', 'Mão de obra'], it2.map(x => [x.nome, qf(x), pu(x), R2(x.mat), R2(x.mo)]), ['Total', '', '', R2(e.mat), R2(e.mo)]);
     const inteiro = ['un', 'sc', 'lata', 'barra', 'kit', 'rolo'];
     yz = tab(yz + 6, [{ w: .75 }, { w: .25, a: 'r' }], ['Quantitativo de materiais', 'Quantidade'], e.ins.map(x => [x.n, `${fmt(x.q < 10 && !inteiro.includes(x.un) ? x.q : Math.ceil(x.q), x.q < 10 && !inteiro.includes(x.un) ? 2 : 0)} ${x.un}`]), null, [71, 85, 105]);
     if (e.ferr.length) tab(yz + 6, [{ w: .52 }, { w: .16, a: 'r' }, { w: .14, a: 'r' }, { w: .18, a: 'r' }], ['Ferramentas e equipamentos', 'Qtd', 'Tempo', 'Custo'], e.ferr.map(f => [f.n, `${f.q} ${f.un}`, f.dia ? `${e.dias} d` : '-', R2(f.q * (f.dia ? e.dias : 1) * f.p)]), null, [71, 85, 105]);
@@ -911,7 +1017,7 @@ async function gerarPDF() {
   tab(22, [{ w: .75 }, { w: .25, a: 'r' }], ['Material', 'Quantidade'], listaTudo().map(i => [i.n, qtdTxt(i)]), null, [71, 85, 105]);
   const n = doc.getNumberOfPages();
   for (let k = 1; k <= n; k++) { doc.setPage(k); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
-    doc.text(doc.splitTextToSize(`Estimativa (${REF}), sem BDI, projetos complementares, ART, taxas e terreno. Fundação para solo bom; o valor final depende da sondagem e do projeto estrutural de um engenheiro.`, W2 - 2 * mg - 20), mg, 288);
+    doc.text(doc.splitTextToSize(`WF Engenharia · Orçamento preliminar (${REF})${+(PRECOS.bdi?.mat || 0) > 0 ? '' : ', sem BDI'}, sem projetos complementares, taxas e terreno. Margem de erro de 15% a 25%; o valor final depende da sondagem e do projeto estrutural.`, W2 - 2 * mg - 20).slice(0, 2), mg, 287);
     doc.text(`${k}/${n}`, W2 - mg, 288, { align: 'right' }); }
   const nome = 'Orcamento_obra_' + (LOJA || PED.slice(0, 8)) + '.pdf';
   const blob = doc.output('blob'), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -927,12 +1033,16 @@ function somaObra(v, i) {
 let M_;
 (async () => {
   try {
+    await renovaSessao();
     const [{ geo: g }] = await Promise.all([carregaGeo(), carregaPrecos()]);
     if (token) { try { const r = await fetch(`${SB}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{}' }); ehAdm = r.ok && (await r.json()) === true; } catch (_) { } }
+    comprouPDF = await confereCompra();
     M_ = medir(g); if (M_.predio) ORDEM = ORDEM_PREDIO; ETS = orcar(M_);
     if (LOJA) { try { const r = await fetch(`${SB}/rest/v1/projetos_loja?id=eq.${encodeURIComponent(LOJA)}&select=titulo`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } }); const d = await r.json(); if (d[0]?.titulo) $('#tit').textContent = 'Orçamento · ' + d[0].titulo; } catch (_) { } }
     $('#m2').innerHTML = `${fmt(M_.Apiso, 2)} m²<small>área da obra</small><span class="vl" id="m2v">R$ 0</span><small id="m2t">gasto até aqui</small>`; $('#m2').hidden = false;
     const R = await abreReal(g); iniciaCena(g, M_, R); tela(); mostra(0, ETS);
+    if (q.get('pdf') === '1' || q.has('comprar')) setTimeout(() => $('#comprar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    if (LOJA && !comprouPDF && token && q.get('status')) esperaPagamento(); // volta do cartão: espera o aviso do Mercado Pago
   } catch (x) { $('#cena').innerHTML = ''; $('#cena').style.height = 'auto'; $('#main').innerHTML = `<div class="cx erro"><p>${esc(x.message || 'Não consegui abrir agora.')}</p><a class="bt" href="${$('#voltar').href}">Voltar</a></div>`; $('#etapas').hidden = true; }
 })();
 </script>
