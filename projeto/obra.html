@@ -123,7 +123,13 @@ const PADRAO = {
   guarda: ['Guarda-corpo de gradil metálico com pintura (sobre mureta)', 'm', 320, 110],
   medidor: ['Caixa de medição individual de energia (por kitnet)', 'un', 450, 150],
   vaga: ['Demarcação e numeração de vaga (tinta de piso)', 'un', 45, 35],
+  // 30/12/2026 (Eng. Willian): acompanhamento do engenheiro "em média 8.000, mensal"; BDI e CUB só para conferir (mude em Preços)
+  engenheiro: ['Acompanhamento técnico do engenheiro (por mês de obra)', 'mês', 0, 8000],
+  bdi: ['BDI da construtora em % (0 = obra por administração própria; construtora costuma usar 20 a 25)', '%', 0, 0],
+  cubpredio: ['CUB-GO R8-N, multifamiliar (Sinduscon-GO ago/2026), só para conferir', 'm²', 2242.42, 0],
+  cubcasa: ['CUB-GO R1-N, casa (Sinduscon-GO ago/2026), só para conferir', 'm²', 2794.68, 0],
 };
+const SO_REF = ['bdi', 'cubpredio', 'cubcasa']; // não são serviços da obra
 const DIARIA = { pedreiro: 216, servente: 160, armador: 216, carpinteiro: 216, eletricista: 230, encanador: 230, pintor: 210, serralheiro: 230, azulejista: 230 };
 let PRECOS = {}, REF = 'referência inicial (SINAPI-GO e CUB-GO 2026)';
 async function carregaPrecos() {
@@ -355,6 +361,10 @@ function orcar(m) {
     e.dias = Math.max(1, Math.ceil(e.mo / dia));
     e.eqp = e.ferr.reduce((s, f) => s + f.q * (f.dia ? e.dias : 1) * f.p, 0);
   }
+  // prazo: as etapas em parte se sobrepõem, então a obra leva uns 70% da soma dos dias de cada etapa (22 dias úteis por mês)
+  const D = E.reduce((t, e) => t + e.dias, 0), meses = Math.max(2, Math.ceil(D * 0.7 / 22)); m.meses = meses;
+  const ge = { id: 'gestao', nome: 'Acompanhamento do engenheiro', eq: {}, info: `${meses} meses de obra × ${brl(P.engenheiro.mat + P.engenheiro.mo)} por mês`, itens: [it('engenheiro', meses)], ins: [], ferr: [], dias: 0, eqp: 0 };
+  ge.mat = ge.itens[0].mat; ge.mo = ge.itens[0].mo; E.push(ge);
   return E;
 }
 // quantitativo de materiais (insumos) e ferramentas de cada etapa, pelos consumos usuais de obra
@@ -607,9 +617,9 @@ function iniciaCena(g, m, R = null) {
     ctl.update(); ren.render(cena, cam);
   });
 }
-var ORDEM = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'alvenaria', 'contrapiso', 'piso', 'laje', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro'];
+var ORDEM = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'alvenaria', 'contrapiso', 'piso', 'laje', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro', 'gestao'];
 // prédio de concreto armado: pilares, vigas, escada e as lajes de todos os pavimentos sobem antes das paredes
-const ORDEM_PREDIO = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'laje', 'alvenaria', 'contrapiso', 'piso', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro'];
+const ORDEM_PREDIO = ['caixa', 'gabarito', 'fundacao', 'estrutura', 'laje', 'alvenaria', 'contrapiso', 'piso', 'cobertura', 'eletrica', 'agua', 'reboco', 'esquadrias', 'pintura', 'acab', 'recarga', 'muro', 'gestao'];
 // cada etapa mostra o que foi feito até ela; a etapa nova entra animada (sobe, espalha ou aparece)
 function mostra(idx, ets) {
   const id = ets[idx].id, ate = ORDEM.indexOf(id);
@@ -667,7 +677,7 @@ function tela() {
   $('#etapas').innerHTML = ETS.map((x, i) => `<button data-i="${i}" class="${i === cur ? 'on' : i < cur ? 'feita' : ''}"><span class="n">${i + 1}.</span> ${esc(x.nome)}</button>`).join('');
   $('#etapas').children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $('#main').innerHTML = `<section class="cx"><h2>${cur + 1}. ${esc(e.nome)}</h2><p class="mut peq" style="margin:0">${esc(e.info)}</p>
-<div class="res"><div><b>${brl(e.mat)}</b><span>Material</span></div><div><b>${brl(e.mo)}</b><span>Mão de obra</span></div><div><b>${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}</b><span>Prazo</span></div></div>
+<div class="res"><div><b>${brl(e.mat)}</b><span>Material</span></div><div><b>${brl(e.mo)}</b><span>Mão de obra</span></div><div><b>${e.id === 'gestao' ? `${M_.meses} meses` : `${e.dias} ${e.dias > 1 ? 'dias' : 'dia'}`}</b><span>Prazo</span></div></div>
 <div class="equipe">${eq}</div>
 <details class="det"${_abertos.has('serv') ? ' open' : ''} data-d="serv"><summary>Ver serviços e valores</summary>${tabela(e)}</details>
 <details class="det"${_abertos.has('mat') ? ' open' : ''} data-d="mat"><summary>Ver materiais (${e.ins.length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${e.ins.map(i => `<tr><td>${esc(i.n)}</td><td class="n">${qtdTxt(i)}</td></tr>`).join('')}</tbody></table></div></details>
@@ -676,12 +686,37 @@ function tela() {
 <section class="cx"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Resumo da obra</h2><span style="background:#f59e0b;color:#111827;font-weight:900;border-radius:10px;padding:4px 10px">${fmt(M_.Apiso, 2)} m² de obra</span></div><p class="mut peq" style="margin:0 0 8px">Só as etapas e o total. Até esta etapa: <b>${brl(ate)}</b> de ${brl(T)}</p>
 <div class="wrap"><table><thead><tr><th>Etapa</th><th class="n">Material</th><th class="n">Mão de obra</th><th class="n">Ferram.</th><th class="n">Dias</th></tr></thead><tbody>
 ${ETS.map((x, i) => `<tr data-i2="${i}" style="cursor:pointer${i === cur ? ';background:#13234a' : ''}"><td>${i + 1}. ${esc(x.nome)}</td><td class="n">${brl(x.mat)}</td><td class="n">${brl(x.mo)}</td><td class="n">${brl(x.eqp)}</td><td class="n">${x.dias}</td></tr>`).join('')}</tbody>
-<tfoot><tr><td>Total</td><td class="n">${brl(tot.mat)}</td><td class="n">${brl(tot.mo)}</td><td class="n">${brl(tot.eq)}</td><td class="n">${tot.d}</td></tr><tr><td colspan="5">Obra: <b>${brl(T)}</b> · ${fmt(M_.Apiso, 1)} m² · ${brl(T / Math.max(1, M_.Apiso))} por m²</td></tr></tfoot></table></div></section>
+<tfoot><tr><td>Total</td><td class="n">${brl(tot.mat)}</td><td class="n">${brl(tot.mo)}</td><td class="n">${brl(tot.eq)}</td><td class="n">${tot.d}</td></tr><tr><td colspan="5">Obra: <b>${brl(T)}</b> · ${fmt(M_.Apiso, 1)} m² · ${brl(T / Math.max(1, M_.Apiso))} por m² · uns ${M_.meses} meses de obra</td></tr>${bdiLinha(T)}</tfoot></table></div></section>
+${conferencia(T)}
 <section class="cx"><h2>Todos os materiais da obra</h2><p class="mut peq" style="margin:0 0 6px">A lista de compras da casa inteira, somando todas as etapas.</p>
 <details class="det"${_abertos.has('tudo') ? ' open' : ''} data-d="tudo"><summary>Ver a lista completa (${listaTudo().length} itens)</summary><div class="wrap"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${listaTudo().map(i => `<tr><td>${esc(i.n)}</td><td class="n">${qtdTxt(i)}</td></tr>`).join('')}</tbody></table></div></details></section>
 <div class="nav"><button data-pdf>Baixar o orçamento completo em PDF</button></div>
-<p class="aviso"><b>Estimativa.</b> Valores de ${esc(REF)}, sem BDI, sem projetos complementares, ART, taxas e terreno. Fundação calculada para solo bom; o valor final depende da sondagem do solo e do projeto estrutural de um engenheiro. Os dias contam cada etapa feita uma depois da outra.</p>
+<p class="aviso"><b>Estimativa.</b> Valores de ${esc(REF)}${+(PRECOS.bdi?.mat || 0) > 0 ? '' : ', sem BDI'}, sem projetos complementares, ART, taxas e terreno. Fundação calculada para solo bom; o valor final depende da sondagem do solo e do projeto estrutural de um engenheiro. Os dias contam cada etapa feita uma depois da outra.</p>
 ${ehAdm ? admPrecos() : ''}`;
+}
+// 30/12/2026 (Eng. Willian): BDI e conferência com o CUB-GO pela área equivalente (NBR 12721)
+function bdiLinha(T) {
+  const b = +(PRECOS.bdi?.mat || 0);
+  return b > 0 ? `<tr><td colspan="5">Com BDI de ${fmt(b, 1)}%: <b>${brl(T * (1 + b / 100))}</b></td></tr>` : `<tr><td colspan="5" class="mut peq">Sem BDI (obra por administração própria). Se for contratar construtora, ela soma uns 20% a 25%; o Eng. Willian muda isso em Preços.</td></tr>`;
+}
+const COEF = { garagem: [0.5, 'garagem'], varanda: [0.75, 'circulação e varanda abertas'], jardim: [0.3, 'jardim descoberto'] };
+function areaEq(m) {
+  let eq = 0; const usados = {};
+  for (const r of m.rooms || []) { const a = Math.max(0, (r.x1 - r.x0) * (r.y1 - r.y0)), c = COEF[r.tipo]; eq += a * (c ? c[0] : 1); if (c) usados[r.tipo] = c; }
+  return { eq, usados: Object.values(usados) };
+}
+function conferencia(T) {
+  const PR = M_.predio, cub = +(PR ? PRECOS.cubpredio : PRECOS.cubcasa)?.mat || 0; if (!cub) return '';
+  const { eq, usados } = areaEq(M_), ref = cub * eq, fora = ['fundacao', 'muro', 'recarga', 'gestao'];
+  const nosso = ETS.filter(e => !fora.includes(e.id)).reduce((t, e) => t + e.mat + e.mo + e.eqp, 0), dif = (nosso / ref - 1) * 100, MARG = 20;
+  const veredito = Math.abs(dif) <= MARG ? `dentro da margem de ±${MARG}% de um orçamento preliminar` : dif < 0 ? `abaixo do CUB além da margem de ±${MARG}%: confira se falta algum item` : `acima do CUB além da margem de ±${MARG}%`;
+  return `<section class="cx"><h2>Conferência com o CUB-GO</h2><p class="mut peq" style="margin:0 0 6px">O CUB não inclui fundação, muro, caixa de recarga, engenheiro nem BDI, então a conta tira esses itens dos dois lados. A área equivalente segue a NBR 12721: ${usados.length ? usados.map(([c, n]) => `${n} vale ${fmt(c, 2)}`).join(', ') + ' e o resto vale 1' : 'toda a área vale 1'}.</p>
+<div class="wrap"><table><tbody>
+<tr><td>Área equivalente</td><td class="n">${fmt(eq, 1)} m² (de ${fmt(M_.Apiso, 1)} m²)</td></tr>
+<tr><td>${esc((PR ? PRECOS.cubpredio : PRECOS.cubcasa).nome.split(',')[0])} × área equivalente</td><td class="n">${brl(ref)}</td></tr>
+<tr><td>Este orçamento no mesmo critério</td><td class="n">${brl(nosso)}</td></tr>
+<tr><td>Diferença</td><td class="n"><b>${dif >= 0 ? '+' : ''}${fmt(dif, 1)}%</b></td></tr>
+</tbody></table></div><p class="peq" style="margin:6px 0 0">${veredito}. Orçamento preliminar costuma errar de 15% a 25% para mais ou para menos, porque não tem cálculo estrutural nem projetos de elétrica e hidráulica.</p></section>`;
 }
 function admPrecos() {
   return `<section class="cx adm"><h2>Preços (só o dono vê)</h2><p class="mut peq" style="margin:0 0 8px">Mude o material ou a mão de obra por unidade e toque em Salvar. Vale para todos os orçamentos.</p>

@@ -132,7 +132,8 @@ def procurar(sin, goi):
                     if n >= 40: break
 
 def main():
-    sin, refS = sinapi(); goi, refG = goinfra()
+    # SINAPI: a Caixa recusa download automático (403 para o GitHub e para o Supabase); fica de fora até a Caixa liberar
+    sin, refS = {}, None; goi, refG = goinfra()
     print('SINAPI itens', len(sin), refS, '| GOINFRA itens', len(goi), refG)
     if len(sys.argv) > 1 and sys.argv[1] == 'procurar': procurar(sin, goi); return
     itens = {}
