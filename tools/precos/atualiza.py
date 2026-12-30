@@ -101,11 +101,7 @@ def goinfra():
     return {}, None
 
 PROCURA = {
-    'aco': r'ACO CA|ARMADURA|ARMACAO', 'forma': r'FORMA', 'contrapiso': r'^CONTRAPISO|REGULARIZACAO|LASTRO', 'alvenaria': r'ALVENARIA',
-    'metalon': r'ESTRUTURA.*(METALIC|ACO|TESOURA)|TERCA|METALON', 'pintura': r'PINTURA.*(ACRIL|LATEX|PVA)', 'pintteto': r'PINTURA.*(FORRO|TETO)',
-    'porcelanato': r'PORCELANATO|CERAMIC.*PISO|PISO.*CERAMIC|REVESTIMENTO CERAMIC', 'porta': r'PORTA.*MADEIRA|PORTA LISA|KIT PORTA',
-    'pontoel': r'PONTO|ELETRODUTO.*PVC.*(3/4|25)|FIO.*2,5', 'pontoag': r'PONTO|TUBO.*PVC.*SOLDAVEL.*25', 'pontoesg': r'TUBO.*PVC.*ESGOTO.*(100|40)',
-    'padrao': r'PADRAO|ENTRADA.*ENERGIA|POSTE', 'pia': r'PIA|BANCADA|CUBA', 'guarda': r'GUARDA|GRADIL|CORRIMAO', 'textura': r'TEXTURA|GRAFIATO',
+    'vidro': r'^VIDRO', 'ferragem': r'FECHADURA|DOBRADICA|FERRAGE', 'registro': r'REGISTRO DE PRESSAO|REGISTRO.*CHUVEIRO|ACABAMENTO.*REGISTRO',
 }
 
 def procurar(sin, goi):
