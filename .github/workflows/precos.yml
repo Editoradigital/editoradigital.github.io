@@ -1,4 +1,4 @@
-name: Atualizar precos do orcamento (SINAPI e GOINFRA)
+name: Atualizar precos do orcamento (GOINFRA; SINAPI quando a Caixa deixar)
 on:
   schedule:
     - cron: "23 13 15 * *"
@@ -27,5 +27,5 @@ jobs:
         run: |
           git add projeto/precos-ref.json
           if git diff --cached --quiet; then echo "nada mudou"; exit 0; fi
-          git -c user.name="Editora Digital" -c user.email="robo@editoradigital.invalid" commit -m "Precos do orcamento: tabelas SINAPI e GOINFRA do mes"
+          git -c user.name="Editora Digital" -c user.email="robo@editoradigital.invalid" commit -m "Precos do orcamento: tabela GOINFRA do mes"
           git pull --rebase && git push
