@@ -186,6 +186,11 @@
    "mat": 19.54,
    "mo": 9.07,
    "fonte": "GOINFRA 071598"
+  },
+  "pisogar": {
+   "mat": 51.77,
+   "mo": 37.75,
+   "fonte": "GOINFRA 220108 (piso de concreto semi polido com lastro de 7 cm)"
   }
  }
 }
