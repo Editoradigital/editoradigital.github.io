@@ -134,6 +134,7 @@ const PADRAO = {
   guarda: ['Guarda-corpo de gradil metálico com pintura (sobre mureta)', 'm', 320, 110],
   medidor: ['Medidor individual no quadro de medição coletivo (por kitnet)', 'un', 450, 150],
   vaga: ['Demarcação e numeração de vaga (tinta de piso)', 'un', 45, 35],
+  pisogar: ['Piso de concreto desempenado nas vagas e na manobra (sem porcelanato)', 'm²', 50, 35],
   // 30/12/2026 (Eng. Willian): acompanhamento do engenheiro "em média 8.000, mensal"; BDI e CUB só para conferir (mude em Preços)
   // 30/12/2026: itens que a planilha de 20 kitnets do Eng. Willian mostrou que faltavam
   fechadura: ['Fechadura de embutir completa (porta de madeira)', 'un', 150, 40],
@@ -330,7 +331,11 @@ function medirPredio(g) {
   const kits = m.rooms.filter(r => /^kitnet/i.test(r.nome || '')), nUn = kits.length || Math.max(1, m.nB);
   if (!m.nCoz) m.nCoz = nUn;
   const garag = (g.rooms || []).filter(r => r.tipo === 'garagem');
-  m.Aporc = m.coberto.filter(r => r.tipo !== 'garagem').reduce((t, r) => t + area(r), 0);
+  // 30/12/2026 (Eng. Willian): "o porcelanato tem que ser só dentro das kitnet e na arinha de churrasco"; vaga, manobra e circulação ficam no concreto
+  const temPorc = r => !['garagem', 'jardim', 'varanda'].includes(r.tipo) || (r.tipo === 'varanda' && /lazer|churras|gourmet/i.test(r.nome || ''));
+  m.Aporc = m.rooms.filter(temPorc).reduce((t, r) => t + area(r), 0);
+  const Avagas = (g.vagas || []).reduce((t, v) => t + area(v), 0);
+  m.Agar = Math.max(garag.reduce((t, r) => t + area(r), 0), Avagas);
   // escada de concreto armado: lances inclinados com degraus e patamares
   let vEsc = 0, fEsc = 0;
   for (const e of [g.escada, g.escada2].filter(Boolean)) {
@@ -353,7 +358,9 @@ function orcar(m) {
   E.push({ id: 'fundacao', nome: 'Fundação', eq: { pedreiro: 1, servente: 2, armador: 1 }, info: `${nP} estacas de ${fmt(m.prof, 1)} m (solo bom), ${nP} blocos, ${fmt(m.Lbase, 1)} m de viga baldrame e ${nP} arranques`, itens: [
     it('gabarito', 2 * (m.W + 2 + m.C + 2)), it(PR ? 'estaca30' : 'estaca', nP * m.prof, `Estacas Ø ${PR ? 30 : 25} cm × ${fmt(m.prof, 1)} m (${nP} un)`), it('escav', nP * bl[0] * bl[0] * bl[1] + m.Lbase * (bd[0] + 0.2) * bd[1], 'Escavação dos blocos e das valas do baldrame'),
     it('concreto', vEst + vBloco + vBald, 'Concreto das estacas, blocos e baldrame'), it('aco', kgFund, 'Aço das estacas, blocos, baldrame e arranques'), it('forma', 2 * bd[1] * m.Lbase + nP * 4 * bl[0] * bl[1], 'Fôrmas do baldrame e dos blocos')] });
-  E.push({ id: 'contrapiso', nome: 'Contrapiso', eq: { pedreiro: 1, servente: 2 }, info: `${fmt(m.Apiso, 1)} m² de piso`, itens: [it('contrapiso', m.Apiso)] });
+  const Agar = PR ? (m.Agar || 0) : 0;
+  E.push({ id: 'contrapiso', nome: 'Contrapiso', eq: { pedreiro: 1, servente: 2 }, info: Agar ? `${fmt(m.Apiso - Math.min(Agar, PR.Agarag), 1)} m² de contrapiso e ${fmt(Agar, 1)} m² de piso de concreto nas vagas` : `${fmt(m.Apiso, 1)} m² de piso`,
+    itens: Agar ? [it('contrapiso', m.Apiso - Math.min(Agar, PR.Agarag)), it('pisogar', Agar)] : [it('contrapiso', m.Apiso)] });
   if (PR) { // prédio: pilares 20x50 do térreo à cobertura, vigas 15x40 em cada laje e escada de concreto armado
     const vPil = 0.2 * 0.5 * m.Htopo * nP, vVig = 0.15 * 0.4 * m.Lvig;
     E.push({ id: 'estrutura', nome: 'Pilares, vigas e escada', eq: { pedreiro: 2, servente: 2, armador: 1, carpinteiro: 2 }, info: `${nP} pilares 20x50 de ${fmt(m.Htopo, 1)} m (pilar sobre pilar), ${fmt(m.Lvig, 1)} m de viga 15x40 e escada de concreto`, itens: [
@@ -373,7 +380,7 @@ function orcar(m) {
   E.push({ id: 'cobertura', nome: 'Cobertura', eq: { serralheiro: 1, servente: 1 }, info: `${fmt(Atel, 1)} m² de telha sanduíche sobre metalon`, itens: [it('metalon', Atel), it('sanduiche', Atel), it('calha', Math.max(...m.faixas.map(f => f.y1)) > 0 ? m.faixas.filter(f => Math.abs(f.y1 - Math.max(...m.faixas.map(g2 => g2.y1))) < 0.01).reduce((s2, f) => s2 + f.x1 - f.x0, 0) + 1 : m.W), it('rufo', m.perimCasa)] });
   E.push({ id: 'pintura', nome: 'Pintura', eq: { pintor: 2, servente: 1 }, info: 'paredes por dentro e por fora e o teto da laje', itens: [it('massa', m.Arebint), it('pintura', m.Arebint), it('pintext', m.Arebext), it('pintteto', m.Alaje)] });
   const Apor = PR ? m.Aporc : m.Apiso;
-  E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(Apor, 1)} m² de piso${PR ? ' (a garagem fica no concreto)' : ''}`, itens: [it('porcelanato', Apor * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
+  E.push({ id: 'piso', nome: 'Porcelanato', eq: { azulejista: 1, servente: 1 }, info: `${fmt(Apor, 1)} m² de piso${PR ? ' (só dentro das kitnets e no lazer; vagas e circulação ficam no concreto)' : ''}`, itens: [it('porcelanato', Apor * 1.1, 'Porcelanato (com 10% de perda)'), it('rodape', m.Lint * 2 + m.Lext)] });
   const Ajan = m.janelas.reduce((s, o) => s + o.w * 1.2, 0), Apext = m.portasExt.reduce((s, o) => s + o.w * 2.1, 0);
   E.push({ id: 'esquadrias', nome: PR ? 'Portas, janelas e guarda-corpo' : 'Portas e janelas', eq: PR ? { carpinteiro: 1, serralheiro: 1, servente: 1 } : { carpinteiro: 1, servente: 1 }, info: `${m.portasInt.length} portas internas, ${m.portasExt.length} externas e ${m.janelas.length} janelas${PR ? `, ${fmt(PR.Lguarda, 1)} m de guarda-corpo` : ''}`, itens: [it('porta', m.portasInt.length), it('portaext', Apext), it('janela', Ajan), ...(PR ? [it('guarda', PR.Lguarda)] : [])] });
   E.push({ id: 'eletrica', nome: 'Elétrica', eq: { eletricista: 1, servente: 1 }, info: `${m.pontosEl} pontos${PR ? `, ${PR.nUn} quadros e medidores (um por kitnet)` : ''}`, itens: PR ? [it('padrao', 1, 'Padrão de entrada coletivo'), it('medidor', PR.nUn), it('quadro', PR.nUn), it('pontoel', m.pontosEl)] : [it('padrao', 1), it('quadro', 1), it('pontoel', m.pontosEl)] });
@@ -876,9 +883,10 @@ function preparaReal(g, m) {
   const R = REAL, T = R.mat, nomes = new Map(); for (const [k, v] of Object.entries(T)) if (v && v.isMaterial) nomes.set(v, k);
   const cx0 = +g.casa?.x0 || 0, cy0 = +g.casa?.y0 || 0, Wc = m.W, Cc = m.C, fr = +g.lote?.fr || Wc + 3, pr = +g.lote?.prof || Cc + 10, calc = +g.calcada || 2.5;
   const PAR = new Set(['reb', 'ext', 'azul', 'salaTinta', 'graf', 'branco', 'pedraSala', 'cer', 'rip', 'filete', 'pedra', 'porcExt']);
-  const B = { parede: [], laje: [], piso: [], esq: [], acab: [], externo: [], chao: [], fora: [], rua: [], pilar: [], escada: [], guarda: [] };
+  const B = { parede: [], laje: [], piso: [], pisoC: [], esq: [], acab: [], externo: [], chao: [], fora: [], rua: [], pilar: [], escada: [], guarda: [] };
   const escs = [g.escada, g.escada2].filter(Boolean).map(e => [cx0 + e.x0, cy0 + e.y0, cx0 + e.x1, cy0 + e.y1]);
   const guardas = [g.sup, g.sup2].filter(Boolean).flatMap(x => x.guardas || []).map(q => [cx0 + q[0], cy0 + q[1], cx0 + q[2], cy0 + q[3]]);
+  const vagasR = (g.vagas || []).map(v => [cx0 + v.x0, cy0 + v.y0, cx0 + v.x1, cy0 + v.y1]);
   const dentro = (r, x, y, f = 0.1) => x > r[0] - f && x < r[2] + f && y > r[1] - f && y < r[3] + f;
   const bx = new THREE.Box3(), ops = g.ops || [];
   const perto = (lx, ly) => ops.some(o => { const at = o.o === 'h' ? cy0 + o.at : cx0 + o.at, a = (o.o === 'h' ? cx0 : cy0) + o.a, al = o.o === 'h' ? lx : ly, pp = o.o === 'h' ? ly : lx; return Math.abs(pp - at) < 0.3 && al > a - 0.15 && al < a + o.w + 0.15; });
@@ -900,6 +908,8 @@ function preparaReal(g, m) {
     else if (guardas.some(r => dentro(r, ccx, ccy, 0.2)) && dy < 1.4 && y0 > 2) k = 'guarda';
     else if (ms.length > 1 || nm[0] === 'laje' || nm[0] === 'teto' || nm[0] === 'forroMad') k = y0 > 2.4 ? 'laje' : 'acab';
     else if (y0 > 2.6 && dy < 2 && PAR.has(nm[0])) k = 'parede'; // platibanda
+    else if (y1 < 0.12 && vagasR.some(r => dentro(r, ccx, ccy))) k = ms[0].type === 'MeshBasicMaterial' ? 'acab' : 'pisoC'; // vaga: piso de concreto; faixa e número pintados no acabamento
+    else if (dy < 0.08 && dx * dz > 0.3 && nm[0] === 'conc') k = 'pisoC'; // 30/12/2026 (Eng. Willian): vaga e manobra ficam no concreto, sem porcelanato
     else if (dy < 0.08 && dx * dz > 0.3 && (y1 < 0.3 || !['laje', 'teto'].includes(nm[0]))) k = 'piso';
     else if (perto(ccx, ccy) && y1 > 0.6) k = 'esq';
     else k = 'acab';
@@ -920,7 +930,7 @@ function mostraReal(id, ate) {
   // parede no tijolo até o reboco, rebocada até a pintura e pintada de verdade depois
   const fase = ate < I('reboco') ? 'tij' : ate < I('pintura') ? 'reb' : 'pint';
   for (const me of B.parede) { const u = me.userData; if (u.fase !== fase) { u.fase = fase; const [L2, H2] = u.obraTam; me.material = fase === 'pint' ? u.obraMat : fase === 'reb' ? (u.mReb ??= grupos._mReb(L2, H2)) : (u.mTij ??= grupos._mTij(L2, H2)); } }
-  ve('parede', ate >= I('alvenaria')); ve('piso', ate >= I('piso')); ve('laje', ate >= I('laje')); ve('esq', ate >= I('esquadrias'));
+  ve('parede', ate >= I('alvenaria')); ve('piso', ate >= I('piso')); ve('pisoC', ate >= I('contrapiso')); ve('laje', ate >= I('laje')); ve('esq', ate >= I('esquadrias'));
   ve('acab', ate >= I('acab')); ve('externo', ate >= I('muro')); ve('rua', ate >= I('muro')); ve('chao', false); ve('fora', false);
   ve('pilar', ate >= I('estrutura')); ve('escada', ate >= I('estrutura')); ve('guarda', ate >= I('esquadrias'));
 }
