@@ -128,9 +128,15 @@ const DIARIA = { pedreiro: 216, servente: 160, armador: 216, carpinteiro: 216, e
 let PRECOS = {}, REF = 'referência inicial (SINAPI-GO e CUB-GO 2026)';
 async function carregaPrecos() {
   for (const k in PADRAO) PRECOS[k] = { nome: PADRAO[k][0], un: PADRAO[k][1], mat: PADRAO[k][2], mo: PADRAO[k][3], fonte: '' };
+  // 30/12/2026 (Eng. Willian): preços atualizados todo mês pela tabela oficial da GOINFRA (rotina grátis no GitHub, tools/precos)
+  try {
+    const r0 = await fetch('precos-ref.json?v=' + new Date().toISOString().slice(0, 10));
+    if (r0.ok) { const d0 = await r0.json(); let n0 = 0; for (const k in d0.itens || {}) if (PRECOS[k]) { const x = d0.itens[k]; PRECOS[k] = { ...PRECOS[k], mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; n0++; }
+      if (n0 && d0.ref) REF = `${d0.ref} (${n0} itens; os outros pela referência SINAPI-GO e CUB-GO 2026)`; }
+  } catch (_) { }
   try {
     const r = await fetch(`${SB}/rest/v1/projetos_orc_precos?select=chave,nome,un,mat,mo,fonte,ref`, { headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY) } });
-    if (r.ok) { const d = await r.json(); for (const x of d) { PRECOS[x.chave] = { nome: x.nome || PRECOS[x.chave]?.nome, un: x.un || PRECOS[x.chave]?.un, mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; if (x.ref) REF = x.ref; } }
+    if (r.ok) { const d = await r.json(); for (const x of d) PRECOS[x.chave] = { nome: x.nome || PRECOS[x.chave]?.nome, un: x.un || PRECOS[x.chave]?.un, mat: +x.mat, mo: +x.mo, fonte: x.fonte || '' }; if (d.length) REF += `, com ${d.length} preço${d.length > 1 ? 's' : ''} ajustado${d.length > 1 ? 's' : ''} pelo Eng. Willian`; }
   } catch (_) { }
 }
 
@@ -691,7 +697,10 @@ document.addEventListener('click', async ev => {
   else if (b.dataset.aba) { aba = b.dataset.aba; tela(); }
   else if (b.hasAttribute('data-pdf')) { b.disabled = true; const t0 = b.textContent; b.textContent = 'Gerando o PDF…'; try { await gerarPDF(); } catch (x) { alert('Não consegui gerar o PDF agora. Tente de novo.'); } b.disabled = false; b.textContent = t0; }
   else if (b.hasAttribute('data-salvar')) {
-    const rows = [...document.querySelectorAll('.adm input')].reduce((o, i) => { const k = i.dataset.k; o[k] ??= { chave: k, nome: PRECOS[k].nome, un: PRECOS[k].un, fonte: 'Ajustado pelo dono', ref: 'preços do dono' }; o[k][i.dataset.c] = +String(i.value).replace(',', '.') || 0; return o; }, {});
+    // só grava o que foi mudado à mão; o resto continua vindo da tabela oficial do mês
+    const rows = [...document.querySelectorAll('.adm input')].reduce((o, i) => { const k = i.dataset.k; o[k] ??= { chave: k, nome: PRECOS[k].nome, un: PRECOS[k].un, fonte: 'Ajustado pelo dono', ref: 'preços do dono', mat: PRECOS[k].mat, mo: PRECOS[k].mo, mudou: false }; const v = +String(i.value).replace(',', '.') || 0; if (Math.abs(v - PRECOS[k][i.dataset.c]) > 0.004) { o[k][i.dataset.c] = v; o[k].mudou = true; } return o; }, {});
+    for (const k in rows) { if (!rows[k].mudou) delete rows[k]; else delete rows[k].mudou; }
+    if (!Object.keys(rows).length) { $('#msgp').textContent = 'Nenhum preço mudou.'; return; }
     const r = await fetch(`${SB}/rest/v1/projetos_orc_precos?on_conflict=chave`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(Object.values(rows)) });
     $('#msgp').textContent = r.ok ? 'Preços salvos.' : 'Não consegui salvar.'; if (r.ok) { await carregaPrecos(); ETS = orcar(M_); tela(); }
   }

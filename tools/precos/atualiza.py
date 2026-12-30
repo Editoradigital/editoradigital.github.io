@@ -125,14 +125,18 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'procurar': procurar(sin, goi); return
     itens = {}
     for k, m in MAPA.items():
-        vs, fontes = [], []
-        for cod in m.get('sinapi', []):
-            if cod in sin: vs.append(sin[cod][2] * m.get('fator', 1)); fontes.append(f'SINAPI {cod[1:]}')
-        for cod in m.get('goinfra', []):
-            if cod in goi: vs.append(goi[cod][2] * m.get('fator', 1)); fontes.append(f'GOINFRA {cod}')
-        if vs: itens[k] = {'total': round(sum(vs) / len(vs), 2), 'fonte': ' / '.join(fontes)}
+        mat = mo = 0.0; fontes = []; ok = True
+        for cod, q in m.get('g', []):
+            if cod not in goi: ok = False; break
+            d, u, tot, gm, gmo = goi[cod]
+            if gm is None or gmo is None: gm, gmo = tot, 0.0
+            mat += gm * q; mo += gmo * q
+            if q > 0: fontes.append(cod)
+        if ok and m.get('g'):
+            itens[k] = {'mat': round(max(0, mat), 2), 'mo': round(max(0, mo), 2), 'fonte': 'GOINFRA ' + ' + '.join(fontes) + (f" ({m['obs']})" if m.get('obs') else '')}
+        elif m.get('g'): print('código sumiu da tabela:', k, m['g'])
     if not itens: print('nada achado, não mudo o arquivo'); sys.exit(0)
-    ref = ' e '.join(x for x in (refS, refG) if x)
+    ref = refG
     out = {'ref': ref, 'atualizado': datetime.date.today().isoformat(), 'itens': itens}
     p = RAIZ / 'projeto' / 'precos-ref.json'
     velho = json.loads(p.read_text()) if p.exists() else {}
