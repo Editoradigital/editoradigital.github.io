@@ -100,17 +100,17 @@
   "porta": {
    "mat": 505.98,
    "mo": 220.64,
-   "fonte": "GOINFRA 170103"
+   "fonte": "GOINFRA 170103 (a tabela GOINFRA não traz a fechadura)"
   },
   "portaext": {
-   "mat": 534.37,
+   "mat": 639.17,
    "mo": 61.57,
-   "fonte": "GOINFRA 180123"
+   "fonte": "GOINFRA 180123 + 190102 (com vidro liso 4 mm)"
   },
   "janela": {
-   "mat": 684.56,
+   "mat": 859.22,
    "mo": 65.7,
-   "fonte": "GOINFRA 180120"
+   "fonte": "GOINFRA 180120 + 190102 (com vidro liso 4 mm)"
   },
   "padrao": {
    "mat": 1094.48,
@@ -143,9 +143,9 @@
    "fonte": "GOINFRA 080541 + 080570 + 080561"
   },
   "chuveiro": {
-   "mat": 140.38,
-   "mo": 27.23,
-   "fonte": "GOINFRA 080721"
+   "mat": 227.01,
+   "mo": 60.63,
+   "fonte": "GOINFRA 080721 + 080945"
   },
   "pia": {
    "mat": 427.44,
