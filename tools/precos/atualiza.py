@@ -9,6 +9,8 @@ from pathlib import Path
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'}
 RAIZ = Path(__file__).resolve().parents[2]
 MAPA = json.loads((Path(__file__).with_name('mapa.json')).read_text()) if Path(__file__).with_name('mapa.json').exists() else {}
+_obra = (RAIZ / 'projeto' / 'obra.html').read_text()
+SB = re.search(r"const SB = '([^']+)'", _obra).group(1); CHAVE = re.search(r"KEY = '([^']+)'", _obra).group(1)
 MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 def baixa(url, tent=3):
@@ -36,14 +38,28 @@ def sinapi():
         a, m = hoje.year, hoje.month - k
         while m <= 0: m += 12; a -= 1
         url = f'https://www.caixa.gov.br/Downloads/sinapi-relatorios-mensais/SINAPI-{a}-{m:02d}-formato-xlsx.zip'
-        try: z = zipfile.ZipFile(io.BytesIO(baixa(url)))
-        except Exception as e: print('SINAPI sem', a, m, e); continue
+        z = None
+        try: z = zipfile.ZipFile(io.BytesIO(baixa(url, 1)))
+        except Exception as e: print('SINAPI direto', a, m, e)
+        if z is None:  # a Caixa recusa o robô do GitHub: baixa pela função sinapi-baixar do Supabase, rodando em São Paulo
+            try:
+                h = {**UA, 'apikey': CHAVE, 'Authorization': 'Bearer ' + CHAVE, 'x-region': 'sa-east-1'}
+                with urllib.request.urlopen(urllib.request.Request(f'{SB}/functions/v1/sinapi-baixar?ano={a}&mes={m:02d}', headers=h), timeout=300) as r: z = zipfile.ZipFile(io.BytesIO(r.read()))
+            except Exception as e:
+                corpo = getattr(e, 'read', lambda: b'')()[:200]
+                print('SINAPI pela funcao', a, m, e, corpo); continue
         print('SINAPI baixado', url, z.namelist())
         tab = {}
         for nome in z.namelist():
             if not nome.lower().endswith('.xlsx') or 'refer' not in norm(nome).lower(): continue
             wb = openpyxl.load_workbook(io.BytesIO(z.read(nome)), read_only=True, data_only=True)
             print('planilhas', wb.sheetnames)
+            if 'procurar' in sys.argv:
+                for sh in wb.sheetnames:
+                    print('aba', sh)
+                    for i, row in enumerate(wb[sh].iter_rows(values_only=True)):
+                        if i > 9: break
+                        print('  ', [str(x)[:30] for x in row[:14]])
             for sh in wb.sheetnames:
                 if norm(sh) not in ('ISD', 'CSD'): continue
                 ws = wb[sh]; cab = None; cod = desc = un = go = None
