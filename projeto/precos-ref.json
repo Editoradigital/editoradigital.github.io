@@ -1,0 +1,181 @@
+{
+ "ref": "GOINFRA Obras Civis T349 ago/2026",
+ "atualizado": "2026-12-30",
+ "itens": {
+  "escav": {
+   "mat": 0,
+   "mo": 55.32,
+   "fonte": "GOINFRA 040101"
+  },
+  "estaca": {
+   "mat": 6.47,
+   "mo": 33.37,
+   "fonte": "GOINFRA 050303 (broca Ø25 da GOINFRA sem o concreto, que entra à parte)"
+  },
+  "estaca30": {
+   "mat": 9.38,
+   "mo": 48.09,
+   "fonte": "GOINFRA 050304 (broca Ø30 da GOINFRA sem o concreto, que entra à parte)"
+  },
+  "concreto": {
+   "mat": 505.18,
+   "mo": 200.63,
+   "fonte": "GOINFRA 051030 + 060802"
+  },
+  "aco": {
+   "mat": 7.32,
+   "mo": 4.21,
+   "fonte": "GOINFRA 060305 + 060304 + 060314"
+  },
+  "forma": {
+   "mat": 37.22,
+   "mo": 43.59,
+   "fonte": "GOINFRA 060191 + 060208"
+  },
+  "contrapiso": {
+   "mat": 22.57,
+   "mo": 15.54,
+   "fonte": "GOINFRA 220050"
+  },
+  "laje": {
+   "mat": 111.11,
+   "mo": 31.66,
+   "fonte": "GOINFRA 061101 + 061102"
+  },
+  "alvenaria": {
+   "mat": 32.36,
+   "mo": 42.07,
+   "fonte": "GOINFRA 100201"
+  },
+  "chapisco": {
+   "mat": 2.54,
+   "mo": 5.11,
+   "fonte": "GOINFRA 200101"
+  },
+  "reboco": {
+   "mat": 10.16,
+   "mo": 28.31,
+   "fonte": "GOINFRA 200499"
+  },
+  "sanduiche": {
+   "mat": 169.73,
+   "mo": 3.16,
+   "fonte": "GOINFRA 160971"
+  },
+  "calha": {
+   "mat": 27.96,
+   "mo": 50.09,
+   "fonte": "GOINFRA 160601"
+  },
+  "rufo": {
+   "mat": 21.05,
+   "mo": 26.18,
+   "fonte": "GOINFRA 160602"
+  },
+  "massa": {
+   "mat": 3.02,
+   "mo": 13.91,
+   "fonte": "GOINFRA 261300"
+  },
+  "pintura": {
+   "mat": 6.48,
+   "mo": 11.23,
+   "fonte": "GOINFRA 261000"
+  },
+  "pintext": {
+   "mat": 7.39,
+   "mo": 10.18,
+   "fonte": "GOINFRA 260601"
+  },
+  "pintteto": {
+   "mat": 9.5,
+   "mo": 25.14,
+   "fonte": "GOINFRA 261300 + 261000"
+  },
+  "rodape": {
+   "mat": 2.47,
+   "mo": 9.77,
+   "fonte": "GOINFRA 220310"
+  },
+  "porta": {
+   "mat": 505.98,
+   "mo": 220.64,
+   "fonte": "GOINFRA 170103"
+  },
+  "portaext": {
+   "mat": 534.37,
+   "mo": 61.57,
+   "fonte": "GOINFRA 180123"
+  },
+  "janela": {
+   "mat": 684.56,
+   "mo": 65.7,
+   "fonte": "GOINFRA 180120"
+  },
+  "padrao": {
+   "mat": 1094.48,
+   "mo": 125.26,
+   "fonte": "GOINFRA 071821"
+  },
+  "caixaagua": {
+   "mat": 461.01,
+   "mo": 164.31,
+   "fonte": "GOINFRA 081861"
+  },
+  "tomada": {
+   "mat": 10.0,
+   "mo": 13.61,
+   "fonte": "GOINFRA 072578 + 071440"
+  },
+  "luminaria": {
+   "mat": 34.46,
+   "mo": 17.56,
+   "fonte": "GOINFRA 071646"
+  },
+  "vaso": {
+   "mat": 473.05,
+   "mo": 131.44,
+   "fonte": "GOINFRA 080504"
+  },
+  "lavatorio": {
+   "mat": 345.21,
+   "mo": 125.95,
+   "fonte": "GOINFRA 080541 + 080570 + 080561"
+  },
+  "chuveiro": {
+   "mat": 140.38,
+   "mo": 27.23,
+   "fonte": "GOINFRA 080721"
+  },
+  "pia": {
+   "mat": 427.44,
+   "mo": 156.34,
+   "fonte": "GOINFRA 080651 + 080656 + 080671"
+  },
+  "tanque": {
+   "mat": 335.79,
+   "mo": 85.43,
+   "fonte": "GOINFRA 080801 + 080810 + 080820"
+  },
+  "portaocarro": {
+   "mat": 387.16,
+   "mo": 64.56,
+   "fonte": "GOINFRA 180304"
+  },
+  "guarda": {
+   "mat": 325.68,
+   "mo": 31.72,
+   "fonte": "GOINFRA 180340 (guarda-corpo de 1,10 m de altura)"
+  },
+  "medidor": {
+   "mat": 48.33,
+   "mo": 82.2,
+   "fonte": "GOINFRA 070731"
+  },
+  "vaga": {
+   "mat": 6.08,
+   "mo": 117.92,
+   "fonte": "GOINFRA 261700 (8 m de faixa por vaga)"
+  }
+ }
+}
