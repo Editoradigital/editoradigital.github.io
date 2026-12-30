@@ -167,15 +167,25 @@
    "mo": 31.72,
    "fonte": "GOINFRA 180340 (guarda-corpo de 1,10 m de altura)"
   },
-  "medidor": {
-   "mat": 48.33,
-   "mo": 82.2,
-   "fonte": "GOINFRA 070731"
-  },
   "vaga": {
    "mat": 6.08,
    "mo": 117.92,
    "fonte": "GOINFRA 261700 (8 m de faixa por vaga)"
+  },
+  "imperm": {
+   "mat": 10.37,
+   "mo": 5.37,
+   "fonte": "GOINFRA 121105"
+  },
+  "padraocol": {
+   "mat": 2706.28,
+   "mo": 125.98,
+   "fonte": "GOINFRA 071824"
+  },
+  "lumemerg": {
+   "mat": 19.54,
+   "mo": 9.07,
+   "fonte": "GOINFRA 071598"
   }
  }
 }
