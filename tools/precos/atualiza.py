@@ -101,17 +101,11 @@ def goinfra():
     return {}, None
 
 PROCURA = {
-    'gabarito': r'GABARITO|LOCACAO.*OBRA', 'escav': r'ESCAVACAO MANUAL.*VALA', 'estaca': r'ESTACA.*(BROCA|ESCAVADA).*(25|30) ?CM',
-    'concreto': r'CONCRETAGEM|LANCAMENTO.*CONCRETO|CONCRETO FCK ?= ?25', 'aco': r'ARMACAO.*(CA-50|CA-60)', 'forma': r'FABRICACAO.*FORMA|FORMA.*MADEIRA',
-    'contrapiso': r'CONTRAPISO', 'laje': r'LAJE.*(TRELICADA|PRE-MOLDADA)', 'alvenaria': r'ALVENARIA DE VEDACAO.*CERAMIC.*9', 'chapisco': r'^CHAPISCO',
-    'reboco': r'MASSA UNICA|REBOCO', 'metalon': r'ESTRUTURA METALICA.*(TELHA|COBERTURA)|TRAMA DE ACO', 'sanduiche': r'TELHA.*(SANDUICHE|TERMOACUSTICA)',
-    'calha': r'CALHA.*GALVANIZ', 'rufo': r'RUFO', 'massa': r'MASSA (CORRIDA|LATEX|PVA)|EMASSAMENTO', 'pintura': r'PINTURA.*(ACRILICA|LATEX ACRILICO).*PAREDE',
-    'pintext': r'TEXTURA|PINTURA.*EXTERN', 'pintteto': r'PINTURA.*TETO', 'porcelanato': r'PORCELANATO', 'rodape': r'RODAPE',
-    'porta': r'(KIT )?PORTA DE MADEIRA', 'portaext': r'PORTA.*ALUMINIO', 'janela': r'JANELA.*ALUMINIO', 'pontoel': r'PONTO DE (TOMADA|ILUMINACAO)',
-    'quadro': r'QUADRO DE DISTRIBUICAO', 'padrao': r'ENTRADA DE ENERGIA|PADRAO DE ENTRADA', 'pontoag': r'PONTO DE AGUA|PONTO DE CONSUMO', 'pontoesg': r'PONTO DE ESGOTO',
-    'caixaagua': r'CAIXA D.?AGUA.*1000', 'tomada': r'TOMADA.*(10|20) ?A|INTERRUPTOR SIMPLES', 'luminaria': r'LUMINARIA|PLAFON', 'vaso': r'VASO SANITARIO.*CAIXA ACOPLADA',
-    'lavatorio': r'LAVATORIO', 'chuveiro': r'CHUVEIRO', 'pia': r'BANCADA.*PIA|CUBA.*COZINHA', 'tanque': r'TANQUE', 'muro': r'MURO', 'portaocarro': r'PORTAO',
-    'guarda': r'GUARDA-?CORPO', 'medidor': r'CAIXA.*MEDICAO|MEDIDOR', 'vaga': r'DEMARCACAO|FAIXA.*PINTURA', 'recarga': r'BRITA.*DRENO|POCO.*ABSOR|SUMIDOURO',
+    'aco': r'ACO CA|ARMADURA|ARMACAO', 'forma': r'FORMA', 'contrapiso': r'^CONTRAPISO|REGULARIZACAO|LASTRO', 'alvenaria': r'ALVENARIA',
+    'metalon': r'ESTRUTURA.*(METALIC|ACO|TESOURA)|TERCA|METALON', 'pintura': r'PINTURA.*(ACRIL|LATEX|PVA)', 'pintteto': r'PINTURA.*(FORRO|TETO)',
+    'porcelanato': r'PORCELANATO|CERAMIC.*PISO|PISO.*CERAMIC|REVESTIMENTO CERAMIC', 'porta': r'PORTA.*MADEIRA|PORTA LISA|KIT PORTA',
+    'pontoel': r'PONTO|ELETRODUTO.*PVC.*(3/4|25)|FIO.*2,5', 'pontoag': r'PONTO|TUBO.*PVC.*SOLDAVEL.*25', 'pontoesg': r'TUBO.*PVC.*ESGOTO.*(100|40)',
+    'padrao': r'PADRAO|ENTRADA.*ENERGIA|POSTE', 'pia': r'PIA|BANCADA|CUBA', 'guarda': r'GUARDA|GRADIL|CORRIMAO', 'textura': r'TEXTURA|GRAFIATO',
 }
 
 def procurar(sin, goi):
@@ -123,7 +117,7 @@ def procurar(sin, goi):
             for c, (d, u, v, *_) in tab.items():
                 if r.search(norm(d)):
                     print(f'  {nome} {c} | {u} | {v:.2f} | {d[:160]}'); n += 1
-                    if n >= 25: break
+                    if n >= 40: break
 
 def main():
     sin, refS = sinapi(); goi, refG = goinfra()
