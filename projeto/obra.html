@@ -713,7 +713,7 @@ let comprouPDF = false, pixOrc = null, _pollOrc = 0;
 const precoPDF = () => Math.max(1, Math.round(+(PRECOS.vendapdf?.mat) || 197));
 async function confereCompra() {
   if (!LOJA || !token) return false;
-  try { const r = await fetch(`${SB}/rest/v1/projetos_compras?item=eq.${encodeURIComponent('orc:' + LOJA)}&pago_em=not.is.null&select=id&limit=1`, { headers: { apikey: KEY, Authorization: 'Bearer ' + token } });
+  try { const r = await fetch(`${SB}/rest/v1/projetos_compras_orc?loja=eq.${encodeURIComponent(LOJA)}&pago_em=not.is.null&select=id&limit=1`, { headers: { apikey: KEY, Authorization: 'Bearer ' + token } });
     if (r.ok) { const d = await r.json(); return d.length > 0; } } catch (_) { }
   return false;
 }
